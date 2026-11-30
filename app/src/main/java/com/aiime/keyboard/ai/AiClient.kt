@@ -1,0 +1,211 @@
+package com.aiime.keyboard.ai
+
+import com.aiime.keyboard.data.AccountInfo
+import com.aiime.keyboard.Diag
+import com.aiime.keyboard.data.Provider
+import com.aiime.keyboard.data.UsageStats
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
+
+class AiException(message: String) : Exception(message)
+
+/**
+ * 极薄的 OpenAI 兼容 HTTP 客户端，不引第三方网络库。
+ * 三家都是 /chat/completions，账号信息则按各家能力走。
+ */
+object AiClient {
+
+    private const val TIMEOUT_CONNECT = 12_000
+    private const val TIMEOUT_READ = 60_000
+
+    fun chat(
+        provider: Provider,
+        system: String,
+        user: String,
+        maxTokens: Int = 600,
+        temperature: Double = 0.75
+    ): String {
+        val body = JSONObject().apply {
+            put("model", provider.model)
+            put("messages", JSONArray().apply {
+                put(JSONObject().put("role", "system").put("content", system))
+                put(JSONObject().put("role", "user").put("content", user))
+            })
+            put("temperature", temperature)
+            put("max_tokens", maxTokens)
+            put("stream", false)
+        }
+        val raw = post(provider.baseUrl.trimEnd('/') + "/chat/completions", provider.apiKey, body.toString())
+        val json = runCatching { JSONObject(raw) }.getOrElse { throw AiException("返回内容不是 JSON") }
+        val choices = json.optJSONArray("choices")
+            ?: throw AiException(json.optJSONObject("error")?.optString("message") ?: "返回格式异常")
+        if (choices.length() == 0) throw AiException("模型没有返回内容")
+        val content = choices.optJSONObject(0)
+            ?.optJSONObject("message")
+            ?.optString("content")
+            .orEmpty()
+        if (content.isBlank()) throw AiException("模型返回为空")
+        UsageStats.record(provider.id)
+        return content
+    }
+
+    fun testConnection(provider: Provider): String {
+        val reply = chat(provider, "只回复 pong", "ping", maxTokens = 12, temperature = 0.0)
+        return reply.trim().take(40).ifBlank { "pong" }
+    }
+
+    /**
+     * 账号信息：能查余额的走远端（DeepSeek），其余返回本地调用统计。
+     * 自定义中转站若在 /user/balance 或 /me 返回 username / balance 字段也会被识别。
+     */
+    fun fetchAccount(provider: Provider): AccountInfo {
+        if (provider.apiKey.isBlank()) {
+            return AccountInfo(provider.id, note = "未填写 API Key")
+        }
+        val paths = when {
+            provider.type.balancePath != null -> listOf(provider.type.balancePath)
+            provider.type == com.aiime.keyboard.data.ProviderType.CUSTOM -> listOf("/me")
+            else -> emptyList()
+        }
+        var lastError: String? = null
+        for (path in paths) {
+            val url = provider.baseUrl.trimEnd('/') + path
+            val result = runCatching { get(url, provider.apiKey) }
+            result.onSuccess { body ->
+                parseAccount(provider, body)?.let { return it }
+            }.onFailure { e ->
+                lastError = e.message
+            }
+        }
+        return AccountInfo(
+            provider.id,
+            balanceText = null,
+            remote = false,
+            note = if (paths.isEmpty()) "该服务未开放余额接口，显示本地调用统计" else lastError
+        )
+    }
+
+    private fun parseAccount(provider: Provider, body: String): AccountInfo? {
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val user = listOf("username", "name", "email", "nickname", "display_name", "displayName")
+            .firstNotNullOfOrNull { key -> json.optString(key).takeIf { it.isNotBlank() } }
+
+        val balance = parseBalance(json)
+        if (user == null && balance == null) return null
+        val available = if (json.has("is_available")) json.optBoolean("is_available", true) else true
+        return AccountInfo(
+            providerId = provider.id,
+            userName = user,
+            balanceText = balance,
+            remote = true,
+            note = if (available) null else "余额不足"
+        )
+    }
+
+    private fun parseBalance(json: JSONObject): String? {
+        // DeepSeek: { is_available, balance_infos: [{ currency, total_balance }] }
+        json.optJSONArray("balance_infos")?.let { arr ->
+            if (arr.length() > 0) {
+                val info = arr.optJSONObject(0) ?: return null
+                val currency = info.optString("currency", "CNY")
+                val value = info.optString("total_balance").ifBlank {
+                    info.optString("topped_up_balance")
+                }
+                if (value.isNotBlank()) return formatMoney(currency, value)
+            }
+        }
+        for (key in listOf("balance", "total_balance", "credits", "points", "quota", "remain", "remain_point")) {
+            if (json.has(key) && !json.isNull(key)) {
+                val value = json.opt(key).toString()
+                return if (json.opt(key) is Number) value else value
+            }
+        }
+        return null
+    }
+
+    private fun formatMoney(currency: String, value: String): String {
+        val symbol = when (currency.uppercase()) {
+            "CNY", "RMB" -> "¥"
+            "USD" -> "$"
+            else -> "$currency "
+        }
+        val number = value.toDoubleOrNull()
+        return if (number != null) symbol + String.format("%.2f", number) else symbol + value
+    }
+
+    private fun post(url: String, apiKey: String, body: String): String =
+        request(url, apiKey, "POST", body)
+
+    private fun get(url: String, apiKey: String): String =
+        request(url, apiKey, "GET", null)
+
+    private fun request(url: String, apiKey: String, method: String, body: String?): String {
+        Diag.d("$method $url")
+        val conn: HttpURLConnection
+        try {
+            conn = URL(url).openConnection() as HttpURLConnection
+        } catch (e: Exception) {
+            throw AiException("接口地址无效：$url")
+        }
+        try {
+            conn.requestMethod = method
+            conn.connectTimeout = TIMEOUT_CONNECT
+            conn.readTimeout = TIMEOUT_READ
+            conn.setRequestProperty("Authorization", "Bearer $apiKey")
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("User-Agent", "AiIme/1.0 (Android)")
+            if (body != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            }
+            val code = conn.responseCode
+            val text = readAll(if (code in 200..299) conn.inputStream else conn.errorStream)
+            if (code !in 200..299) {
+                Diag.d("HTTP $code ${text.take(300)}")
+                throw AiException(friendly(code, text))
+            }
+            Diag.d("HTTP $code ${text.length} chars")
+            return text
+        } catch (e: AiException) {
+            throw e
+        } catch (e: SocketTimeoutException) {
+            throw AiException("请求超时，请检查网络或接口地址")
+        } catch (e: UnknownHostException) {
+            throw AiException("域名解析失败，请检查网络")
+        } catch (e: SSLException) {
+            throw AiException("HTTPS 连接失败：${e.message ?: "证书错误"}")
+        } catch (e: Exception) {
+            throw AiException(e.message ?: "网络请求失败")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun readAll(stream: java.io.InputStream?): String {
+        if (stream == null) return ""
+        return BufferedReader(stream.reader(Charsets.UTF_8)).use { it.readText() }
+    }
+
+    private fun friendly(code: Int, body: String): String {
+        val detail = runCatching {
+            JSONObject(body).optJSONObject("error")?.optString("message").orEmpty()
+        }.getOrDefault("")
+        val suffix = if (detail.isBlank()) "" else "：$detail"
+        return when (code) {
+            400 -> "请求参数有误$suffix"
+            401, 403 -> "API Key 无效或无权限$suffix"
+            402 -> "账户余额不足$suffix"
+            404 -> "接口不存在，请检查 Base URL 是否需要带 /v1$suffix"
+            429 -> "请求过于频繁，请稍后重试$suffix"
+            in 500..599 -> "服务端异常（$code）$suffix"
+            else -> "请求失败（$code）$suffix"
+        }
+    }
+}

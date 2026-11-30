@@ -1,0 +1,120 @@
+package com.aiime.keyboard.ui
+
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.aiime.keyboard.R
+import com.google.android.material.materialswitch.MaterialSwitch
+
+/** 轻量表单行，全部用代码搭，避免为每种组合写一份 XML。 */
+object FormUi {
+
+    fun switchRow(
+        activity: AppCompatActivity,
+        title: String,
+        subtitle: String?,
+        checked: Boolean,
+        onChange: (Boolean) -> Unit
+    ): View {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 14), dp(activity, 12))
+        }
+        val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(label(activity, title, 14f, R.color.on_surface))
+        subtitle?.let {
+            column.addView(label(activity, it, 11f, R.color.muted).apply {
+                setPadding(0, dp(activity, 3), dp(activity, 8), 0)
+            })
+        }
+        row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(MaterialSwitch(activity).apply {
+            isChecked = checked
+            setOnCheckedChangeListener { _, value -> onChange(value) }
+        })
+        return row
+    }
+
+    fun optionRow(
+        activity: AppCompatActivity,
+        title: String,
+        options: List<String>,
+        selected: Int,
+        onSelect: (Int) -> Unit
+    ): View {
+        val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 14))
+        }
+        column.addView(label(activity, title, 14f, R.color.on_surface))
+        val chips = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(activity, 10), 0, 0)
+        }
+        options.forEachIndexed { index, text ->
+            val active = index == selected
+            val pill = TextView(activity).apply {
+                this.text = text
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(color(activity, if (active) R.color.accent else R.color.on_surface))
+                setBackgroundResource(if (active) R.drawable.bg_pill_accent else R.drawable.bg_pill_soft)
+                layoutParams = LinearLayout.LayoutParams(0, dp(activity, 34), 1f).apply {
+                    marginEnd = if (index == options.lastIndex) 0 else dp(activity, 8)
+                }
+                setOnClickListener { onSelect(index) }
+            }
+            chips.addView(pill)
+        }
+        column.addView(chips)
+        return column
+    }
+
+    fun linkRow(
+        activity: AppCompatActivity,
+        title: String,
+        subtitle: String?,
+        onClick: () -> Unit
+    ): View {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 16), dp(activity, 13), dp(activity, 14), dp(activity, 13))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(label(activity, title, 14f, R.color.on_surface))
+        subtitle?.let {
+            column.addView(label(activity, it, 11f, R.color.muted).apply {
+                setPadding(0, dp(activity, 3), 0, 0)
+            })
+        }
+        row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(label(activity, "›", 20f, R.color.muted))
+        return row
+    }
+
+    fun divider(activity: Context): View = View(activity).apply {
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 1))
+        setBackgroundColor(color(activity, R.color.stroke))
+    }
+
+    fun label(activity: Context, text: String, size: Float, colorRes: Int): TextView =
+        TextView(activity).apply {
+            this.text = text
+            textSize = size
+            setTextColor(color(activity, colorRes))
+        }
+
+    fun color(context: Context, res: Int): Int = ContextCompat.getColor(context, res)
+
+    fun dp(context: Context, value: Int): Int =
+        (value * context.resources.displayMetrics.density).toInt()
+}

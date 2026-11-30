@@ -1,0 +1,319 @@
+package com.aiime.keyboard
+
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.aiime.keyboard.ai.AccountCache
+import com.aiime.keyboard.ai.AiClient
+import com.aiime.keyboard.context.ScreenContextStore
+import com.aiime.keyboard.context.ScreenReaderService
+import com.aiime.keyboard.data.AccountInfo
+import com.aiime.keyboard.data.Prefs
+import com.aiime.keyboard.data.Provider
+import com.aiime.keyboard.data.UsageStats
+import com.aiime.keyboard.databinding.ActivityMainBinding
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.aiime.keyboard.ui.FormUi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : AppCompatActivity() {
+
+    private companion object {
+        const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+    }
+
+    private lateinit var binding: ActivityMainBinding
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var refreshing = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        binding.btnIme.setOnClickListener { onImeAction() }
+        binding.btnAdd.setOnClickListener { openEditor(null) }
+        binding.btnAbout.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        renderProviders()
+        renderPrefs()
+        refreshAccounts()
+        loadStatus()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    // region 状态
+
+    private fun loadStatus() {
+        scope.launch {
+            val imeOn = withContext(Dispatchers.IO) { isImeEnabled() }
+            val accOn = withContext(Dispatchers.IO) { ScreenReaderService.isEnabled(this@MainActivity) }
+            applyStatus(imeOn, accOn)
+        }
+    }
+
+    private fun applyStatus(imeOn: Boolean, accOn: Boolean) {
+        binding.imeState.text = getString(if (imeOn) R.string.ime_status_on else R.string.ime_status_off)
+        binding.btnIme.text = getString(if (imeOn) R.string.ime_action_switch else R.string.ime_action_on)
+        binding.btnIme.setOnClickListener { onImeAction() }
+
+        binding.accState.text = getString(if (accOn) R.string.acc_status_on else R.string.acc_status_off)
+        binding.btnAcc.text = getString(if (accOn) R.string.acc_action_manage else R.string.acc_action_on)
+        binding.btnAcc.setOnClickListener { showAccessibilityGuide() }
+    }
+
+    private fun isImeEnabled(): Boolean {
+        val imm = getSystemService(InputMethodManager::class.java) ?: return false
+        return imm.enabledInputMethodList.any { it.packageName == packageName }
+    }
+
+    private fun onImeAction() {
+        val imm = getSystemService(InputMethodManager::class.java)
+        if (isImeEnabled()) {
+            runCatching { imm?.showInputMethodPicker() }
+        } else {
+            runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        }
+    }
+
+    private fun showAccessibilityGuide() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.acc_guide_title)
+            .setMessage(R.string.acc_guide_body)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.acc_guide_go) { _, _ -> openAccessibilitySettings() }
+            .show()
+    }
+
+    /** 优先跳到本服务的无障碍详情页，很多 ROM 的「无障碍」入口藏得深。 */
+    private fun openAccessibilitySettings() {
+        val component = ComponentName(this, ScreenReaderService::class.java)
+        val detail = Intent(ACTION_ACCESSIBILITY_DETAILS).apply {
+            putExtra("android.provider.extra.COMPONENT_NAME", component.flattenToString())
+            putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
+        }
+        val opened = runCatching { startActivity(detail) }.isSuccess
+        if (opened) return
+        val list = runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }.isSuccess
+        if (!list) runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
+
+    // endregion
+
+    // region 账号卡片
+
+    private fun renderProviders() {
+        val container = binding.providerList
+        container.removeAllViews()
+        val providers = Prefs.providers()
+        if (providers.isEmpty()) {
+            container.addView(TextView(this).apply {
+                setText(R.string.account_empty)
+                textSize = 12f
+                setTextColor(color(R.color.muted))
+                setLineSpacing(dp(3).toFloat(), 1f)
+                setPadding(dp(2), dp(4), dp(2), dp(8))
+            })
+            return
+        }
+        providers.forEach { container.addView(providerCard(it)) }
+    }
+
+    private fun providerCard(provider: Provider): View {
+        val isActive = provider.id == Prefs.activeId()
+        val cached = AccountCache.get(provider.id)
+        val calls = UsageStats.calls(provider.id)
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_card_click)
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+            isClickable = true
+            setOnClickListener { openEditor(provider.id) }
+        }
+
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(this).apply {
+            text = provider.name
+            textSize = 15f
+            setTextColor(color(R.color.on_surface))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        titleRow.addView(TextView(this).apply {
+            text = provider.type.label
+            textSize = 10f
+            setTextColor(color(R.color.accent))
+            setBackgroundResource(R.drawable.bg_tag)
+            setPadding(dp(6), dp(3), dp(6), dp(3))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) }
+        })
+        titleRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+
+        if (isActive) {
+            titleRow.addView(TextView(this).apply {
+                text = getString(R.string.account_active)
+                textSize = 11f
+                setTextColor(color(R.color.success))
+            })
+        } else {
+            titleRow.addView(TextView(this).apply {
+                text = getString(R.string.account_use)
+                textSize = 11f
+                setTextColor(color(R.color.accent))
+                setBackgroundResource(R.drawable.bg_pill_soft)
+                setPadding(dp(10), dp(5), dp(10), dp(5))
+                setOnClickListener {
+                    Prefs.setActiveId(provider.id)
+                    AccountCache.invalidate(provider.id)
+                    renderProviders()
+                    refreshAccounts()
+                }
+            })
+        }
+        card.addView(titleRow)
+
+        card.addView(TextView(this).apply {
+            text = statusLine(provider, cached, calls)
+            textSize = 12f
+            setTextColor(color(R.color.muted))
+            setPadding(0, dp(7), 0, 0)
+            maxLines = 2
+        })
+
+        return card
+    }
+
+    private fun statusLine(provider: Provider, cached: AccountInfo?, calls: Int): String {
+        if (provider.baseUrl.isBlank()) return "无公开接口，建议改用 DeepSeek / 豆包"
+        if (provider.apiKey.isBlank()) return getString(R.string.account_key_missing)
+        val parts = ArrayList<String>()
+        cached?.userName?.let { parts.add("@$it") }
+        cached?.balanceText?.let { parts.add("$it") }
+        cached?.note?.let { parts.add(it) }
+        parts.add(getString(R.string.account_calls_value, calls))
+        if (parts.size == 1) parts.add(0, provider.model)
+        return parts.joinToString(" · ")
+    }
+
+    private fun refreshAccounts() {
+        if (refreshing) return
+        val targets = Prefs.providers().filter { it.ready && AccountCache.get(it.id) == null }
+        if (targets.isEmpty()) return
+        refreshing = true
+        scope.launch {
+            var changed = false
+            targets.forEach { provider ->
+                val info = withContext(Dispatchers.IO) {
+                    runCatching { AiClient.fetchAccount(provider) }.getOrNull()
+                }
+                if (info != null) {
+                    AccountCache.put(provider.id, info)
+                    changed = true
+                }
+            }
+            refreshing = false
+            if (changed) renderProviders()
+        }
+    }
+
+    // endregion
+
+    // region 偏好
+
+    private fun renderPrefs() {
+        val container = binding.prefCard
+        container.removeAllViews()
+
+        container.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_auto),
+                getString(R.string.pref_auto_sub),
+                Prefs.autoSuggest
+            ) { Prefs.autoSuggest = it }
+        )
+        container.addView(FormUi.divider(this))
+        container.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_capture),
+                getString(R.string.pref_capture_sub),
+                Prefs.captureEnabled
+            ) {
+                Prefs.captureEnabled = it
+                if (!it) ScreenContextStore.clear()
+            }
+        )
+        container.addView(FormUi.divider(this))
+        container.addView(
+            FormUi.optionRow(
+                this,
+                getString(R.string.pref_count),
+                Prefs.COUNTS.map { getString(R.string.count_option, it) },
+                Prefs.COUNTS.indexOf(Prefs.suggestCount)
+            ) { index ->
+                Prefs.suggestCount = Prefs.COUNTS[index]
+                renderPrefs()
+            }
+        )
+        container.addView(FormUi.divider(this))
+        container.addView(
+            FormUi.optionRow(
+                this,
+                getString(R.string.pref_tone),
+                Prefs.TONES,
+                Prefs.TONES.indexOf(Prefs.tone)
+            ) { index ->
+                Prefs.tone = Prefs.TONES[index]
+                renderPrefs()
+            }
+        )
+    }
+
+    // endregion
+
+    private fun openEditor(providerId: String?) {
+        startActivity(
+            Intent(this, ProviderEditActivity::class.java).apply {
+                providerId?.let { putExtra(ProviderEditActivity.EXTRA_ID, it) }
+            }
+        )
+    }
+
+    private fun color(res: Int) = ContextCompat.getColor(this, res)
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}

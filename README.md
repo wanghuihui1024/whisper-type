@@ -1,0 +1,73 @@
+# 轻语输入法（AiIme）
+
+Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 → 点选直接上屏。
+界面极简：一条状态栏 + 竖排回复卡片。**默认不显示键盘**，只给回复；要自己打字时点右上角「键盘」切回来。
+
+## 功能
+
+| 能力 | 说明 |
+| --- | --- |
+| AI 回复建议 | 竖排整行卡片（最多 4 条），点一下整句插入输入框；长按复制 |
+| 两种模式 | 默认「建议模式」不显示键盘，只占约 1/3 屏；点「键盘」切到手动输入，再点「建议」切回 |
+| 读屏理解上下文 | 无障碍服务按屏幕顺序取当前界面文字，自动定位聊天列表容器，过滤时间/按钮等噪声 |
+| 多账号 | DeepSeek / 豆包（火山方舟）/ WorkBuddy / 任意 OpenAI 兼容端点，可同时配置多个，随时切换 |
+| 账号信息 | DeepSeek 走 `/user/balance` 显示真实余额；其他服务显示本地调用次数、Key 尾号、模型（官方未开放余额接口） |
+| 生成控制 | 建议条数 2–4、语气（自然/简洁/热情/幽默）、进入界面自动生成开关 |
+| 隐私 | 聊天文字只在内存，生成时才发给你配置的服务商；不落盘、不上传第三方 |
+
+## 安装（Android 8.0+）
+
+1. 安装 `app-debug.apk`。
+2. 打开「轻语输入法」→ 点「去开启」→ 系统设置里启用「轻语输入法」。
+3. 点「去授权」→ 无障碍里启用「轻语 · 屏幕内容读取」。
+4. 添加账号：填 Base URL、模型、API Key，点「测试连接」验证。
+5. 在任意输入框切换到「轻语输入法」，打开微信聊天窗口，卡片就会出现建议。
+
+## 账号配置参考
+
+| 服务 | Base URL | 模型 | 备注 |
+| --- | --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | 支持余额查询 |
+| 豆包 · 火山方舟 | `https://ark.cn-beijing.volces.com/api/v3` | `ep-xxxxxxxx` 或 `doubao-1.5-pro-32k-250115` | 需在方舟控制台开通接入点 |
+| WorkBuddy | 仅企业开放平台提供 | 控制台给出的 model ID | 桌面端不对外提供 API Key；个人版请用 DeepSeek/豆包 |
+| 自定义 | 任意 | 任意 | 中转站 / 本地 Ollama 反代 |
+
+> Base URL 填到版本号为止（`/v1`、`/api/v3`），应用自动拼 `/chat/completions`。
+> 账号卡片上的余额来自 `GET {base}/user/balance`，也兼容 `/me` 返回 `username` / `balance` / `points` 等字段。
+
+## 代码结构
+
+```
+app/src/main/java/com/aiime/keyboard/
+├── MainActivity.kt              首页：启用状态 / 账号卡片 / 偏好
+├── SettingsActivity.kt          设置：生成参数、上下文开关、系统入口
+├── ProviderEditActivity.kt      账号编辑 + 连接测试
+├── ime/AiImeService.kt          输入法服务：键盘绘制、按键、回复卡片
+├── context/ScreenReaderService.kt   无障碍服务（仅键盘可见时采集）
+├── context/ScreenTextExtractor.kt   无障碍树 → 文本行（含噪声过滤）
+├── context/ScreenContext.kt         上下文数据 + 内存单例
+├── ai/AiClient.kt               OpenAI 兼容 HTTP 客户端 + 余额解析
+├── ai/ReplyEngine.kt            提示词构建 + JSON 解析
+├── data/Prefs.kt                账号/偏好存储（SharedPreferences）
+└── ui/FormUi.kt                 表单行组件
+```
+
+## 调试
+
+见 [DEBUG.md](DEBUG.md)（命令行）、[IDEA-DEBUG.md](IDEA-DEBUG.md)（IDEA Ultimate 断点）、[NO-CABLE-DEBUG.md](NO-CABLE-DEBUG.md)（没有数据线：无线调试 / 模拟器）。命令行版包含：adb 一条命令启用输入法/无障碍、`adb logcat -s AiIme` 日志埋点、Android Studio 断点位置、本地 mock 接口（`tools/mock_server.py`，不消耗额度）、常见故障排查表。
+
+## 构建
+
+```bash
+./gradlew assembleDebug      # 产物 app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease    # 当前用 debug 签名，正式发布请配置自己的 keystore
+```
+
+环境：JDK 17、Android SDK 34、Gradle 8.9（wrapper 已带）。
+
+## 已知边界
+
+- 读屏依赖无障碍树。微信/QQ 等主流聊天应用可用；部分自绘界面（如游戏、Flutter 强绘制页）拿不到文字。
+- 只做「建议 + 上屏」，不做拼音输入法引擎；键盘为英文/符号布局，中文通过建议卡片或系统语音输入完成。
+- 账号密码/Key 明文存于应用私有 SharedPreferences，建议后续接入 EncryptedSharedPreferences。
+- WorkBuddy/豆包的余额接口未公开，卡片显示本地统计；如你有可用接口，把 Base URL 指到带 `/user/balance` 的服务即可自动读取。

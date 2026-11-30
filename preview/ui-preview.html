@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>轻语输入法 · 界面预览</title>
+<style>
+  :root{
+    --surface:#fff; --variant:#f4f5f7; --key:#f6f7f9; --text:#14161a;
+    --muted:#8b909a; --stroke:#e8eaee; --accent:#2f6bff; --soft:#edf2ff; --ok:#12a06a;
+  }
+  *{box-sizing:border-box; -webkit-font-smoothing:antialiased;}
+  body{
+    margin:0; padding:40px 24px 56px; background:#eef0f4;
+    font-family:-apple-system,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--text); display:flex; flex-wrap:wrap; gap:44px; justify-content:center;
+  }
+  .stage{display:flex; flex-direction:column; align-items:center; gap:14px;}
+  .caption{font-size:12px; color:#7b828d; letter-spacing:.04em;}
+  .phone{
+    width:360px; height:760px; background:#fff; border-radius:34px; overflow:hidden;
+    box-shadow:0 24px 60px rgba(20,24,32,.16), 0 2px 0 rgba(255,255,255,.9) inset;
+    display:flex; flex-direction:column; position:relative;
+  }
+  .status{height:26px; display:flex; align-items:center; justify-content:space-between;
+    padding:0 18px; font-size:10px; color:#5b6270; font-weight:600; background:#fff;}
+  /* ---------- home ---------- */
+  .home{flex:1; overflow-y:auto; padding:10px 20px 20px; scrollbar-width:none;}
+  .home::-webkit-scrollbar{display:none;}
+  .h1{font-size:25px; font-weight:700; letter-spacing:-.02em;}
+  .sub{font-size:12px; color:var(--muted); margin-top:5px;}
+  .card{border:1px solid var(--stroke); border-radius:18px; background:#fff;}
+  .status-card{margin-top:18px; padding:2px 14px 2px 16px;}
+  .row{display:flex; align-items:center; height:46px; gap:10px;}
+  .row + .row{border-top:1px solid var(--stroke);}
+  .row b{font-weight:400; font-size:14px;}
+  .row .state{flex:1; font-size:12px; color:var(--muted);}
+  .pill{font-size:12px; color:var(--accent); background:var(--variant); border-radius:99px; padding:6px 12px;}
+  .pill.ok{color:var(--ok);}
+  .sec{font-size:11px; font-weight:700; letter-spacing:.1em; color:var(--muted); margin:22px 0 10px;}
+  .acc{padding:12px 16px; margin-bottom:9px;}
+  .acc .top{display:flex; align-items:center; gap:8px;}
+  .acc .name{font-size:14px; font-weight:700;}
+  .tag{font-size:9px; color:var(--accent); background:var(--soft); border-radius:5px; padding:3px 6px;}
+  .acc .meta{font-size:11.5px; color:var(--muted); margin-top:6px;}
+  .acc .now{margin-left:auto; font-size:10.5px; color:var(--ok);}
+  .acc .use{margin-left:auto; font-size:10.5px; color:var(--accent); background:var(--variant); border-radius:99px; padding:5px 10px;}
+  .pref{padding:4px 0;}
+  .prow{display:flex; align-items:center; padding:11px 16px; gap:12px;}
+  .prow .t{font-size:13.5px;} .prow .d{font-size:10.5px; color:var(--muted); margin-top:3px;}
+  .prow .grow{flex:1;}
+  .switch{width:36px; height:21px; border-radius:99px; background:var(--accent); position:relative; flex:none;}
+  .switch:after{content:""; position:absolute; right:2.5px; top:2.5px; width:16px; height:16px; border-radius:50%; background:#fff;}
+  .switch.off{background:#d6dae1;} .switch.off:after{left:2.5px; right:auto;}
+  .chips{display:flex; gap:7px; padding:0 16px 13px;}
+  .chip{flex:1; text-align:center; font-size:11.5px; padding:8px 0; border-radius:99px; background:var(--variant); color:var(--text);}
+  .chip.on{background:var(--soft); color:var(--accent);}
+  .privacy{font-size:10px; color:var(--muted); line-height:1.7; margin-top:14px;}
+  /* ---------- chat ---------- */
+  .chat{flex:1; background:#f2f3f5; display:flex; flex-direction:column; min-height:0;}
+  .chat-top{height:44px; background:#f7f7f7; border-bottom:1px solid #e6e7ea;
+    display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:600; position:relative;}
+  .chat-top .back{position:absolute; left:14px; font-size:16px; color:#4a5060;}
+  .msgs{flex:1; padding:14px 14px 6px; display:flex; flex-direction:column; gap:12px; font-size:13px; overflow:hidden;}
+  .time{align-self:center; font-size:10px; color:#9aa0a8;}
+  .m{max-width:74%; line-height:1.45; padding:8px 11px; border-radius:8px; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.03);}
+  .m.me{align-self:flex-end; background:#95ec69;}
+  /* ---------- keyboard (suggestion-only) ---------- */
+  .kb{background:#fff; border-radius:20px 20px 0 0; box-shadow:0 -1px 0 var(--stroke), 0 -8px 24px rgba(20,24,32,.05);}
+  .kb-bar{height:32px; display:flex; align-items:center; padding:0 12px; gap:6px; font-size:11px;}
+  .dot{width:5px; height:5px; border-radius:50%; background:var(--ok); flex:none;}
+  .kb-bar .ctx{flex:1; color:var(--muted); overflow:hidden; white-space:nowrap; text-overflow:ellipsis;}
+  .kb-bar .acc{color:var(--accent); font-size:10.5px;}
+  .kb-bar .keybtn{color:var(--accent); background:var(--variant); border-radius:99px; padding:3px 9px; font-size:10.5px;}
+  .kb-bar .hide{color:var(--muted); font-size:14px;}
+  .kb-head{display:flex; align-items:center; padding:0 14px 2px; gap:6px;}
+  .kb-head .lbl{font-size:9px; font-weight:700; letter-spacing:.1em; color:var(--muted);}
+  .kb-head .re{margin-left:auto; font-size:11px; color:var(--accent);}
+  .vlist{display:flex; flex-direction:column; gap:6px; padding:2px 12px 6px;}
+  .vc{border:1px solid var(--stroke); background:var(--variant); border-radius:14px;
+      padding:10px 14px; font-size:13px; line-height:1.45;}
+  .hintbar{font-size:10px; color:var(--muted); text-align:center; padding:2px 0 10px;}
+  .homebar{height:18px; display:flex; align-items:center; justify-content:center;}
+  .homebar i{width:110px; height:4px; border-radius:99px; background:#d4d8de; display:block;}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="caption">首页 · 启用状态与账号</div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="home">
+      <div class="h1">轻语输入法</div>
+      <div class="sub">读懂当前对话，一键给出回复</div>
+
+      <div class="card status-card">
+        <div class="row"><b>输入法</b><span class="state">已启用</span><span class="pill">去切换</span></div>
+        <div class="row"><b>屏幕读取</b><span class="state">已授权</span><span class="pill ok">管理</span></div>
+      </div>
+
+      <div class="sec">AI 账号</div>
+
+      <div class="card acc">
+        <div class="top"><span class="name">DeepSeek</span><span class="tag">DeepSeek</span><span class="now">当前使用</span></div>
+        <div class="meta">@lin · ¥12.40 · 38 次</div>
+      </div>
+      <div class="card acc">
+        <div class="top"><span class="name">豆包</span><span class="tag">豆包 · 火山方舟</span><span class="use">设为当前</span></div>
+        <div class="meta">doubao-1.5-pro-32k · 21 次</div>
+      </div>
+      <div class="card acc">
+        <div class="top"><span class="name">WorkBuddy</span><span class="tag">WorkBuddy</span><span class="use">设为当前</span></div>
+        <div class="meta">未配置 API Key</div>
+      </div>
+      <div class="card acc" style="text-align:center;color:var(--accent);font-size:13px;padding:13px;">+ 添加账号</div>
+
+      <div class="sec">偏好</div>
+      <div class="card pref">
+        <div class="prow"><div class="grow"><div class="t">显示键盘时自动生成</div><div class="d">读取到聊天内容后自动请求一次建议</div></div><div class="switch"></div></div>
+        <div style="height:1px;background:var(--stroke);margin:0 16px"></div>
+        <div class="prow"><div class="grow"><div class="t">允许读取屏幕内容</div><div class="d">仅在键盘显示时读取</div></div><div class="switch"></div></div>
+        <div style="height:1px;background:var(--stroke);margin:0 16px"></div>
+        <div style="padding:12px 16px 4px;font-size:13.5px;">回复语气</div>
+        <div class="chips"><div class="chip on">自然</div><div class="chip">简洁</div><div class="chip">热情</div><div class="chip">幽默</div></div>
+      </div>
+
+      <div class="privacy">隐私：聊天文字只在本机内存中暂存，生成回复时才会发送给你选择的 AI 服务商。本应用不保存聊天记录。</div>
+    </div>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="caption">建议模式 · 只出回复，不显示键盘</div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="chat">
+      <div class="chat-top"><span class="back">‹</span>张三</div>
+      <div class="msgs">
+        <div class="time">14:02</div>
+        <div class="m">周末有空吗？想约你去看那个新展，票我先看着买。</div>
+        <div class="m me">我看看安排，晚点回你</div>
+        <div class="m">行，我这边两个人，你要是来就一起。</div>
+      </div>
+    </div>
+
+    <div class="kb">
+      <div class="kb-bar">
+        <span class="dot"></span>
+        <span class="ctx">微信 · 行，我这边两个人，你要是来就一起。</span>
+        <span class="acc">DeepSeek ¥12.40</span>
+        <span class="keybtn">键盘</span>
+        <span class="hide">⌄</span>
+      </div>
+      <div class="kb-head"><span class="lbl">回复建议</span><span class="re">换一批</span></div>
+      <div class="vlist">
+        <div class="vc">好呀，我周末有空，一起去</div>
+        <div class="vc">几点？我提前把时间空出来</div>
+        <div class="vc">两个人正好，票我来买吧</div>
+        <div class="vc">听着不错，展到几号结束？</div>
+      </div>
+      <div class="hintbar">没合适的？点「键盘」自己打字</div>
+      <div class="homebar"><i></i></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

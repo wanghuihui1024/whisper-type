@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">轻语输入法</string>
+    <string name="ime_label">轻语输入法 · AI 回复</string>
+    <string name="accessibility_label">轻语 · 屏幕内容读取</string>
+    <string name="subtype_label">轻语 · 中文</string>
+
+    <string name="accessibility_desc">开启后可读取当前聊天界面的文字，用于生成回复建议。内容仅在内存中处理，仅在生成回复时发送给你配置的 AI 服务。</string>
+
+    <string name="main_title">轻语输入法</string>
+    <string name="main_subtitle">读懂当前对话，一键给出回复</string>
+
+    <string name="status_section">启用状态</string>
+    <string name="ime_status">输入法</string>
+    <string name="ime_status_on">已启用</string>
+    <string name="ime_status_off">未启用</string>
+    <string name="ime_action_on">去开启</string>
+    <string name="ime_action_switch">去切换</string>
+
+    <string name="acc_status">屏幕读取</string>
+    <string name="acc_status_on">已授权</string>
+    <string name="acc_status_off">未授权</string>
+    <string name="acc_action_on">去授权</string>
+    <string name="acc_action_manage">管理</string>
+    <string name="acc_guide_title">开启屏幕读取权限</string>
+    <string name="acc_guide_body">系统里这个开关叫「无障碍」，不是「辅助功能」。\n\n小米 / 红米：设置 → 更多设置 → 无障碍 → 已下载的应用 → 轻语 · 屏幕内容读取\n华为 / 荣耀：设置 → 辅助功能 → 无障碍 → 已安装的服务\nOPPO / 一加：设置 → 系统设置 → 无障碍 → 已下载的应用\nvivo：设置 → 快捷与辅助 → 无障碍 → 已下载的服务\n三星：设置 → 辅助功能 → 已安装的服务\n\n打开后系统还会弹一次确认框，选「允许」。\n仍找不到就在设置顶部搜索「无障碍」。</string>
+    <string name="acc_guide_go">去设置</string>
+
+    <string name="account_section">AI 账号</string>
+    <string name="account_add">+ 添加账号</string>
+    <string name="account_empty">还没有配置账号，添加 DeepSeek / 豆包 / WorkBuddy 后即可生成回复</string>
+    <string name="account_active">当前使用</string>
+    <string name="account_use">设为当前</string>
+    <string name="account_edit">配置</string>
+    <string name="account_key_missing">未填写 API Key</string>
+    <string name="account_points">积分 / 余额</string>
+    <string name="account_user">账号</string>
+    <string name="account_calls">本地调用</string>
+    <string name="account_calls_value">%1$d 次</string>
+    <string name="account_refresh">刷新</string>
+    <string name="account_manage">管理账号</string>
+    <string name="count_option">%1$d 条</string>
+    <string name="settings_system">系统设置</string>
+    <string name="settings_ime_settings">输入法设置</string>
+    <string name="settings_ime_settings_sub">启用或切换轻语输入法</string>
+    <string name="settings_acc_settings">无障碍权限</string>
+    <string name="settings_acc_settings_sub">允许读取当前界面文字（仅键盘显示时）</string>
+    <string name="settings_context_hint">关闭后仍可手动输入，但不会读取聊天内容，只能按你已输入的文字给建议。</string>
+    <string name="edit_type_hint">选择后会自动填入该服务的默认地址与模型</string>
+    <string name="edit_delete_confirm">删除后该账号的密钥与统计会一起移除，确定？</string>
+    <string name="edit_required">请填写 Base URL 和模型</string>
+    <string name="account_test_hint">填入 Key 后可测试连接</string>
+    <string name="account_no_key">未配置</string>
+    <string name="account_configured">已配置</string>
+    <string name="account_local_only">该服务无公开余额接口，显示本地统计</string>
+
+    <string name="pref_section">偏好</string>
+    <string name="pref_auto">显示键盘时自动生成</string>
+    <string name="pref_auto_sub">读取到聊天内容后自动请求一次建议</string>
+    <string name="pref_capture">允许读取屏幕内容</string>
+    <string name="pref_capture_sub">仅在键盘显示时读取，关闭后不使用任何上下文</string>
+    <string name="pref_count">建议条数</string>
+    <string name="pref_tone">回复语气</string>
+    <string name="pref_advanced">更多设置</string>
+
+    <string name="privacy_note">隐私：聊天文字只在本机内存中暂存，生成回复时才会发送给你选择的 AI 服务商。本应用不保存聊天记录，不收集任何数据。</string>
+
+    <string name="kb_reply_title">回复建议</string>
+    <string name="kb_regenerate">换一批</string>
+    <string name="kb_generate">✨ 生成回复</string>
+    <string name="kb_generating">正在生成…</string>
+    <string name="kb_need_provider">未配置 AI 账号，点右上角设置</string>
+    <string name="kb_need_context">打开聊天界面后会自动读取</string>
+    <string name="kb_context">上下文</string>
+    <string name="kb_context_title">已读取的屏幕内容</string>
+    <string name="kb_context_note">以下内容来自无障碍服务，仅保存在内存中；点击「生成回复」时会上传给你配置的 AI 服务。</string>
+    <string name="kb_context_empty">暂无内容</string>
+    <string name="kb_settings">设置</string>
+    <string name="kb_mode_keys">键盘</string>
+    <string name="kb_mode_suggest">建议</string>
+    <string name="kb_account">账号</string>
+    <string name="kb_close">收起键盘</string>
+    <string name="kb_retry">重试</string>
+
+    <string name="edit_title_new">添加账号</string>
+    <string name="edit_title_edit">账号配置</string>
+    <string name="edit_type">服务类型</string>
+    <string name="edit_name">显示名称</string>
+    <string name="edit_base">Base URL</string>
+    <string name="edit_model">模型 / 接入点 ID</string>
+    <string name="edit_key">API Key</string>
+    <string name="edit_key_hint">sk-…</string>
+    <string name="edit_enabled">启用此账号</string>
+    <string name="edit_test">测试连接</string>
+    <string name="edit_save">保存</string>
+    <string name="edit_delete">删除账号</string>
+    <string name="edit_testing">测试中…</string>
+    <string name="edit_test_ok">连接成功：%1$s</string>
+    <string name="edit_test_fail">连接失败：%1$s</string>
+    <string name="edit_name_required">请填写显示名称</string>
+    <string name="edit_key_required">请填写 API Key</string>
+    <string name="edit_saved">已保存</string>
+
+    <string name="settings_title">设置</string>
+    <string name="settings_ai">回复生成</string>
+    <string name="settings_context">上下文</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_about_text">轻语输入法 1.0.0\n本地优先的 AI 输入法：无障碍读屏 + 大模型生成回复。\n支持 OpenAI 兼容接口（DeepSeek / 火山方舟豆包 / WorkBuddy / 自定义）。</string>
+
+    <string name="toast_ime_enabled">输入法已启用，请在任意输入框切换到「轻语输入法」</string>
+    <string name="toast_need_key">请先配置 API Key</string>
+    <string name="toast_generate_failed">生成失败：%1$s</string>
+    <string name="toast_copied">已复制</string>
+    <string name="dialog_ok">知道了</string>
+    <string name="dialog_cancel">取消</string>
+</resources>

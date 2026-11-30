@@ -1,0 +1,624 @@
+package com.aiime.keyboard.ime
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import com.aiime.keyboard.R
+import com.aiime.keyboard.Diag
+import com.aiime.keyboard.SettingsActivity
+import com.aiime.keyboard.ai.AccountCache
+import com.aiime.keyboard.ai.AiClient
+import com.aiime.keyboard.ai.AiException
+import com.aiime.keyboard.ai.ReplyEngine
+import com.aiime.keyboard.context.ScreenContext
+import com.aiime.keyboard.context.ScreenContextStore
+import com.aiime.keyboard.data.Prefs
+import com.aiime.keyboard.databinding.ViewKeyboardBinding
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class AiImeService : InputMethodService() {
+
+    companion object {
+        @Volatile
+        var isVisible: Boolean = false
+            private set
+    }
+
+    private var binding: ViewKeyboardBinding? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val handler = Handler(Looper.getMainLooper())
+
+    private var page: Page = Page.LETTERS
+    private var shift = false
+    private var keyboardVisible = false
+    private var generating = false
+    private var lastSuggestedSignature: String? = null
+    private var suggestions: List<String> = emptyList()
+
+    private enum class Page { LETTERS, SYMBOLS }
+
+    private sealed interface KeyAction {
+        data class Text(val value: String) : KeyAction
+        data object Shift : KeyAction
+        data object Delete : KeyAction
+        data object Enter : KeyAction
+        data object Space : KeyAction
+        data object ToSymbols : KeyAction
+        data object ToLetters : KeyAction
+    }
+
+    private data class KeySpec(
+        val label: String,
+        val weight: Float = 1f,
+        val action: KeyAction,
+        val accent: Boolean = false,
+        val highlight: Boolean = false,
+        val textSize: Float = 19f
+    )
+
+    private data class RowSpec(val keys: List<KeySpec>, val paddingDp: Int = 0)
+
+    override fun onCreate() {
+        super.onCreate()
+        runCatching { window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)) }
+    }
+
+    override fun onCreateInputView(): View {
+        val b = ViewKeyboardBinding.inflate(layoutInflater)
+        binding = b
+        b.btnRegenerate.setOnClickListener { generate(manual = true) }
+        b.ctxText.setOnClickListener { showContextPanel() }
+        b.accText.setOnClickListener { showAccountPanel() }
+        b.panelClose.setOnClickListener { closePanel() }
+        b.btnKeyboard.setOnClickListener { toggleKeyboard() }
+        b.btnHide.setOnClickListener { requestHideSelf(0) }
+        b.root.post { updateContextBar(); updateAccountBar() }
+        renderKeyboard()
+        updateMode()
+        showPlaceholder(getString(R.string.kb_need_context))
+        return b.root
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        isVisible = true
+        keyboardVisible = false
+        ScreenContextStore.listener = { ctx -> onContextChanged(ctx) }
+        renderKeyboard()
+        updateMode()
+        updateContextBar()
+        updateAccountBar()
+        refreshAccountQuietly()
+        if (Prefs.autoSuggest) {
+            handler.postDelayed({ generate(manual = false) }, 700)
+        }
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        isVisible = false
+        ScreenContextStore.listener = null
+        handler.removeCallbacksAndMessages(null)
+        super.onFinishInputView(finishingInput)
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        handler.removeCallbacksAndMessages(null)
+        isVisible = false
+        ScreenContextStore.listener = null
+        super.onDestroy()
+    }
+
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
+    // region 键盘绘制
+
+    private fun renderKeyboard() {
+        val b = binding ?: return
+        b.keyboardPane.removeAllViews()
+        val rows = if (page == Page.LETTERS) letterRows() else symbolRows()
+        val rowHeight = dp(40)
+        rows.forEach { spec ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    rowHeight
+                )
+                setPadding(dp(spec.paddingDp), 0, dp(spec.paddingDp), 0)
+            }
+            spec.keys.forEach { key -> row.addView(buildKey(key)) }
+            b.keyboardPane.addView(row)
+        }
+    }
+
+    private fun buildKey(spec: KeySpec): TextView {
+        val key = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, spec.weight)
+                .apply {
+                    marginStart = dp(2)
+                    marginEnd = dp(2)
+                    topMargin = dp(3)
+                    bottomMargin = dp(3)
+                }
+            gravity = Gravity.CENTER
+            text = spec.label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, spec.textSize)
+            includeFontPadding = false
+            isClickable = true
+            isFocusable = false
+            setBackgroundResource(
+                when {
+                    spec.accent -> R.drawable.bg_key_accent
+                    spec.highlight -> R.drawable.bg_pill_accent
+                    else -> R.drawable.bg_key
+                }
+            )
+            setTextColor(
+                ContextCompat.getColor(
+                    this@AiImeService,
+                    when {
+                        spec.accent -> R.color.on_accent
+                        spec.highlight -> R.color.accent
+                        else -> R.color.on_surface
+                    }
+                )
+            )
+        }
+        key.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onKey(spec.action)
+        }
+        if (spec.action is KeyAction.Delete) {
+            key.setOnLongClickListener {
+                startRepeatDelete()
+                true
+            }
+            key.setOnTouchListener { _, event ->
+                if (event.action == android.view.MotionEvent.ACTION_UP ||
+                    event.action == android.view.MotionEvent.ACTION_CANCEL
+                ) {
+                    stopRepeatDelete()
+                }
+                false
+            }
+        }
+        return key
+    }
+
+    private fun charKey(c: Char): KeySpec {
+        val label = if (shift) c.uppercaseChar().toString() else c.toString()
+        return KeySpec(label, 1f, KeyAction.Text(label))
+    }
+
+    private fun enterLabel(): String {
+        val options = currentInputEditorInfo?.imeOptions ?: 0
+        val action = options and EditorInfo.IME_MASK_ACTION
+        return when (action) {
+            EditorInfo.IME_ACTION_SEND -> "发送"
+            EditorInfo.IME_ACTION_SEARCH -> "搜索"
+            EditorInfo.IME_ACTION_GO -> "前往"
+            EditorInfo.IME_ACTION_DONE -> "完成"
+            EditorInfo.IME_ACTION_NEXT -> "下一项"
+            else -> if (isMultiline()) "换行" else "发送"
+        }
+    }
+
+    private fun isMultiline(): Boolean {
+        val type = currentInputEditorInfo?.inputType ?: return false
+        return type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
+    }
+
+    private fun letterRows(): List<RowSpec> = listOf(
+        RowSpec("qwertyuiop".map { charKey(it) }),
+        RowSpec("asdfghjkl".map { charKey(it) }, paddingDp = 18),
+        RowSpec(
+            listOf(
+                KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 15f)
+            ) + "zxcvbnm".map { charKey(it) } + listOf(
+                KeySpec("⌫", 1.3f, KeyAction.Delete, textSize = 17f)
+            )
+        ),
+        RowSpec(
+            listOf(
+                KeySpec("123", 1.25f, KeyAction.ToSymbols, textSize = 14f),
+                KeySpec(",", 1f, KeyAction.Text(",")),
+                KeySpec("空格", 3.8f, KeyAction.Space, textSize = 13f),
+                KeySpec(".", 1f, KeyAction.Text(".")),
+                KeySpec(enterLabel(), 1.5f, KeyAction.Enter, accent = true, textSize = 13f)
+            )
+        )
+    )
+
+    private fun symbolRows(): List<RowSpec> = listOf(
+        RowSpec("1234567890".map { KeySpec(it.toString(), 1f, KeyAction.Text(it.toString())) }),
+        RowSpec(listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/").map {
+            KeySpec(it, 1f, KeyAction.Text(it))
+        }),
+        RowSpec(
+            listOf("\"", "*", "'", ":", ";", "!", "?").map {
+                KeySpec(it, 1f, KeyAction.Text(it))
+            } + listOf(KeySpec("⌫", 1.2f, KeyAction.Delete, textSize = 17f))
+        ),
+        RowSpec(
+            listOf(
+                KeySpec("ABC", 1.25f, KeyAction.ToLetters, textSize = 14f),
+                KeySpec(",", 1f, KeyAction.Text(",")),
+                KeySpec("空格", 3.8f, KeyAction.Space, textSize = 13f),
+                KeySpec(".", 1f, KeyAction.Text(".")),
+                KeySpec(enterLabel(), 1.5f, KeyAction.Enter, accent = true, textSize = 13f)
+            )
+        )
+    )
+
+    // endregion
+
+    // region 按键行为
+
+    private var repeatDelete: Runnable? = null
+
+    private fun startRepeatDelete() {
+        stopRepeatDelete()
+        val task = object : Runnable {
+            override fun run() {
+                deleteBackward()
+                handler.postDelayed(this, 55)
+            }
+        }
+        repeatDelete = task
+        handler.postDelayed(task, 320)
+    }
+
+    private fun stopRepeatDelete() {
+        repeatDelete?.let { handler.removeCallbacks(it) }
+        repeatDelete = null
+    }
+
+    private fun onKey(action: KeyAction) {
+        when (action) {
+            is KeyAction.Text -> commit(action.value)
+            KeyAction.Space -> commit(" ")
+            KeyAction.Shift -> {
+                shift = !shift
+                renderKeyboard()
+            }
+            KeyAction.Delete -> deleteBackward()
+            KeyAction.Enter -> sendEnter()
+            KeyAction.ToSymbols -> {
+                page = Page.SYMBOLS
+                renderKeyboard()
+            }
+            KeyAction.ToLetters -> {
+                page = Page.LETTERS
+                renderKeyboard()
+            }
+        }
+    }
+
+    private fun commit(text: String) {
+        currentInputConnection?.commitText(text, 1)
+    }
+
+    private fun deleteBackward() {
+        val ic = currentInputConnection ?: return
+        if ((ic.getSelectedText(0)?.length ?: 0) > 0) {
+            ic.commitText("", 1)
+        } else {
+            ic.deleteSurroundingText(1, 0)
+        }
+    }
+
+    private fun sendEnter() {
+        if (!sendDefaultEditorAction(true)) {
+            commit("\n")
+        }
+    }
+
+    // endregion
+
+    // region 建议
+
+    private fun generate(manual: Boolean) {
+        val b = binding ?: return
+        if (generating) return
+        val provider = Prefs.activeProvider()
+        if (provider == null || !provider.ready) {
+            showPlaceholder(getString(R.string.kb_need_provider))
+            if (manual) toast(getString(R.string.toast_need_key))
+            return
+        }
+        val ctx = ScreenContextStore.current
+        if (ctx == null && !manual) {
+            showPlaceholder(getString(R.string.kb_need_context))
+            return
+        }
+        val draft = currentInputConnection?.getTextBeforeCursor(120, 0)?.toString()?.trim().orEmpty()
+
+        Diag.d("generate manual=$manual provider=${provider.name}/${provider.model} lines=${ctx?.lines?.size ?: 0} draft=${draft.take(30)}")
+        lastSuggestedSignature = ctx?.signature
+        generating = true
+        b.progress.visibility = View.VISIBLE
+        showPlaceholder(getString(R.string.kb_generating))
+
+        scope.launch {
+            val result = runCatching {
+                ReplyEngine.suggest(provider, ctx, draft, Prefs.suggestCount, Prefs.tone)
+            }
+            generating = false
+            b.progress.visibility = View.GONE
+            result.onSuccess { list ->
+                Diag.d("suggest ${list.size}: ${list.joinToString(" | ")}")
+                suggestions = list
+                renderSuggestions(list)
+            }.onFailure { e ->
+                Diag.e("generate failed", e)
+                val msg = when (e) {
+                    is AiException -> e.message
+                    else -> e.message ?: "未知错误"
+                }
+                showPlaceholder(getString(R.string.toast_generate_failed, msg))
+            }
+        }
+    }
+
+    private fun renderSuggestions(list: List<String>) {
+        val b = binding ?: return
+        b.suggestList.removeAllViews()
+        list.forEach { text -> b.suggestList.addView(chipView(text)) }
+    }
+
+    private fun chipView(text: String): TextView = TextView(this).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+        setBackgroundResource(R.drawable.bg_chip)
+        gravity = Gravity.CENTER_VERTICAL
+        maxLines = 3
+        ellipsize = TextUtils.TruncateAt.END
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(6) }
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            commit(this.text.toString())
+        }
+        setOnLongClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("reply", this.text))
+            toast(getString(R.string.toast_copied))
+            true
+        }
+    }
+
+    private fun showPlaceholder(text: String) {
+        val b = binding ?: return
+        b.suggestList.removeAllViews()
+        b.progress.visibility = if (generating) View.VISIBLE else View.GONE
+        b.suggestList.addView(TextView(this).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setPadding(dp(4), dp(8), dp(8), dp(8))
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        })
+    }
+
+    // endregion
+
+    // region 模式切换
+
+    private fun toggleKeyboard() {
+        keyboardVisible = !keyboardVisible
+        updateMode()
+    }
+
+    private fun updateMode() {
+        val b = binding ?: return
+        b.keyboardPane.visibility = if (keyboardVisible) View.VISIBLE else View.GONE
+        b.suggestHeader.visibility = if (keyboardVisible) View.GONE else View.VISIBLE
+        b.suggestList.visibility = if (keyboardVisible) View.GONE else View.VISIBLE
+        b.btnKeyboard.text = getString(
+            if (keyboardVisible) R.string.kb_mode_suggest else R.string.kb_mode_keys
+        )
+        if (keyboardVisible) renderKeyboard()
+    }
+
+    // endregion
+
+    // region 顶部状态
+
+    private fun onContextChanged(ctx: ScreenContext?) {
+        updateContextBar()
+        if (!isVisible || ctx == null || generating) return
+        if (!Prefs.autoSuggest) return
+        if (ctx.signature == lastSuggestedSignature) return
+        handler.postDelayed({
+            val latest = ScreenContextStore.current
+            if (latest != null && latest.signature == ctx.signature) generate(manual = false)
+        }, 450)
+    }
+
+    private fun updateContextBar() {
+        val b = binding ?: return
+        val ctx = ScreenContextStore.current
+        b.ctxText.text = when {
+            ctx == null -> getString(R.string.kb_need_context)
+            ctx.lines.isEmpty() -> ctx.appLabel
+            else -> "${ctx.appLabel} · ${ctx.lastLine.take(18)}"
+        }
+    }
+
+    private fun updateAccountBar() {
+        val b = binding ?: return
+        val provider = Prefs.activeProvider()
+        b.accText.text = when {
+            provider == null -> getString(R.string.kb_account)
+            !provider.ready -> "${provider.name} · 待配置"
+            else -> {
+                val balance = AccountCache.get(provider.id)?.balanceText
+                if (balance.isNullOrBlank()) provider.name else "${provider.name} $balance"
+            }
+        }
+    }
+
+    private fun refreshAccountQuietly() {
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) return
+        if (AccountCache.get(provider.id) != null) {
+            updateAccountBar()
+            return
+        }
+        scope.launch {
+            val info = withContext(Dispatchers.IO) {
+                runCatching { AiClient.fetchAccount(provider) }.getOrNull()
+            } ?: return@launch
+            AccountCache.put(provider.id, info)
+            updateAccountBar()
+        }
+    }
+
+    private fun showContextPanel() {
+        val b = binding ?: return
+        val ctx = ScreenContextStore.current
+        openPanel(b, getString(R.string.kb_context_title))
+        if (ctx == null) {
+            b.panelContent.addView(panelText(getString(R.string.kb_context_empty), R.color.muted, 12f))
+            return
+        }
+        b.panelContent.addView(
+            panelText("${ctx.appLabel} · ${ctx.lines.size} 行 · ${ctx.packageName}", R.color.muted, 11f)
+                .apply { setPadding(0, 0, 0, dp(6)) }
+        )
+        ctx.lines.forEach { line ->
+            b.panelContent.addView(
+                panelText(line, R.color.on_surface, 12.5f)
+                    .apply { setPadding(0, dp(5), 0, dp(5)) }
+            )
+        }
+        b.panelContent.addView(
+            panelText(getString(R.string.kb_context_note), R.color.muted, 11f)
+                .apply { setPadding(0, dp(12), 0, 0) }
+        )
+    }
+
+    private fun showAccountPanel() {
+        val b = binding ?: return
+        openPanel(b, getString(R.string.account_section))
+        val providers = Prefs.providers()
+        if (providers.isEmpty()) {
+            b.panelContent.addView(panelText(getString(R.string.account_empty), R.color.muted, 12f))
+            return
+        }
+        providers.forEach { provider ->
+            val active = provider.id == Prefs.activeId()
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(11), 0, dp(11))
+                isClickable = true
+                setOnClickListener {
+                    Prefs.setActiveId(provider.id)
+                    suggestions = emptyList()
+                    lastSuggestedSignature = null
+                    closePanel()
+                    updateAccountBar()
+                    refreshAccountQuietly()
+                    if (provider.ready && ScreenContextStore.current != null) generate(manual = true) else showPlaceholder(getString(R.string.kb_need_provider))
+                }
+            }
+            row.addView(TextView(this).apply {
+                text = provider.name
+                textSize = 13.5f
+                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            })
+            row.addView(TextView(this).apply {
+                text = provider.type.label
+                textSize = 10f
+                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+                setPadding(dp(8), 0, 0, 0)
+            })
+            row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            row.addView(TextView(this).apply {
+                text = when {
+                    active -> "✓ ${getString(R.string.account_active)}"
+                    provider.apiKey.isBlank() -> "未配置"
+                    else -> ""
+                }
+                textSize = 11f
+                setTextColor(ContextCompat.getColor(this@AiImeService, if (active) R.color.success else R.color.muted))
+            })
+            b.panelContent.addView(row)
+            b.panelContent.addView(View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
+                setBackgroundColor(ContextCompat.getColor(this@AiImeService, R.color.stroke))
+            })
+        }
+        b.panelContent.addView(panelText(getString(R.string.account_manage), R.color.accent, 12.5f).apply {
+            setPadding(0, dp(14), 0, dp(10))
+            isClickable = true
+            setOnClickListener {
+                closePanel()
+                openSettings()
+            }
+        })
+    }
+
+    private fun openPanel(b: ViewKeyboardBinding, title: String) {
+        b.panelTitle.text = title
+        b.panelContent.removeAllViews()
+        b.panel.visibility = View.VISIBLE
+    }
+
+    private fun closePanel() {
+        binding?.panel?.visibility = View.GONE
+    }
+
+    private fun panelText(text: String, colorRes: Int, size: Float): TextView = TextView(this).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        setTextColor(ContextCompat.getColor(this@AiImeService, colorRes))
+        setLineSpacing(dp(2).toFloat(), 1f)
+    }
+
+    private fun openSettings() {
+        val intent = Intent(this, SettingsActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+    }
+
+    private fun toast(text: String) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    // endregion
+}

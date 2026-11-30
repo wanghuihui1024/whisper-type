@@ -1,0 +1,163 @@
+package com.aiime.keyboard.context
+
+import android.content.Context
+import android.view.accessibility.AccessibilityNodeInfo
+
+/**
+ * 从无障碍树里抽取当前界面的可见文字。
+ *
+ * 聊天类 App 的控件 id 各版本都在变，这里不依赖 id：
+ * 先定位“文字最多的列表容器”（RecyclerView / ListView / ScrollView），
+ * 按遍历顺序取文字，做噪声过滤，再交给大模型理解谁是对方、最后一句是什么。
+ */
+object ScreenTextExtractor {
+
+    private val timePattern = Regex("^\\d{1,2}:\\d{2}(:\\d{2})?$")
+    private val shortDatePattern = Regex("^(昨天|前天|星期[一二三四五六日天]|周一|周二|周三|周四|周五|周六|周日)(\\s.*)?$")
+    private val noise = setOf(
+        "发送", "按住说话", "按住 说话", "表情", "更多", "返回", "取消", "确定", "完成", "搜索",
+        "微信", "通讯录", "发现", "我", "消息", "朋友圈", "视频号", "小程序", "扫一扫", "听筒模式",
+        "语音输入", "键盘", "切换键盘", "收起键盘", "相册", "拍摄", "位置", "红包", "转账",
+        "语音通话", "视频通话", "音视频通话", "消息免打扰", "置顶聊天", "复制", "转发", "删除",
+        "撤回", "收藏", "翻译", "搜一搜", "引用", "提醒", "编辑", "全选", "粘贴", "清空",
+        "以上是新消息", "以下为新消息", "对方正在输入", "查看更多消息", "加载中"
+    )
+    private val listClasses = listOf("RecyclerView", "ListView", "ScrollView")
+    private val labelCache = HashMap<String, String>()
+
+    fun extract(context: Context, root: AccessibilityNodeInfo): ScreenContext? {
+        val pkg = root.packageName?.toString().orEmpty()
+        if (pkg.isEmpty()) return null
+
+        val draft = StringBuilder()
+        val all = ArrayList<String>()
+        visit(root, all, draft, 0, intArrayOf(500))
+
+        val container = findListContainer(root)
+        val rawLines = if (container != null) {
+            val lines = ArrayList<String>()
+            visit(container, lines, StringBuilder(), 0, intArrayOf(400))
+            lines
+        } else {
+            all
+        }
+
+        val lines = clean(rawLines)
+        if (lines.isEmpty()) return null
+
+        val maxLines = 40
+        val trimmed = if (lines.size > maxLines) lines.takeLast(maxLines) else lines
+        val capped = capChars(trimmed, 1400)
+
+        return ScreenContext(
+            packageName = pkg,
+            appLabel = label(context, pkg),
+            lines = capped,
+            draft = draft.toString().trim().take(200),
+            isChat = container != null && capped.size >= 2
+        )
+    }
+
+    private fun visit(
+        node: AccessibilityNodeInfo,
+        out: MutableList<String>,
+        draft: StringBuilder,
+        depth: Int,
+        budget: IntArray
+    ) {
+        if (budget[0]-- <= 0) return
+        val cls = node.className?.toString().orEmpty()
+        val editable = node.isEditable || cls.contains("EditText")
+        val text = node.text?.toString()?.trim().orEmpty()
+
+        if (text.isNotEmpty()) {
+            if (editable) {
+                if (draft.isNotEmpty()) draft.append(' ')
+                draft.append(text)
+            } else {
+                out.add(text)
+            }
+        } else if (depth in 1..40) {
+            val desc = node.contentDescription?.toString()?.trim().orEmpty()
+            if (desc.isNotEmpty() && desc.length <= 30) out.add(desc)
+        }
+
+        if (node.childCount == 0) return
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            visit(child, out, draft, depth + 1, budget)
+        }
+    }
+
+    private fun findListContainer(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var best: AccessibilityNodeInfo? = null
+        var bestScore = 0
+        val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+        queue.add(root to 0)
+        var visited = 0
+        while (queue.isNotEmpty() && visited++ < 400) {
+            val (node, depth) = queue.removeFirst()
+            if (depth > 25) continue
+            val cls = node.className?.toString().orEmpty()
+            if (listClasses.any { cls.contains(it) }) {
+                val score = textLength(node, intArrayOf(300))
+                if (score > bestScore) {
+                    bestScore = score
+                    best = node
+                }
+            }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                queue.add(child to depth + 1)
+            }
+        }
+        return if (bestScore >= 24) best else null
+    }
+
+    private fun textLength(node: AccessibilityNodeInfo, budget: IntArray): Int {
+        if (budget[0]-- <= 0) return 0
+        var sum = (node.text?.length ?: 0) + (node.contentDescription?.length ?: 0)
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            sum += textLength(child, budget)
+        }
+        return sum
+    }
+
+    private fun clean(lines: List<String>): List<String> {
+        val out = ArrayList<String>(lines.size)
+        for (raw in lines) {
+            val line = raw.trim().replace(Regex("\\s+"), " ")
+            if (line.isEmpty() || line.length > 200) continue
+            if (line in noise) continue
+            if (timePattern.matches(line)) continue
+            if (shortDatePattern.matches(line)) continue
+            if (line.matches(Regex("^\\d+$"))) continue
+            if (line.matches(Regex("^[+\\-*/=,.!?…、。！？，]+$"))) continue
+            if (out.lastOrNull() == line) continue
+            out.add(line)
+        }
+        return out
+    }
+
+    private fun capChars(lines: List<String>, max: Int): List<String> {
+        val result = ArrayList<String>()
+        var total = 0
+        for (line in lines.asReversed()) {
+            if (total + line.length > max && result.isNotEmpty()) break
+            result.add(0, line)
+            total += line.length
+        }
+        return result
+    }
+
+    private fun label(context: Context, pkg: String): String {
+        labelCache[pkg]?.let { return it }
+        val name = runCatching {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        }.getOrDefault(pkg)
+        labelCache[pkg] = name
+        return name
+    }
+}
