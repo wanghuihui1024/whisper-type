@@ -262,7 +262,9 @@ class AiImeService : InputMethodService() {
 
     private fun letterRows(): List<RowSpec> = listOf(
         RowSpec("qwertyuiop".map { charKey(it) }),
-        RowSpec("asdfghjkl".map { charKey(it) }, paddingDp = 18),
+        // 分号是双拼的韵母键（微软/四通/紫光里 ing = ;），必须放在字母区，
+        // 否则「明」这类字根本敲不出来。位置与标准 QWERTY 一致。
+        RowSpec("asdfghjkl;".map { charKey(it) }),
         RowSpec(
             listOf(
                 KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 15f)
