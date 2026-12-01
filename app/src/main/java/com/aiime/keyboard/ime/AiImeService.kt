@@ -60,6 +60,9 @@ class AiImeService : InputMethodService() {
     private var lastSuggestedSignature: String? = null
     private var suggestions: List<String> = emptyList()
 
+    /** 左下角是否正显示分号（组合态）；用于避免每次都重建键盘 */
+    private var semiSlotActive = false
+
     private var candidateBar: LinearLayout? = null
     private var preeditView: TextView? = null
     private var candidateRow: LinearLayout? = null
@@ -249,6 +252,17 @@ class AiImeService : InputMethodService() {
         return key
     }
 
+    /**
+     * 左下角那个键：还没开始输入时是 ⇧，一旦开始组合就把位置让给分号。
+     * 双拼打 ing 要按分号，字母区腾不出稳定位置，借这个不常用的键最划算。
+     */
+    private fun shiftSlotKey(): KeySpec =
+        if (chinese && RimeEngine.isComposing() && !shift) {
+            KeySpec(";", 1.3f, KeyAction.Text(";"), textSize = 19f)
+        } else {
+            KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 15f)
+        }
+
     private fun charKey(c: Char): KeySpec {
         val label = if (shift) c.uppercaseChar().toString() else c.toString()
         return KeySpec(label, 1f, KeyAction.Text(label))
@@ -274,21 +288,14 @@ class AiImeService : InputMethodService() {
 
     private fun letterRows(): List<RowSpec> = listOf(
         RowSpec("qwertyuiop".map { charKey(it) }),
-        // 分号是双拼的韵母键（微软/四通/紫光里 ing = ;），必须放在字母区，
-        // 否则「明」这类字根本敲不出来。单引号紧挨着它，作为音节分隔符。
-        // 行首留 0.5 个键宽的空位，让 A 落在 Q 右侧 —— 和电脑键盘的阶梯错位一致。
+        // 分号在输入过程中会顶替左下角的 ⇧（见 shiftSlotKey），这里只留单引号并占满剩余宽度
         RowSpec(
             listOf(KeySpec("", 0.5f, KeyAction.Spacer)) +
                 "asdfghjkl".map { charKey(it) } +
-                listOf(
-                    KeySpec(";", 0.5f, KeyAction.Text(";"), textSize = 15f),
-                    KeySpec("'", 0.5f, KeyAction.Text("'"), textSize = 15f)
-                )
+                listOf(KeySpec("'", 1.0f, KeyAction.Text("'"), textSize = 16f))
         ),
         RowSpec(
-            listOf(
-                KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 15f)
-            ) + "zxcvbnm".map { charKey(it) } + listOf(
+            listOf(shiftSlotKey()) + "zxcvbnm".map { charKey(it) } + listOf(
                 KeySpec("⌫", 1.3f, KeyAction.Delete, textSize = 17f)
             )
         ),
@@ -663,6 +670,14 @@ class AiImeService : InputMethodService() {
         val bar = candidateBar ?: return
         val row = candidateRow ?: return
         val preedit = preeditView ?: return
+
+        // 组合开始/结束时左下角要在 ⇧ 和 ; 之间切换，状态变了才重建键盘
+        val wantSemi = keyboardVisible && chinese && !shift && RimeEngine.isComposing()
+        if (wantSemi != semiSlotActive) {
+            semiSlotActive = wantSemi
+            renderKeyboard()
+        }
+
         if (!keyboardVisible || !chinese || !RimeEngine.isReady) {
             bar.visibility = View.GONE
             return
