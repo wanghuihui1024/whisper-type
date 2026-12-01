@@ -76,6 +76,8 @@ class AiImeService : InputMethodService() {
         data object ToSymbols : KeyAction
         data object ToLetters : KeyAction
         data object ToggleChinese : KeyAction
+        /** 占位：把整行往右推，模拟电脑键盘的阶梯错位 */
+        data object Spacer : KeyAction
     }
 
     private data class KeySpec(
@@ -172,7 +174,16 @@ class AiImeService : InputMethodService() {
                 )
                 setPadding(dp(spec.paddingDp), 0, dp(spec.paddingDp), 0)
             }
-            spec.keys.forEach { key -> row.addView(buildKey(key)) }
+            spec.keys.forEach { key ->
+                if (key.action is KeyAction.Spacer) {
+                    row.addView(
+                        View(this),
+                        LinearLayout.LayoutParams(0, 1, key.weight)
+                    )
+                } else {
+                    row.addView(buildKey(key))
+                }
+            }
             b.keyboardPane.addView(row)
         }
     }
@@ -264,9 +275,16 @@ class AiImeService : InputMethodService() {
     private fun letterRows(): List<RowSpec> = listOf(
         RowSpec("qwertyuiop".map { charKey(it) }),
         // 分号是双拼的韵母键（微软/四通/紫光里 ing = ;），必须放在字母区，
-        // 否则「明」这类字根本敲不出来。位置与标准 QWERTY 一致。
-        // 单引号紧挨着它，作为 Rime 的强制音节分隔符（xi'an / 西安）。
-        RowSpec("asdfghjkl;'".map { charKey(it) }),
+        // 否则「明」这类字根本敲不出来。单引号紧挨着它，作为音节分隔符。
+        // 行首留 0.5 个键宽的空位，让 A 落在 Q 右侧 —— 和电脑键盘的阶梯错位一致。
+        RowSpec(
+            listOf(KeySpec("", 0.5f, KeyAction.Spacer)) +
+                "asdfghjkl".map { charKey(it) } +
+                listOf(
+                    KeySpec(";", 0.5f, KeyAction.Text(";"), textSize = 15f),
+                    KeySpec("'", 0.5f, KeyAction.Text("'"), textSize = 15f)
+                )
+        ),
         RowSpec(
             listOf(
                 KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 15f)
@@ -371,6 +389,7 @@ class AiImeService : InputMethodService() {
                 renderKeyboard()
                 refreshCandidates()
             }
+            KeyAction.Spacer -> Unit
         }
     }
 
