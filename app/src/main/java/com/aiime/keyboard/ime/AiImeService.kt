@@ -264,7 +264,8 @@ class AiImeService : InputMethodService() {
         RowSpec("qwertyuiop".map { charKey(it) }),
         // 分号是双拼的韵母键（微软/四通/紫光里 ing = ;），必须放在字母区，
         // 否则「明」这类字根本敲不出来。位置与标准 QWERTY 一致。
-        RowSpec("asdfghjkl;".map { charKey(it) }),
+        // 单引号紧挨着它，作为 Rime 的强制音节分隔符（xi'an / 西安）。
+        RowSpec("asdfghjkl;'".map { charKey(it) }),
         RowSpec(
             listOf(
                 KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 15f)
