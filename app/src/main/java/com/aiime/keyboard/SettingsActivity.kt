@@ -76,6 +76,7 @@ class SettingsActivity : AppCompatActivity() {
         renderModel()
         renderScheme()
         renderAi()
+        renderPredict()
         renderContext()
         renderSystem()
     }
@@ -373,6 +374,35 @@ class SettingsActivity : AppCompatActivity() {
             ) { index ->
                 Prefs.tone = Prefs.TONES[index]
                 renderAi()
+            }
+        )
+    }
+
+    private fun renderPredict() {
+        val c = binding.predictCard
+        c.removeAllViews()
+        val counts = listOf(3, 4, 5, 6)
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_predict),
+                getString(R.string.pref_predict_sub),
+                Prefs.predictEnabled
+            ) {
+                Prefs.predictEnabled = it
+                renderPredict()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.optionRow(
+                this,
+                getString(R.string.pref_predict_count),
+                counts.map { getString(R.string.count_option, it) },
+                counts.indexOf(Prefs.predictCount)
+            ) { index ->
+                Prefs.predictCount = counts[index]
+                renderPredict()
             }
         )
     }

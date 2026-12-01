@@ -14,6 +14,8 @@ object Prefs {
     private const val KEY_COUNT = "suggest_count"
     private const val KEY_TONE = "tone"
     private const val KEY_CAPTURE = "capture_enabled"
+    private const val KEY_PREDICT = "predict_enabled"
+    private const val KEY_PREDICT_COUNT = "predict_count"
 
     // AI 服务商迁移版本。与 Rime 的 schema 键分开，避免语义串台。
     private const val KEY_AI_SCHEMA = "ai_schema_version"
@@ -172,6 +174,16 @@ object Prefs {
     var tone: String
         get() = sp.getString(KEY_TONE, TONES.first()) ?: TONES.first()
         set(v) = sp.edit().putString(KEY_TONE, v).apply()
+
+    /** 上屏后联想开关。 */
+    var predictEnabled: Boolean
+        get() = sp.getBoolean(KEY_PREDICT, true)
+        set(v) = sp.edit().putBoolean(KEY_PREDICT, v).apply()
+
+    /** 联想候选条数。 */
+    var predictCount: Int
+        get() = sp.getInt(KEY_PREDICT_COUNT, 6).coerceIn(3, 6)
+        set(v) = sp.edit().putInt(KEY_PREDICT_COUNT, v).apply()
 
     /** 中文模式（关掉就是纯英文直通，不经过 Rime）。 */
     var chineseMode: Boolean

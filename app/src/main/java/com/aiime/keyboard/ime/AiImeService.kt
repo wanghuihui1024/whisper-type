@@ -436,9 +436,9 @@ class AiImeService : InputMethodService() {
 
     private fun commit(text: String) {
         currentInputConnection?.commitText(text, 1)
-        // 上屏后触发下文联想
-        if (chinese && text.isNotBlank() && !text.all { it.isWhitespace() }) {
-            predictList = PredictEngine.suggest(text, 6)
+        // 上屏后触发下文联想（开关控制）
+        if (chinese && Prefs.predictEnabled && text.isNotBlank() && !text.all { it.isWhitespace() }) {
+            predictList = PredictEngine.suggest(text, Prefs.predictCount)
             Diag.d("commit \"$text\" predict=${predictList.joinToString("|")}")
         } else {
             predictList = emptyList()
