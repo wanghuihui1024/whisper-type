@@ -572,33 +572,39 @@ class AiImeService : InputMethodService() {
     // region 候选栏
 
     private fun setupCandidateBar(b: ViewKeyboardBinding) {
+        // 上下两行：上行是正在输入的编码，下行是候选字。
+        // 放同一行时，编码一长候选字就没地方了（双拼打整句尤其明显）。
         val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(6), 0)
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(3), dp(6), dp(3))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(38)
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
             visibility = View.GONE
         }
         preeditView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
             maxLines = 1
+            // 编码通常从左边开始敲，截断时保留右端更贴近当前输入
             ellipsize = TextUtils.TruncateAt.START
-            setPadding(0, 0, dp(8), 0)
+            setPadding(dp(2), 0, dp(2), dp(1))
+            visibility = View.GONE
         }
         candidateRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(34)
+            )
         }
         bar.addView(
             preeditView,
             LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
         bar.addView(candidateRow)
@@ -622,7 +628,9 @@ class AiImeService : InputMethodService() {
             return
         }
         bar.visibility = View.VISIBLE
-        preedit.text = RimeEngine.preedit()
+        val code = RimeEngine.preedit()
+        preedit.text = code
+        preedit.visibility = if (code.isNotBlank()) View.VISIBLE else View.GONE
         row.removeAllViews()
         list.forEachIndexed { index, item ->
             row.addView(candidateChip(item.text, index))
