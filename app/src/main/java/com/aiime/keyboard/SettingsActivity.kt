@@ -31,12 +31,15 @@ class SettingsActivity : AppCompatActivity() {
         val SCHEMA_ORDER = listOf(
             "luna_pinyin",
             "double_pinyin",
+            "double_pinyin_ziguang",
             "double_pinyin_flypy",
             "double_pinyin_mspy",
             "double_pinyin_abc",
             "double_pinyin_pyjj",
             "double_pinyin_st",
-            "wubi86"
+            "wubi86",
+            "wubi98",
+            "wubi_pinyin"
         )
 
         const val SCHEMA_GROUP_PINYIN = "全拼"
@@ -47,16 +50,22 @@ class SettingsActivity : AppCompatActivity() {
         val SCHEMA_HINT = mapOf(
             "luna_pinyin" to "全拼，键位就是标准拼音",
             "double_pinyin" to "自然码键位，和搜狗双拼一致",
+            "double_pinyin_ziguang" to "紫光（华宇）键位",
             "double_pinyin_flypy" to "小鹤键位，双拼用户最多",
             "double_pinyin_mspy" to "微软键位",
             "double_pinyin_abc" to "智能ABC 键位",
             "double_pinyin_pyjj" to "拼音加加键位",
             "double_pinyin_st" to "四通键位",
-            "wubi86" to "五笔字型 86 版，按字形拆字"
+            "wubi86" to "五笔字型 86 版，按字形拆字",
+            "wubi98" to "五笔字型 98 版，字根做了调整",
+            "wubi_pinyin" to "五笔 86 打不出来时按 ` 转拼音"
         )
     }
 
     private lateinit var binding: ActivitySettingsBinding
+
+    /** 展开的输入方案分组；默认只展开当前方案所在组 */
+    private val expandedGroups = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -252,12 +261,22 @@ class SettingsActivity : AppCompatActivity() {
         ordered.forEach { pair -> groups.getOrPut(groupOf(pair.first)) { mutableListOf() }.add(pair) }
 
         var firstGroup = true
+        val currentGroup = groupOf(current)
+        if (expandedGroups.isEmpty()) expandedGroups += currentGroup
+
         groups.forEach { (title, items) ->
             if (items.isEmpty()) return@forEach
             // 组间补分隔线，否则组标题看起来像上一组的附属内容
             if (!firstGroup) c.addView(FormUi.divider(this))
-            c.addView(groupHeader(title, firstGroup))
+            val expanded = title in expandedGroups
+            c.addView(
+                groupHeader(title, items.size, expanded, firstGroup) {
+                    if (expanded) expandedGroups -= title else expandedGroups += title
+                    renderScheme()
+                }
+            )
             firstGroup = false
+            if (!expanded) return@forEach
             items.forEachIndexed { index, (id, name) ->
                 if (index > 0) c.addView(FormUi.divider(this))
                 c.addView(
@@ -287,12 +306,34 @@ class SettingsActivity : AppCompatActivity() {
         else -> SCHEMA_GROUP_OTHER
     }
 
-    private fun groupHeader(title: String, first: Boolean): View = TextView(this).apply {
-        text = title
-        textSize = 11f
-        letterSpacing = 0.1f
-        setTextColor(color(R.color.muted))
-        setPadding(dp(16), if (first) dp(12) else dp(18), dp(16), dp(6))
+    /** 组标题：小字 + 数量 + 展开箭头，整行可点。 */
+    private fun groupHeader(
+        title: String,
+        count: Int,
+        expanded: Boolean,
+        first: Boolean,
+        onClick: () -> Unit
+    ): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), if (first) dp(12) else dp(18), dp(16), dp(8))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        row.addView(TextView(this).apply {
+            text = title
+            textSize = 11f
+            letterSpacing = 0.1f
+            setTextColor(color(R.color.muted))
+        })
+        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        row.addView(TextView(this).apply {
+            text = "$count · ${if (expanded) "▾" else "▸"}"
+            textSize = 11f
+            setTextColor(color(R.color.muted))
+        })
+        return row
     }
 
     private fun toast(text: String) {

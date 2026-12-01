@@ -19,15 +19,20 @@
 | --- | --- | --- |
 | `luna_pinyin.schema.yaml`、`luna_pinyin.dict.yaml` | [rime/rime-luna-pinyin](https://github.com/rime/rime-luna-pinyin) | GPL-3.0-or-later（词表另含 CC-CEDICT 等来源声明） |
 | `pinyin.yaml` | 同上 | 同上 |
-| `double_pinyin*.schema.yaml`（6 个） | [rime/rime-double-pinyin](https://github.com/rime/rime-double-pinyin) | GPL-3.0-or-later |
-| `wubi86.schema.yaml`、`wubi86.dict.yaml` | [rime/rime-wubi](https://github.com/rime/rime-wubi) | GPL-3.0-or-later（码表源自 ibus-table） |
+| `double_pinyin*.schema.yaml`（7 个，含 `double_pinyin_ziguang`） | 前 6 个来自 [rime/rime-double-pinyin](https://github.com/rime/rime-double-pinyin)；紫光来自 [waveform/ziguang_shuangpin](https://github.com/waveform/ziguang_shuangpin) | 前者 GPL-3.0-or-later；**后者仓库未附 LICENSE 文件**，见下方提示 |
+| `wubi86.schema.yaml`、`wubi86.dict.yaml`、`wubi_pinyin.schema.yaml` | [rime/rime-wubi](https://github.com/rime/rime-wubi) | GPL-3.0-or-later（码表源自 ibus-table） |
+| `wubi98.schema.yaml`、`wubi98.dict.yaml` | [lotem/rime-wubi98](https://github.com/lotem/rime-wubi98) | GPL-3.0（码表源自 ibus-table） |
+| `pinyin_simp.schema.yaml`、`pinyin_simp.dict.yaml` | [rime/rime-pinyin-simp](https://github.com/rime/rime-pinyin-simp) | LGPL-3.0-or-later（供五笔拼音反查使用） |
 | `essay.txt` | [rime/rime-essay](https://github.com/rime/rime-essay) | LGPL-3.0-or-later |
 | `default.yaml`、`key_bindings.yaml`、`punctuation.yaml`、`symbols.yaml` | [rime/rime-prelude](https://github.com/rime/rime-prelude) | Apache-2.0 |
 
 已做的裁剪（见 `docs/RIME-INTEGRATION.md`）：
 
-- 移除 `dependencies: stroke`、`reverse_lookup_translator`、`reverse_lookup` 配置（未打包笔画反查库）
+- 移除 `dependencies: stroke`、`reverse_lookup_translator`、`reverse_lookup` 配置（未打包笔画反查库与仓颉词库）
 - 移除 `simplifier` / `zh_hans` / `zh_hant_*`（未打包 OpenCC 词典，简繁转换关闭）
+
+> **紫光双拼的许可证风险**：`waveform/ziguang_shuangpin` 仓库只有 4 个文件，**没有 LICENSE**。没有许可证等于默认保留所有权利，严格来说不能随 APK 分发。
+> 自用/内测没问题；要公开上架前，二选一：联系作者取得授权，或去掉这个方案（其余 6 个双拼都来自 GPL 仓库，无此问题）。
 
 ## 结论
 

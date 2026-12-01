@@ -11,7 +11,10 @@ schema_list:
   - schema: double_pinyin_abc
   - schema: double_pinyin_pyjj
   - schema: double_pinyin_st
+  - schema: double_pinyin_ziguang
   - schema: wubi86
+  - schema: wubi98
+  - schema: wubi_pinyin
 
 switcher:
   caption: 〔方案選單〕
