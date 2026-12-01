@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- 仅 debug 包允许明文 HTTP，方便连本地 mock server 调试 -->
-    <application android:usesCleartextTraffic="true" />
+    <application android:usesCleartextTraffic="true">
+        <!-- 仅 debug：一个带输入框的调试页，用来验证键盘与候选栏 -->
+        <activity
+            android:name=".DebugInputActivity"
+            android:exported="true" />
+    </application>
 
 </manifest>

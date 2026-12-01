@@ -1,0 +1,100 @@
+schema:
+  schema_id: luna_pinyin
+  name: 朙月拼音
+  version: '0.31'
+  author:
+  - 佛振 <chen.sst@gmail.com>
+  description: "Rime 預設的拼音輸入方案。\n參考以下作品而創作：\n  * CC-CEDICT\n  * Android open source project\n  * Chewing - 新酷音\n  * opencc - 開放中文轉換\n"
+switches:
+- name: ascii_mode
+  reset: 0
+  states:
+  - 中文
+  - 西文
+  abbrev:
+  - 中
+  - Ａ
+- name: full_shape
+  states:
+  - 半角
+  - 全角
+- options:
+  - zh_hant
+  - zh_hans
+  - zh_hant_hk
+  - zh_hant_tw
+  states:
+  - 傳統漢字
+  - 简化字
+  - 香港字形
+  - 臺灣字形
+  abbrev:
+  - 漢
+  - 简
+  - 港
+  - 臺
+- name: ascii_punct
+  states:
+  - 。，
+  - ．，
+engine:
+  processors:
+  - ascii_composer
+  - recognizer
+  - key_binder
+  - speller
+  - punctuator
+  - selector
+  - navigator
+  - express_editor
+  segmentors:
+  - ascii_segmentor
+  - matcher
+  - abc_segmentor
+  - punct_segmentor
+  - fallback_segmentor
+  translators:
+  - punct_translator
+  - table_translator@custom_phrase
+  - script_translator
+  filters:
+  - uniquifier
+speller:
+  alphabet: zyxwvutsrqponmlkjihgfedcba
+  delimiter: ' '''
+  algebra:
+    __patch:
+    - pinyin:/abbreviation
+    - pinyin:/spelling_correction
+    - pinyin:/key_correction
+translator:
+  dictionary: luna_pinyin
+  preedit_format:
+  - xform/([nl])v/$1ü/
+  - xform/([nl])ue/$1üe/
+  - xform/([jqxy])v/$1u/
+custom_phrase:
+  dictionary: ''
+  user_dict: custom_phrase
+  db_class: stabledb
+  enable_completion: false
+  enable_sentence: false
+  initial_quality: 1
+punctuator:
+  import_preset: symbols
+key_binder:
+  import_preset: default
+  bindings:
+  - when: always
+    accept: Control+Shift+4
+    toggle: zh_hans
+  - when: always
+    accept: Control+Shift+dollar
+    toggle: zh_hans
+recognizer:
+  import_preset: default
+  patterns:
+    punct: ^/([0-9]0?|[A-Za-z]+)$
+__patch:
+- grammar:/hant?
+- luna_pinyin.custom:/patch?

@@ -32,6 +32,7 @@ import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
+import com.aiime.keyboard.rime.RimeEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,10 +54,15 @@ class AiImeService : InputMethodService() {
 
     private var page: Page = Page.LETTERS
     private var shift = false
+    private var chinese = true
     private var keyboardVisible = false
     private var generating = false
     private var lastSuggestedSignature: String? = null
     private var suggestions: List<String> = emptyList()
+
+    private var candidateBar: LinearLayout? = null
+    private var preeditView: TextView? = null
+    private var candidateRow: LinearLayout? = null
 
     private enum class Page { LETTERS, SYMBOLS }
 
@@ -68,6 +74,7 @@ class AiImeService : InputMethodService() {
         data object Space : KeyAction
         data object ToSymbols : KeyAction
         data object ToLetters : KeyAction
+        data object ToggleChinese : KeyAction
     }
 
     private data class KeySpec(
@@ -89,6 +96,7 @@ class AiImeService : InputMethodService() {
     override fun onCreateInputView(): View {
         val b = ViewKeyboardBinding.inflate(layoutInflater)
         binding = b
+        chinese = Prefs.chineseMode
         b.btnRegenerate.setOnClickListener { generate(manual = true) }
         b.ctxText.setOnClickListener { showContextPanel() }
         b.accText.setOnClickListener { showAccountPanel() }
@@ -96,9 +104,14 @@ class AiImeService : InputMethodService() {
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
         b.root.post { updateContextBar(); updateAccountBar() }
+        setupCandidateBar(b)
         renderKeyboard()
         updateMode()
         showPlaceholder(getString(R.string.kb_need_context))
+        RimeEngine.prepareAsync(this) { ok ->
+            Diag.d("rime prepare done ok=$ok")
+            refreshCandidates()
+        }
         return b.root
     }
 
@@ -106,6 +119,8 @@ class AiImeService : InputMethodService() {
         super.onStartInputView(info, restarting)
         isVisible = true
         keyboardVisible = false
+        chinese = Prefs.chineseMode
+        RimeEngine.prepareAsync(this) { refreshCandidates() }
         ScreenContextStore.listener = { ctx -> onContextChanged(ctx) }
         renderKeyboard()
         updateMode()
@@ -121,6 +136,8 @@ class AiImeService : InputMethodService() {
         isVisible = false
         ScreenContextStore.listener = null
         handler.removeCallbacksAndMessages(null)
+        RimeEngine.clearComposition()
+        refreshCandidates()
         super.onFinishInputView(finishingInput)
     }
 
@@ -207,6 +224,13 @@ class AiImeService : InputMethodService() {
                 false
             }
         }
+        if (spec.action is KeyAction.ToggleChinese) {
+            key.setOnLongClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                showSchemaPanel()
+                true
+            }
+        }
         return key
     }
 
@@ -245,11 +269,18 @@ class AiImeService : InputMethodService() {
         ),
         RowSpec(
             listOf(
-                KeySpec("123", 1.25f, KeyAction.ToSymbols, textSize = 14f),
-                KeySpec(",", 1f, KeyAction.Text(",")),
-                KeySpec("空格", 3.8f, KeyAction.Space, textSize = 13f),
-                KeySpec(".", 1f, KeyAction.Text(".")),
-                KeySpec(enterLabel(), 1.5f, KeyAction.Enter, accent = true, textSize = 13f)
+                KeySpec(
+                    if (chinese) getString(R.string.key_chinese) else getString(R.string.key_english),
+                    1.15f,
+                    KeyAction.ToggleChinese,
+                    highlight = chinese,
+                    textSize = 13f
+                ),
+                KeySpec("123", 1.1f, KeyAction.ToSymbols, textSize = 14f),
+                KeySpec(",", 0.85f, KeyAction.Text(",")),
+                KeySpec("空格", 3.2f, KeyAction.Space, textSize = 13f),
+                KeySpec(".", 0.85f, KeyAction.Text(".")),
+                KeySpec(enterLabel(), 1.4f, KeyAction.Enter, accent = true, textSize = 13f)
             )
         )
     )
@@ -300,14 +331,21 @@ class AiImeService : InputMethodService() {
 
     private fun onKey(action: KeyAction) {
         when (action) {
-            is KeyAction.Text -> commit(action.value)
-            KeyAction.Space -> commit(" ")
+            is KeyAction.Text -> onText(action.value)
+            KeyAction.Space -> onSpace()
             KeyAction.Shift -> {
                 shift = !shift
                 renderKeyboard()
             }
             KeyAction.Delete -> deleteBackward()
-            KeyAction.Enter -> sendEnter()
+            KeyAction.Enter -> {
+                if (RimeEngine.isComposing()) {
+                    RimeEngine.commitComposition()
+                    RimeEngine.takeCommit()?.let { commit(it) }
+                    refreshCandidates()
+                }
+                sendEnter()
+            }
             KeyAction.ToSymbols -> {
                 page = Page.SYMBOLS
                 renderKeyboard()
@@ -316,6 +354,44 @@ class AiImeService : InputMethodService() {
                 page = Page.LETTERS
                 renderKeyboard()
             }
+            KeyAction.ToggleChinese -> {
+                chinese = !chinese
+                Prefs.chineseMode = chinese
+                RimeEngine.setAscii(!chinese)
+                if (!chinese) {
+                    RimeEngine.clearComposition()
+                }
+                renderKeyboard()
+                refreshCandidates()
+            }
+        }
+    }
+
+    /** 字母/标点：中文模式先喂给 Rime，未被吞掉才原样上屏。 */
+    private fun onText(text: String) {
+        if (!chinese || !RimeEngine.isReady || shift) {
+            commit(text)
+            return
+        }
+        var handled = false
+        text.forEach { ch ->
+            if (RimeEngine.input(RimeEngine.keyCodeOf(ch))) handled = true
+        }
+        val committed = RimeEngine.takeCommit()
+        when {
+            committed != null -> commit(committed)
+            !handled -> commit(text)
+        }
+        refreshCandidates()
+    }
+
+    private fun onSpace() {
+        if (chinese && RimeEngine.isReady && RimeEngine.isComposing()) {
+            RimeEngine.input(RimeEngine.KEY_SPACE)
+            RimeEngine.takeCommit()?.let { commit(it) }
+            refreshCandidates()
+        } else {
+            commit(" ")
         }
     }
 
@@ -325,6 +401,11 @@ class AiImeService : InputMethodService() {
 
     private fun deleteBackward() {
         val ic = currentInputConnection ?: return
+        if (chinese && RimeEngine.isReady && RimeEngine.isComposing()) {
+            RimeEngine.input(RimeEngine.KEY_BACKSPACE)
+            refreshCandidates()
+            return
+        }
         if ((ic.getSelectedText(0)?.length ?: 0) > 0) {
             ic.commitText("", 1)
         } else {
@@ -432,6 +513,155 @@ class AiImeService : InputMethodService() {
 
     // endregion
 
+    // region 候选栏
+
+    private fun setupCandidateBar(b: ViewKeyboardBinding) {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(38)
+            )
+            visibility = View.GONE
+        }
+        preeditView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.START
+            setPadding(0, 0, dp(8), 0)
+        }
+        candidateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        }
+        bar.addView(
+            preeditView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        bar.addView(candidateRow)
+        candidateBar = bar
+        val idx = b.kbColumn.indexOfChild(b.keyboardPane)
+        b.kbColumn.addView(bar, if (idx >= 0) idx else b.kbColumn.childCount)
+    }
+
+    private fun refreshCandidates() {
+        val bar = candidateBar ?: return
+        val row = candidateRow ?: return
+        val preedit = preeditView ?: return
+        if (!keyboardVisible || !chinese || !RimeEngine.isReady) {
+            bar.visibility = View.GONE
+            return
+        }
+        val composing = RimeEngine.isComposing()
+        val list = if (composing) RimeEngine.candidates(6) else emptyList()
+        if (!composing && list.isEmpty()) {
+            bar.visibility = View.GONE
+            return
+        }
+        bar.visibility = View.VISIBLE
+        preedit.text = RimeEngine.preedit()
+        row.removeAllViews()
+        list.forEachIndexed { index, item ->
+            row.addView(candidateChip(item.text, index))
+        }
+        if (list.isNotEmpty()) {
+            row.addView(pageButton("‹") {
+                if (RimeEngine.pagePrev()) refreshCandidates()
+            })
+            row.addView(pageButton("›") {
+                if (RimeEngine.pageNext()) refreshCandidates()
+            })
+        }
+    }
+
+    private fun candidateChip(text: String, index: Int): TextView = TextView(this).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+        gravity = Gravity.CENTER
+        maxLines = 1
+        setPadding(dp(8), 0, dp(8), 0)
+        layoutParams = LinearLayout.LayoutParams(
+            0,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            1f
+        )
+        isClickable = true
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            RimeEngine.selectOnPage(index)
+            RimeEngine.takeCommit()?.let { text -> commit(text) }
+            refreshCandidates()
+        }
+    }
+
+    private fun pageButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+        gravity = Gravity.CENTER
+        setPadding(dp(6), 0, dp(6), 0)
+        layoutParams = LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.MATCH_PARENT)
+        isClickable = true
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onClick()
+        }
+    }
+
+    private fun showSchemaPanel() {
+        val b = binding ?: return
+        openPanel(b, getString(R.string.schema_panel_title))
+        val list = RimeEngine.schemas()
+        if (list.isEmpty()) {
+            b.panelContent.addView(panelText(getString(R.string.schema_panel_empty), R.color.muted, 12f))
+            return
+        }
+        val current = RimeEngine.currentSchema()
+        list.forEach { (id, name) ->
+            val active = id == current
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(10), 0, dp(10))
+                isClickable = true
+                setOnClickListener {
+                    RimeEngine.selectSchema(id)
+                    closePanel()
+                    renderKeyboard()
+                    refreshCandidates()
+                    toast(getString(R.string.schema_switched, name))
+                }
+            }
+            row.addView(TextView(this).apply {
+                text = name
+                textSize = 13.5f
+                setTextColor(
+                    ContextCompat.getColor(
+                        this@AiImeService,
+                        if (active) R.color.accent else R.color.on_surface
+                    )
+                )
+            })
+            row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            row.addView(TextView(this).apply {
+                text = if (active) "✓" else ""
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
+            })
+            b.panelContent.addView(row)
+        }
+    }
+
+    // endregion
+
     // region 模式切换
 
     private fun toggleKeyboard() {
@@ -448,6 +678,7 @@ class AiImeService : InputMethodService() {
             if (keyboardVisible) R.string.kb_mode_suggest else R.string.kb_mode_keys
         )
         if (keyboardVisible) renderKeyboard()
+        refreshCandidates()
     }
 
     // endregion

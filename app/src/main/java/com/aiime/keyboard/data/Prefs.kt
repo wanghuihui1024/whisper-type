@@ -14,30 +14,41 @@ object Prefs {
     private const val KEY_COUNT = "suggest_count"
     private const val KEY_TONE = "tone"
     private const val KEY_CAPTURE = "capture_enabled"
-    private const val KEY_SCHEMA = "schema_version"
+
+    // AI 服务商迁移版本。与 Rime 的 schema 键分开，避免语义串台。
+    private const val KEY_AI_SCHEMA = "ai_schema_version"
 
     /** 2：引入「默认 AI + 试用通道」，服务商从 3 家扩到全量目录 */
-    private const val SCHEMA = 2
+    private const val AI_SCHEMA = 2
 
     const val ID_BUILTIN = "builtin"
     const val ID_TRIAL = "trial"
 
+    // Rime 相关
+    private const val KEY_SEEDED = "seeded"
+    private const val KEY_CHINESE = "chinese_mode"
+    private const val KEY_RIME_SCHEMA = "rime_schema"
+    private const val KEY_RIME_ASSETS = "rime_assets_version"
+    private const val KEY_SELFTEST = "rime_selftest_done"
+
     val TONES = listOf("自然", "简洁", "热情", "幽默")
     val COUNTS = listOf(2, 3, 4)
+
+    const val DEFAULT_SCHEMA = "luna_pinyin"
 
     private lateinit var sp: SharedPreferences
 
     fun init(context: Context) {
         if (::sp.isInitialized) return
         sp = context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
-        if (sp.getInt(KEY_SCHEMA, 0) < SCHEMA) migrate()
+        if (sp.getInt(KEY_AI_SCHEMA, 0) < AI_SCHEMA) migrateAiProviders()
     }
 
     /**
      * 首次安装塞两个账号：内置通道（有额度就直接能用）+ 公共试用通道（无 Key 兜底）。
      * 老用户保留原有账号，只补一个内置通道。
      */
-    private fun migrate() {
+    private fun migrateAiProviders() {
         val list = providers().toMutableList()
         var changed = false
 
@@ -89,7 +100,7 @@ object Prefs {
             val fallback = firstReady?.id ?: ID_BUILTIN
             sp.edit().putString(KEY_ACTIVE, fallback).apply()
         }
-        sp.edit().putInt(KEY_SCHEMA, SCHEMA).apply()
+        sp.edit().putInt(KEY_AI_SCHEMA, AI_SCHEMA).putBoolean(KEY_SEEDED, true).apply()
     }
 
     fun providers(): List<Provider> {
@@ -161,4 +172,24 @@ object Prefs {
     var tone: String
         get() = sp.getString(KEY_TONE, TONES.first()) ?: TONES.first()
         set(v) = sp.edit().putString(KEY_TONE, v).apply()
+
+    /** 中文模式（关掉就是纯英文直通，不经过 Rime）。 */
+    var chineseMode: Boolean
+        get() = sp.getBoolean(KEY_CHINESE, true)
+        set(v) = sp.edit().putBoolean(KEY_CHINESE, v).apply()
+
+    /** 当前输入方案 schema_id：luna_pinyin / double_pinyin_flypy / wubi86 ... */
+    var rimeSchema: String
+        get() = sp.getString(KEY_RIME_SCHEMA, DEFAULT_SCHEMA) ?: DEFAULT_SCHEMA
+        set(v) = sp.edit().putString(KEY_RIME_SCHEMA, v).apply()
+
+    /** 词库解压版本，升级 assets 时递增。 */
+    var rimeAssetVersion: Int
+        get() = sp.getInt(KEY_RIME_ASSETS, 0)
+        set(v) = sp.edit().putInt(KEY_RIME_ASSETS, v).apply()
+
+    /** debug 自测只跑一次，避免每次启动都改动用户方案与词频。 */
+    var rimeSelfTestDone: Boolean
+        get() = sp.getBoolean(KEY_SELFTEST, false)
+        set(v) = sp.edit().putBoolean(KEY_SELFTEST, v).apply()
 }
