@@ -63,6 +63,7 @@ class AiImeService : InputMethodService() {
     private var candidateBar: LinearLayout? = null
     private var preeditView: TextView? = null
     private var candidateRow: LinearLayout? = null
+    private var pageRow: LinearLayout? = null
 
     private enum class Page { LETTERS, SYMBOLS }
 
@@ -599,7 +600,7 @@ class AiImeService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 dp(34)
             )
         }
@@ -610,7 +611,30 @@ class AiImeService : InputMethodService() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
-        bar.addView(candidateRow)
+        // 候选按内容宽度排，放不下就横向滚动。
+        // 等分 6 份会把整句候选裁成两个字，看着是「今天」，点下去上屏一整句。
+        val scroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
+        }
+        scroll.addView(candidateRow)
+        val rowWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(34)
+            )
+        }
+        rowWrap.addView(scroll)
+        rowWrap.addView(pageButton("‹") {
+            if (RimeEngine.pagePrev()) refreshCandidates()
+        })
+        rowWrap.addView(pageButton("›") {
+            if (RimeEngine.pageNext()) refreshCandidates()
+        })
+        pageRow = rowWrap
+        bar.addView(rowWrap)
         candidateBar = bar
         val idx = b.kbColumn.indexOfChild(b.keyboardPane)
         b.kbColumn.addView(bar, if (idx >= 0) idx else b.kbColumn.childCount)
@@ -638,14 +662,6 @@ class AiImeService : InputMethodService() {
         list.forEachIndexed { index, item ->
             row.addView(candidateChip(item.text, index))
         }
-        if (list.isNotEmpty()) {
-            row.addView(pageButton("‹") {
-                if (RimeEngine.pagePrev()) refreshCandidates()
-            })
-            row.addView(pageButton("›") {
-                if (RimeEngine.pageNext()) refreshCandidates()
-            })
-        }
     }
 
     private fun candidateChip(text: String, index: Int): TextView = TextView(this).apply {
@@ -654,12 +670,12 @@ class AiImeService : InputMethodService() {
         setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
         gravity = Gravity.CENTER
         maxLines = 1
-        setPadding(dp(8), 0, dp(8), 0)
+        setPadding(dp(10), 0, dp(10), 0)
+        // 按内容宽度排，长候选（整句）也完整显示，不再被等分挤压
         layoutParams = LinearLayout.LayoutParams(
-            0,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            1f
-        )
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ).apply { minimumWidth = dp(44) }
         isClickable = true
         setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)

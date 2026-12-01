@@ -6,6 +6,11 @@ schema:
   - 佛振 <chen.sst@gmail.com>
   description: "Rime 預設的拼音輸入方案。\n參考以下作品而創作：\n  * CC-CEDICT\n  * Android open source project\n  * Chewing - 新酷音\n  * opencc - 開放中文轉換\n"
 switches:
+- name: simplification
+  reset: 1
+  states:
+  - 漢字
+  - 汉字
 - name: ascii_mode
   reset: 0
   states:

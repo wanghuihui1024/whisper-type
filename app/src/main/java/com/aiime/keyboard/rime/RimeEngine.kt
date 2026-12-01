@@ -19,8 +19,8 @@ object RimeEngine {
 
     enum class State { IDLE, PREPARING, READY, FAILED }
 
-    /** 4：新增紫光双拼、五笔98、五笔·拼音，补 pinyin_simp 词库 */
-    private const val ASSET_VERSION = 4
+    /** 6：词库整体转为简体，不再依赖运行时 OpenCC */
+    private const val ASSET_VERSION = 6
     private const val SCHEMA_VERSION = "1.0.0"
 
     @Volatile

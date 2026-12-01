@@ -31,6 +31,11 @@
 - 移除 `dependencies: stroke`、`reverse_lookup_translator`、`reverse_lookup` 配置（未打包笔画反查库与仓颉词库）
 - 移除 `simplifier` / `zh_hans` / `zh_hant_*`（未打包 OpenCC 词典，简繁转换关闭）
 
+> **词库已改为简体版**：`luna_pinyin.dict.yaml` 原为正体（繁体）优先，直接使用会打出「氣」「錯」这类字。
+> 运行时靠 OpenCC 的 `simplifier` 转换走不通 —— librime 链接的 OpenCC 与可获取的 `*.ocd2` 数据格式不匹配，日志报 `opencc config not found`。
+> 因此改为**打包前一次性转换**：`tools/simplify_dict.py` 用 OpenCC 把词库逐条转成简体并合并重复项（改了 18837 条、合并 3243 条）。
+> 该文件因此是 rime-luna-pinyin 词库的衍生作品，仍按 GPL-3.0-or-later 分发。副作用：不支持繁体输出。
+
 > **紫光双拼的许可证风险**：`waveform/ziguang_shuangpin` 仓库只有 4 个文件，**没有 LICENSE**。没有许可证等于默认保留所有权利，严格来说不能随 APK 分发。
 > 自用/内测没问题；要公开上架前，二选一：联系作者取得授权，或去掉这个方案（其余 6 个双拼都来自 GPL 仓库，无此问题）。
 
