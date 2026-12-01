@@ -2,6 +2,7 @@ package com.aiime.keyboard.ai
 
 import android.content.Context
 import com.aiime.keyboard.Diag
+import com.aiime.keyboard.data.PredictMemory
 
 /**
  * 上屏后联想（predict）：根据刚上屏的词，从本地语料索引里找高频后继词。
@@ -10,10 +11,7 @@ import com.aiime.keyboard.Diag
  * 格式每行「前2字key<TAB>剩余1,剩余2,剩余3」。
  * 索引里的 value 已经是「剥离前缀后的剩余部分」，直接展示即可。
  *
- * 例：上屏「今天」，key「今天」命中「晚上,下午,天气」，
- * 直接显示这些，点「天气」上屏结果就是「今天天气」。
- *
- * 查法：取上屏文本的最后 2 个字做 key；查不到退到最后 1 个字。
+ * 用户习惯：PredictMemory 记录用户选过的词，查询时排在最前面。
  */
 object PredictEngine {
 
@@ -36,7 +34,7 @@ object PredictEngine {
         Diag.d("predict loaded: ${index.size} keys")
     }
 
-    /** 返回联想候选（已是剩余部分，无需再剥前缀），最多 [limit] 条。 */
+    /** 返回联想候选（已是剩余部分），用户选过的词排最前，最多 [limit] 条。 */
     fun suggest(committed: String, limit: Int = 6): List<String> {
         if (committed.isBlank()) return emptyList()
         val text = committed.trim()
@@ -45,9 +43,29 @@ object PredictEngine {
         if (text.length >= 2) keys.add(text.substring(text.length - 2))
         keys.add(text.substring(text.length - 1))
         for (key in keys) {
-            val words = index[key] ?: continue
-            if (words.isNotEmpty()) return words.distinct().take(limit)
+            val base = index[key] ?: continue
+            if (base.isEmpty()) continue
+
+            // 用户习惯排最前，其余保持语料顺序
+            val picked = PredictMemory.topPicks(key, limit)
+            val merged = ArrayList<String>(picked)
+            for (w in base) {
+                if (merged.size >= limit) break
+                if (w !in merged) merged.add(w)
+            }
+            if (merged.isNotEmpty()) return merged
         }
         return emptyList()
+    }
+
+    /**
+     * 记录一次用户选择：前文 [committed] 后选了 [word]。
+     * 前缀 key 用与 suggest 相同的「最后 2 字」规则。
+     */
+    fun record(committed: String, word: String) {
+        if (committed.isBlank() || word.isBlank()) return
+        val text = committed.trim()
+        val key = if (text.length >= 2) text.substring(text.length - 2) else text
+        PredictMemory.record(key, word)
     }
 }

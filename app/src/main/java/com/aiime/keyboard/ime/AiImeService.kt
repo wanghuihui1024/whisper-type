@@ -743,7 +743,9 @@ class AiImeService : InputMethodService() {
         setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             if (isPredict) {
-                // 联想候选：直接上屏，commit 里会继续触发下一轮联想
+                // 联想候选：记录用户选择，再上屏
+                val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString()?.trim().orEmpty()
+                if (before.isNotBlank()) PredictEngine.record(before, text)
                 commit(text)
             } else if (RimeEngine.isComposing()) {
                 // 拼音候选：Rime 上屏

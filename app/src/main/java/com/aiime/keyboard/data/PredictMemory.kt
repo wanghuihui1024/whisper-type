@@ -1,0 +1,76 @@
+package com.aiime.keyboard.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONObject
+
+/**
+ * 记忆用户的联想选择习惯。
+ *
+ * 用户点某个联想候选上屏后，记录「前文 key → 选中的词 → 次数」。
+ * 下次同一前文联想时，用户选过的词排到最前面（次数越多越靠前）。
+ *
+ * 用 JSON 存到 SharedPreferences，限制总量防止无限膨胀。
+ */
+object PredictMemory {
+
+    private const val MAX_KEYS = 2000      // 最多记忆多少个前文 key
+    private const val MAX_PER_KEY = 8      // 每个 key 最多记几个词
+
+    private lateinit var sp: SharedPreferences
+
+    // key -> 词 -> 次数
+    private val cache = HashMap<String, MutableMap<String, Int>>()
+
+    fun init(context: Context) {
+        if (::sp.isInitialized) return
+        sp = context.applicationContext.getSharedPreferences("aiime_predict_memory", Context.MODE_PRIVATE)
+        load()
+    }
+
+    private fun load() {
+        cache.clear()
+        val raw = sp.getString("memory", "{}") ?: "{}"
+        runCatching {
+            val obj = JSONObject(raw)
+            obj.keys().forEach { key ->
+                val inner = obj.optJSONObject(key) ?: return@forEach
+                val m = HashMap<String, Int>()
+                inner.keys().forEach { w -> m[w] = inner.optInt(w) }
+                if (m.isNotEmpty()) cache[key] = m
+            }
+        }
+    }
+
+    private fun save() {
+        val obj = JSONObject()
+        // 只存 top N 个 key，控制体积
+        val sortedKeys = cache.entries
+            .sortedByDescending { it.value.values.sum() }
+            .take(MAX_KEYS)
+        for ((key, m) in sortedKeys) {
+            val inner = JSONObject()
+            m.entries.sortedByDescending { it.value }.take(MAX_PER_KEY)
+                .forEach { inner.put(it.key, it.value) }
+            obj.put(key, inner)
+        }
+        sp.edit().putString("memory", obj.toString()).apply()
+    }
+
+    /** 记录一次选择：前文 [prefix] 后选了 [word]。 */
+    fun record(prefix: String, word: String) {
+        if (prefix.isBlank() || word.isBlank()) return
+        val m = cache.getOrPut(prefix) { HashMap() }
+        m[word] = (m[word] ?: 0) + 1
+        save()
+    }
+
+    /**
+     * 返回 [prefix] 下用户选过的词（按选择次数降序），最多 [limit] 条。
+     * 供 PredictEngine 把用户习惯排在联想候选最前面。
+     */
+    fun topPicks(prefix: String, limit: Int = 4): List<String> {
+        val m = cache[prefix] ?: return emptyList()
+        return m.entries.sortedByDescending { it.value }.take(limit).map { it.key }
+    }
+}
