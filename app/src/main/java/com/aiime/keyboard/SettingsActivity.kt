@@ -39,6 +39,11 @@ class SettingsActivity : AppCompatActivity() {
             "wubi86"
         )
 
+        const val SCHEMA_GROUP_PINYIN = "全拼"
+        const val SCHEMA_GROUP_SHUANGPIN = "双拼"
+        const val SCHEMA_GROUP_WUBI = "五笔"
+        const val SCHEMA_GROUP_OTHER = "其他"
+
         val SCHEMA_HINT = mapOf(
             "luna_pinyin" to "全拼，键位就是标准拼音",
             "double_pinyin" to "自然码键位，和搜狗双拼一致",
@@ -240,25 +245,54 @@ class SettingsActivity : AppCompatActivity() {
             schemas.firstOrNull { it.first == id }?.let { id to it.second }
         } + schemas.filterNot { it.first in SCHEMA_ORDER }
 
-        ordered.forEachIndexed { index, (id, name) ->
-            if (index > 0) c.addView(FormUi.divider(this))
-            c.addView(
-                FormUi.choiceRow(
-                    this,
-                    name,
-                    SCHEMA_HINT[id] ?: id,
-                    id == current
-                ) {
-                    if (!RimeEngine.selectSchema(id)) {
-                        toast(getString(R.string.scheme_loading))
-                        return@choiceRow
+        // 按输入法类型分组，顺序固定：全拼 → 双拼 → 五笔 → 其他
+        val groups = linkedMapOf<String, MutableList<Pair<String, String>>>()
+        listOf(SCHEMA_GROUP_PINYIN, SCHEMA_GROUP_SHUANGPIN, SCHEMA_GROUP_WUBI, SCHEMA_GROUP_OTHER)
+            .forEach { groups[it] = mutableListOf() }
+        ordered.forEach { pair -> groups.getOrPut(groupOf(pair.first)) { mutableListOf() }.add(pair) }
+
+        var firstGroup = true
+        groups.forEach { (title, items) ->
+            if (items.isEmpty()) return@forEach
+            // 组间补分隔线，否则组标题看起来像上一组的附属内容
+            if (!firstGroup) c.addView(FormUi.divider(this))
+            c.addView(groupHeader(title, firstGroup))
+            firstGroup = false
+            items.forEachIndexed { index, (id, name) ->
+                if (index > 0) c.addView(FormUi.divider(this))
+                c.addView(
+                    FormUi.choiceRow(
+                        this,
+                        name,
+                        SCHEMA_HINT[id] ?: id,
+                        id == current
+                    ) {
+                        if (!RimeEngine.selectSchema(id)) {
+                            toast(getString(R.string.scheme_loading))
+                            return@choiceRow
+                        }
+                        Prefs.rimeSchema = id
+                        renderScheme()
+                        toast(getString(R.string.scheme_switched_toast, name))
                     }
-                    Prefs.rimeSchema = id
-                    renderScheme()
-                    toast(getString(R.string.scheme_switched_toast, name))
-                }
-            )
+                )
+            }
         }
+    }
+
+    private fun groupOf(id: String): String = when {
+        id.startsWith("double_pinyin") -> SCHEMA_GROUP_SHUANGPIN
+        id.startsWith("wubi") -> SCHEMA_GROUP_WUBI
+        id == "luna_pinyin" -> SCHEMA_GROUP_PINYIN
+        else -> SCHEMA_GROUP_OTHER
+    }
+
+    private fun groupHeader(title: String, first: Boolean): View = TextView(this).apply {
+        text = title
+        textSize = 11f
+        letterSpacing = 0.1f
+        setTextColor(color(R.color.muted))
+        setPadding(dp(16), if (first) dp(12) else dp(18), dp(16), dp(6))
     }
 
     private fun toast(text: String) {
