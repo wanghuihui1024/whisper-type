@@ -40,14 +40,14 @@ class SettingsActivity : AppCompatActivity() {
         )
 
         val SCHEMA_HINT = mapOf(
-            "luna_pinyin" to "全拼 · 拼音输入",
-            "double_pinyin" to "双拼 · 自然码（搜狗双拼同键位）",
-            "double_pinyin_flypy" to "双拼 · 小鹤",
-            "double_pinyin_mspy" to "双拼 · 微软",
-            "double_pinyin_abc" to "双拼 · 智能ABC",
-            "double_pinyin_pyjj" to "双拼 · 拼音加加",
-            "double_pinyin_st" to "双拼 · 四通",
-            "wubi86" to "五笔 · 86 版"
+            "luna_pinyin" to "全拼，键位就是标准拼音",
+            "double_pinyin" to "自然码键位，和搜狗双拼一致",
+            "double_pinyin_flypy" to "小鹤键位，双拼用户最多",
+            "double_pinyin_mspy" to "微软键位",
+            "double_pinyin_abc" to "智能ABC 键位",
+            "double_pinyin_pyjj" to "拼音加加键位",
+            "double_pinyin_st" to "四通键位",
+            "wubi86" to "五笔字型 86 版，按字形拆字"
         )
     }
 

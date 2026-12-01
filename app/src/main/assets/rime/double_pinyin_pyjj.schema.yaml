@@ -1,6 +1,6 @@
 schema:
   schema_id: double_pinyin_pyjj
-  name: 拼音加加雙拼
+  name: 拼音加加双拼
   version: '0.03'
   author:
   - 佛振 <chen.sst@gmail.com>

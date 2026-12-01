@@ -1,6 +1,6 @@
 schema:
   schema_id: double_pinyin_st
-  name: 四通雙拼
+  name: 四通双拼
   version: '0.1'
   author:
   - 佛振 <chen.sst@gmail.com>

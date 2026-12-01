@@ -19,7 +19,8 @@ object RimeEngine {
 
     enum class State { IDLE, PREPARING, READY, FAILED }
 
-    private const val ASSET_VERSION = 2
+    /** 3：方案名从繁体改为简体，需要重新释放 assets 并触发重新部署 */
+    private const val ASSET_VERSION = 3
     private const val SCHEMA_VERSION = "1.0.0"
 
     @Volatile

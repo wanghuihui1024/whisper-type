@@ -1,6 +1,6 @@
 schema:
   schema_id: double_pinyin_abc
-  name: 智能ABC雙拼
+  name: 智能ABC双拼
   version: '0.17'
   author:
   - 佛振 <chen.sst@gmail.com>
