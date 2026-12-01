@@ -76,6 +76,33 @@ object FormUi {
         return column
     }
 
+    /** 单选行：标题 + 说明 + 右侧勾选，用于输入方案这类互斥列表。 */
+    fun choiceRow(
+        activity: AppCompatActivity,
+        title: String,
+        subtitle: String?,
+        selected: Boolean,
+        onClick: () -> Unit
+    ): View {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(label(activity, title, 14f, if (selected) R.color.accent else R.color.on_surface))
+        subtitle?.let {
+            column.addView(label(activity, it, 11f, R.color.muted).apply {
+                setPadding(0, dp(activity, 3), 0, 0)
+            })
+        }
+        row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(label(activity, if (selected) "✓" else "", 15f, R.color.accent))
+        return row
+    }
+
     fun linkRow(
         activity: AppCompatActivity,
         title: String,

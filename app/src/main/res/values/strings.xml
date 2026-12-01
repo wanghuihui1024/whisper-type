@@ -107,10 +107,24 @@
     <string name="settings_about">关于</string>
     <string name="settings_about_text">轻语输入法 1.0.0\n本地优先的 AI 输入法：无障碍读屏 + 大模型生成回复。\n支持 OpenAI 兼容接口（DeepSeek / 火山方舟豆包 / WorkBuddy / 自定义）。</string>
 
+    <string name="settings_scheme">输入方案</string>
+    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘左下角「中/英」快速切换。</string>
+    <string name="scheme_chinese_mode">中文输入</string>
+    <string name="scheme_chinese_mode_sub">关闭后键盘只打英文，中文用上面的建议卡片</string>
+    <string name="scheme_loading">词库准备中…</string>
+    <string name="scheme_loading_sub">首次启动需几秒，点此重试</string>
+    <string name="scheme_switched_toast">已切换到 %1$s</string>
+
     <string name="toast_ime_enabled">输入法已启用，请在任意输入框切换到「轻语输入法」</string>
     <string name="toast_need_key">请先配置 API Key</string>
     <string name="toast_generate_failed">生成失败：%1$s</string>
     <string name="toast_copied">已复制</string>
     <string name="dialog_ok">知道了</string>
     <string name="dialog_cancel">取消</string>
+
+    <string name="key_chinese">中</string>
+    <string name="key_english">英</string>
+    <string name="schema_panel_title">输入方案</string>
+    <string name="schema_panel_empty">词库准备中，请稍候…</string>
+    <string name="schema_switched">已切换到 %1$s</string>
 </resources>

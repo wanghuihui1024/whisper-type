@@ -10,7 +10,7 @@
     <color name="on_accent">#0B1020</color>
     <color name="accent_soft">#1B2438</color>
     <color name="ripple">#26FFFFFF</color>
-    <color name="icon_bg">#2F6BFF</color>
+    <color name="icon_bg">#EFFAF7</color>
     <color name="success">#3AD29F</color>
     <color name="danger">#FF6B6B</color>
     <color name="shadow">#33000000</color>

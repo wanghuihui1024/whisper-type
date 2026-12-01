@@ -1,0 +1,203 @@
+package com.aiime.keyboard.rime
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import com.aiime.keyboard.Diag
+import com.aiime.keyboard.data.Prefs
+import com.osfans.trime.core.Rime
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Rime 引擎宿主：负责 assets 释放、部署、按键投递与候选读取。
+ *
+ * 线程约定：librime 非线程安全。部署在后台线程完成，完成后所有调用只在主线程进行。
+ */
+object RimeEngine {
+
+    enum class State { IDLE, PREPARING, READY, FAILED }
+
+    private const val ASSET_VERSION = 2
+    private const val SCHEMA_VERSION = "1.0.0"
+
+    @Volatile
+    var state: State = State.IDLE
+        private set
+
+    val isReady: Boolean get() = state == State.READY
+
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private val preparing = AtomicBoolean(false)
+
+    /** 词库部署进度回调：true 表示可用（或已可用）。 */
+    private val pendingCallbacks = mutableListOf<(Boolean) -> Unit>()
+
+    fun prepareAsync(context: Context, onDone: ((Boolean) -> Unit)? = null) {
+        if (isReady) {
+            onDone?.invoke(true)
+            return
+        }
+        if (onDone != null) pendingCallbacks += onDone
+        if (!preparing.compareAndSet(false, true)) return
+        state = State.PREPARING
+        val app = context.applicationContext
+        worker.execute {
+            val ok = runCatching { prepare(app) }
+                .onFailure { Diag.e("rime prepare failed", it) }
+                .getOrDefault(false)
+            state = if (ok) State.READY else State.FAILED
+            main.post {
+                pendingCallbacks.forEach { runCatching { it(ok) } }
+                pendingCallbacks.clear()
+            }
+        }
+    }
+
+    private fun prepare(context: Context): Boolean {
+        if (!Rime.loaded) {
+            val cause = runCatching { System.loadLibrary("librime_jni") }.exceptionOrNull()
+            Diag.e("librime_jni.so 未加载: ${cause?.javaClass?.simpleName}: ${cause?.message}")
+            return false
+        }
+        val base = File(context.filesDir, "rime")
+        val shared = File(base, "shared")
+        val user = File(base, "user")
+        user.mkdirs()
+        if (Prefs.rimeAssetVersion != ASSET_VERSION) {
+            File(shared, "build").deleteRecursively()
+            shared.deleteRecursively()
+            shared.mkdirs()
+            copyAssetDir(context, "rime", shared)
+            Prefs.rimeAssetVersion = ASSET_VERSION
+        }
+        Rime.startupRime(shared.absolutePath, user.absolutePath, SCHEMA_VERSION, true)
+        Rime.setRimeOption("ascii_mode", !Prefs.chineseMode)
+        val wanted = Prefs.rimeSchema
+        val schemas = runCatching { Rime.getRimeSchemaList().map { it.schemaId } }.getOrDefault(emptyList())
+        val target = if (wanted in schemas) wanted else schemas.firstOrNull() ?: Prefs.DEFAULT_SCHEMA
+        // 刚 startup 时 session 还没暖机，直接切方案可能不生效；切一次校验，失败就再切一次
+        var current = applySchema(target)
+        if (current != target) {
+            runCatching { Rime.getRimeStatus() }
+            runCatching { Rime.clearRimeComposition() }
+            current = applySchema(target)
+        }
+        Prefs.rimeSchema = current.ifEmpty { target }
+        Diag.d("rime ready, schemas=$schemas, current=$current")
+        return true
+    }
+
+    private fun applySchema(id: String): String {
+        runCatching { Rime.selectRimeSchema(id) }
+        return runCatching { Rime.getCurrentRimeSchema() }.getOrDefault("")
+    }
+
+    private fun copyAssetDir(context: Context, assetPath: String, dest: File) {
+        val children = context.assets.list(assetPath).orEmpty()
+        if (children.isEmpty()) {
+            runCatching {
+                context.assets.open(assetPath).use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            return
+        }
+        dest.mkdirs()
+        children.forEach { name -> copyAssetDir(context, "$assetPath/$name", File(dest, name)) }
+    }
+
+    // region 输入
+
+    fun input(code: Int): Boolean {
+        if (!isReady) return false
+        return runCatching { Rime.processRimeKey(code, 0) }.getOrDefault(false)
+    }
+
+    fun takeCommit(): String? {
+        if (!isReady) return null
+        val text = runCatching { Rime.getRimeCommit()?.text }.getOrNull()
+        return text?.takeIf { it.isNotEmpty() }
+    }
+
+    fun preedit(): String {
+        if (!isReady) return ""
+        return runCatching {
+            val ctx = Rime.getRimeContext() ?: return ""
+            if (ctx.composition.length <= 0) "" else ctx.composition.preedit
+        }.getOrDefault("")
+    }
+
+    fun isComposing(): Boolean = preedit().isNotEmpty()
+
+    data class Candidate(val text: String, val comment: String)
+
+    fun candidates(limit: Int = 6): List<Candidate> {
+        if (!isReady) return emptyList()
+        return runCatching {
+            Rime.getRimeCandidates(0, limit).map { Candidate(it.text, it.comment) }
+        }.getOrDefault(emptyList())
+    }
+
+    fun selectOnPage(index: Int): Boolean {
+        if (!isReady) return false
+        return runCatching { Rime.selectRimeCandidateOnCurrentPage(index) }.getOrDefault(false)
+    }
+
+    fun pageNext(): Boolean = runCatching { Rime.changeRimeCandidatePage(false) }.getOrDefault(false)
+
+    fun pagePrev(): Boolean = runCatching { Rime.changeRimeCandidatePage(true) }.getOrDefault(false)
+
+    fun clearComposition() {
+        if (!isReady) return
+        runCatching { Rime.clearRimeComposition() }
+    }
+
+    fun commitComposition(): Boolean {
+        if (!isReady) return false
+        return runCatching { Rime.commitRimeComposition() }.getOrDefault(false)
+    }
+
+    fun setAscii(ascii: Boolean) {
+        if (!isReady) return
+        runCatching { Rime.setRimeOption("ascii_mode", ascii) }
+    }
+
+    // endregion
+
+    // region 方案
+
+    fun schemas(): List<Pair<String, String>> {
+        if (!isReady) return emptyList()
+        return runCatching { Rime.getRimeSchemaList().map { it.schemaId to it.name } }
+            .getOrDefault(emptyList())
+    }
+
+    fun currentSchema(): String = runCatching { Rime.getCurrentRimeSchema() }.getOrDefault("")
+
+    fun selectSchema(id: String): Boolean {
+        if (!isReady) return false
+        val ok = runCatching { Rime.selectRimeSchema(id) }.getOrDefault(false)
+        if (ok) {
+            Prefs.rimeSchema = id
+            Rime.setRimeOption("ascii_mode", !Prefs.chineseMode)
+        }
+        return ok
+    }
+
+    // endregion
+
+    /** 键盘码：Rime 用 X11 keysym，ASCII 字符直接取码。 */
+    fun keyCodeOf(char: Char): Int = when (char) {
+        in 'a'..'z', in 'A'..'Z' -> char.lowercaseChar().code
+        in '0'..'9' -> char.code
+        else -> char.code
+    }
+
+    const val KEY_SPACE = 0x20
+    const val KEY_BACKSPACE = 0xFF08
+    const val KEY_RETURN = 0xFF0D
+    const val KEY_ESCAPE = 0xFF1B
+}

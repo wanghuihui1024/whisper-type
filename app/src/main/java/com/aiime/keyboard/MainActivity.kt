@@ -21,6 +21,7 @@ import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.databinding.ActivityMainBinding
+import com.aiime.keyboard.rime.RimeEngine
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.aiime.keyboard.ui.FormUi
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +51,46 @@ class MainActivity : AppCompatActivity() {
         binding.btnAbout.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        // 首次启动先把词库部署好，避免第一次打字等太久
+        RimeEngine.prepareAsync(this) { ok ->
+            Diag.d("rime prepare ok=$ok schema=${RimeEngine.currentSchema()}")
+            if (BuildConfig.DEBUG) selfTestRime()
+        }
+    }
+
+    /** 仅 debug：验证各方案能否出字，结果只进 logcat（adb logcat -s AiIme）。 */
+    private fun selfTestRime() {
+        if (Prefs.rimeSelfTestDone) return
+        if (!RimeEngine.isReady) {
+            Diag.e("rime selftest: engine not ready")
+            return
+        }
+        val original = Prefs.rimeSchema
+        val cases = listOf(
+            Triple("luna_pinyin", "nihao", "你好"),
+            Triple("double_pinyin", "nihk", "你好"),
+            Triple("double_pinyin_flypy", "nihc", "你好"),
+            Triple("double_pinyin_mspy", "nihk", "你好"),
+            Triple("double_pinyin_abc", "nihk", "你好"),
+            Triple("double_pinyin_pyjj", "nihd", "你好"),
+            Triple("wubi86", "wqvb", "你好")
+        )
+        cases.forEach { (schema, keys, expect) ->
+            val ok = RimeEngine.selectSchema(schema)
+            RimeEngine.clearComposition()
+            keys.forEach { RimeEngine.input(RimeEngine.keyCodeOf(it)) }
+            val preedit = RimeEngine.preedit()
+            val cands = RimeEngine.candidates(5).map { it.text }
+            RimeEngine.selectOnPage(0)
+            val committed = RimeEngine.takeCommit()
+            val pass = committed == expect
+            val line = "selftest ${if (pass) "PASS" else "FAIL"} $schema [$keys] preedit=$preedit cands=$cands commit=$committed"
+            if (pass) Diag.d(line) else Diag.e(line)
+        }
+        RimeEngine.selectSchema(original)
+        RimeEngine.clearComposition()
+        Prefs.rimeSelfTestDone = true
+        Diag.d("selftest done, restored schema=$original")
     }
 
     override fun onResume() {

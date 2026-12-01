@@ -5,33 +5,32 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- keyboard body -->
+    <!-- input card -->
+    <path
+        android:fillColor="#2EC6A6"
+        android:pathData="M41,30 H67 A15,15 0 0 1 82,45 V61 A15,15 0 0 1 67,76 H41 A15,15 0 0 1 26,61 V45 A15,15 0 0 1 41,30 Z" />
+
+    <!-- key row -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M26,40 L82,40 A7,7 0 0 1 89,47 L89,70 A7,7 0 0 1 82,77 L26,77 A7,7 0 0 1 19,70 L19,47 A7,7 0 0 1 26,40 Z" />
+        android:pathData="M36.5,41 H39.7 A2.2,2.2 0 0 1 41.9,43.2 V46.8 A2.2,2.2 0 0 1 39.7,49 H36.5 A2.2,2.2 0 0 1 34.3,46.8 V43.2 A2.2,2.2 0 0 1 36.5,41 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M47.1,41 H50.3 A2.2,2.2 0 0 1 52.5,43.2 V46.8 A2.2,2.2 0 0 1 50.3,49 H47.1 A2.2,2.2 0 0 1 44.9,46.8 V43.2 A2.2,2.2 0 0 1 47.1,41 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M57.7,41 H60.9 A2.2,2.2 0 0 1 63.1,43.2 V46.8 A2.2,2.2 0 0 1 60.9,49 H57.7 A2.2,2.2 0 0 1 55.5,46.8 V43.2 A2.2,2.2 0 0 1 57.7,41 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M68.3,41 H71.5 A2.2,2.2 0 0 1 73.7,43.2 V46.8 A2.2,2.2 0 0 1 71.5,49 H68.3 A2.2,2.2 0 0 1 66.1,46.8 V43.2 A2.2,2.2 0 0 1 68.3,41 Z" />
 
-    <!-- keys -->
+    <!-- space bar -->
     <path
-        android:fillColor="#2F6BFF"
-        android:pathData="M27,46 h6 a2,2 0 0 1 2,2 v4 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-4 a2,2 0 0 1 2,-2 z" />
-    <path
-        android:fillColor="#2F6BFF"
-        android:pathData="M39,46 h6 a2,2 0 0 1 2,2 v4 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-4 a2,2 0 0 1 2,-2 z" />
-    <path
-        android:fillColor="#2F6BFF"
-        android:pathData="M51,46 h6 a2,2 0 0 1 2,2 v4 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-4 a2,2 0 0 1 2,-2 z" />
-    <path
-        android:fillColor="#2F6BFF"
-        android:pathData="M63,46 h6 a2,2 0 0 1 2,2 v4 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-4 a2,2 0 0 1 2,-2 z" />
-    <path
-        android:fillColor="#2F6BFF"
-        android:pathData="M75,46 h6 a2,2 0 0 1 2,2 v4 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-4 a2,2 0 0 1 2,-2 z" />
-    <path
-        android:fillColor="#2F6BFF"
-        android:pathData="M25,60 h58 a2,2 0 0 1 2,2 v5 a2,2 0 0 1 -2,2 h-58 a2,2 0 0 1 -2,-2 v-5 a2,2 0 0 1 2,-2 z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M38.3,57 H69.7 A4,4 0 0 1 73.7,61 A4,4 0 0 1 69.7,65 H38.3 A4,4 0 0 1 34.3,61 A4,4 0 0 1 38.3,57 Z" />
 
     <!-- sparkle -->
     <path
-        android:fillColor="#FFD166"
-        android:pathData="M80,22 L83.4,29.6 L91,33 L83.4,36.4 L80,44 L76.6,36.4 L69,33 L76.6,29.6 Z" />
+        android:fillColor="#4BBEF0"
+        android:pathData="M80,20 L81.9,24.1 L86,26 L81.9,27.9 L80,32 L78.1,27.9 L74,26 L78.1,24.1 Z" />
 </vector>
