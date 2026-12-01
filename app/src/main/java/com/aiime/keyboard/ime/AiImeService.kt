@@ -100,6 +100,9 @@ class AiImeService : InputMethodService() {
         b.btnRegenerate.setOnClickListener { generate(manual = true) }
         b.ctxText.setOnClickListener { showContextPanel() }
         b.accText.setOnClickListener { showAccountPanel() }
+        // 长按模型名直接进设置，给熟手一条捷径
+        b.accText.setOnLongClickListener { openSettings(); true }
+        b.btnSettings.setOnClickListener { openSettings() }
         b.panelClose.setOnClickListener { closePanel() }
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
@@ -428,7 +431,7 @@ class AiImeService : InputMethodService() {
         if (generating) return
         val provider = Prefs.activeProvider()
         if (provider == null || !provider.ready) {
-            showPlaceholder(getString(R.string.kb_need_provider))
+            showSetupPrompt()
             if (manual) toast(getString(R.string.toast_need_key))
             return
         }
@@ -518,6 +521,50 @@ class AiImeService : InputMethodService() {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         })
+    }
+
+    /**
+     * 新用户还没有可用模型时，给一张能点的卡片。
+     * 只写一行灰字的话，没人知道该去哪儿填 Key —— 键盘上没有别的设置入口。
+     */
+    private fun showSetupPrompt() {
+        val b = binding ?: return
+        b.suggestList.removeAllViews()
+        b.progress.visibility = View.GONE
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_card_click)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            isClickable = true
+            setOnClickListener { openSettings() }
+        }
+        card.addView(TextView(this).apply {
+            text = getString(R.string.kb_setup_title)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        card.addView(TextView(this).apply {
+            text = getString(R.string.kb_setup_body)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, dp(5), 0, 0)
+        })
+        card.addView(TextView(this).apply {
+            text = getString(R.string.kb_setup_also)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setPadding(0, dp(5), 0, 0)
+        })
+        card.addView(TextView(this).apply {
+            text = getString(R.string.kb_setup_action)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
+            setPadding(0, dp(9), 0, 0)
+        })
+        b.suggestList.addView(card)
     }
 
     // endregion
@@ -719,12 +766,17 @@ class AiImeService : InputMethodService() {
         val b = binding ?: return
         val provider = Prefs.activeProvider()
         b.accText.text = when {
-            provider == null -> getString(R.string.kb_account)
-            !provider.ready -> "${provider.name} · 待配置"
+            provider == null -> getString(R.string.kb_setup_model)
+            !provider.ready -> getString(R.string.kb_setup_model)
             else -> {
                 val balance = AccountCache.get(provider.id)?.balanceText
                 if (balance.isNullOrBlank()) provider.name else "${provider.name} $balance"
             }
+        }
+        b.accText.typeface = if (provider == null || !provider.ready) {
+            android.graphics.Typeface.DEFAULT_BOLD
+        } else {
+            android.graphics.Typeface.DEFAULT
         }
     }
 

@@ -38,7 +38,7 @@
     <string name="account_calls">本地调用</string>
     <string name="account_calls_value">%1$d 次</string>
     <string name="account_refresh">刷新</string>
-    <string name="account_manage">管理账号</string>
+    <string name="account_manage">打开设置 ›</string>
     <string name="count_option">%1$d 条</string>
     <string name="settings_system">系统设置</string>
     <string name="settings_model_section">模型服务</string>
@@ -96,7 +96,12 @@
     <string name="kb_regenerate">换一批</string>
     <string name="kb_generate">✨ 生成回复</string>
     <string name="kb_generating">正在生成…</string>
-    <string name="kb_need_provider">默认 AI 不可用，点右上角设置填 Key 或换模型</string>
+    <string name="kb_setup_model">去配置 ›</string>
+    <string name="kb_need_provider">还没有可用的模型，点右上角 ⚙ 或「去配置」</string>
+    <string name="kb_setup_title">还没有可用的模型</string>
+    <string name="kb_setup_body">点这里填一个 API Key 就能生成回复。智谱 GLM 的 Flash 档免费，注册就有额度。</string>
+    <string name="kb_setup_action">打开设置 ›</string>
+    <string name="kb_setup_also">顺便还能在这里换输入方案、调建议条数和语气</string>
     <string name="kb_need_context">打开聊天界面后会自动读取</string>
     <string name="kb_context">上下文</string>
     <string name="kb_context_title">已读取的屏幕内容</string>
