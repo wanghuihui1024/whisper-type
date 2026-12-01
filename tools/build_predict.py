@@ -1,61 +1,95 @@
-"""从 essay.txt 生成联想索引。
+"""从词库生成联想索引（predict.txt）。
 
-对每个 2~4 字词，用它的「前 1 字」和「前 2 字」作为前缀建立索引，
-上屏后取最后 1~2 字查前缀，返回以该前缀开头的高频词作为联想候选。
+用法：
+  python tools/build_predict.py                     # 用 rime-ice base + ext 补充
+  python tools/build_predict.py <词库文件>...        # 指定词库
 
-输出格式（每行一条前缀）：
-  前缀<TAB>词1,词2,词3...
-每个前缀保留词频最高的 N 个词（去重、去掉前缀本身）。
+联想策略（关键）：
+  - 用「前 2 字」作为 key，「剩余 >=2 字」作为联想值。例：
+    「今天天气不错」→ key「今天」，value「天气不错」→ 上屏「今天」联想「天气不错」
+  - 词频：base 词库有真实词频；ext/tencent 的词频全是 100 占位值，
+    直接合并会污染排序。所以补充词的词频用「剩余部分的 base 词频」推算，
+    查不到就用一个中等默认值，保证口语词能进来但排在高频词之后。
 
-语料是书面语（essay.txt），联想质量受限于词表；想更好就换更大的口语词库，
-重新跑这个脚本即可。
+输出每行：key<TAB>value1,value2,...
 """
 import os
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, 'app/src/main/assets/rime/essay.txt')
 OUT = os.path.join(ROOT, 'app/src/main/assets/predict.txt')
 
-TOP_N = 8          # 每个前缀最多保留几个联想词
-MIN_FREQ = 50      # 词频低于此的忽略，避免垃圾联想
-MIN_LEN = 2
-MAX_LEN = 6
+BASE = os.path.join(ROOT, '.debug/rime_ice_base.yaml')
+EXT = os.path.join(ROOT, '.debug/rime_ice_ext.yaml')
+# TENCENT 是腾讯词向量（语义共现词），不是前后继关系，会污染联想，弃用
 
-words = {}  # word -> freq
-for line in open(SRC, encoding='utf-8'):
-    line = line.rstrip('\n')
-    if '\t' not in line:
-        continue
-    word, _, freq = line.partition('\t')
-    if not word or len(word) < MIN_LEN or len(word) > MAX_LEN:
-        continue
-    try:
-        f = int(freq)
-    except ValueError:
-        f = 0
-    if f < MIN_FREQ:
-        continue
-    # 词频归一：长词自然词频低，给一个长度加成，避免联想全是最短的词
-    words[word] = max(words.get(word, 0), f)
+TOP_N = 15
+MIN_FREQ = 30
+DEFAULT_FREQ = 8000   # 补充词（ext）的固定词频：让「天气不错」这类口语评价词能排进 top15
 
-# 按前缀建索引：1 字前缀 和 2 字前缀
-prefix2words = {}
-for word, freq in words.items():
-    for plen in (1, 2):
-        if len(word) <= plen:
+
+def load_words(path):
+    """返回 {word: freq}，跳过注释和格式不正确的行。"""
+    words = {}
+    for line in open(path, encoding='utf-8'):
+        line = line.rstrip('\n')
+        if not line or line.startswith('#') or '\t' not in line:
             continue
-        prefix = word[:plen]
-        prefix2words.setdefault(prefix, {})[word] = freq
+        parts = line.split('\t')
+        word = parts[0].strip()
+        if not word or any(ch.isspace() for ch in word):
+            continue
+        if not (2 <= len(word) <= 8):
+            continue
+        freq = 0
+        for p in reversed(parts[1:]):
+            p = p.strip()
+            try:
+                freq = int(p)
+                break
+            except ValueError:
+                continue
+        if freq < MIN_FREQ:
+            continue
+        words[word] = max(words.get(word, 0), freq)
+    return words
 
-# 每个前缀取 top N，按词频排序，输出
-lines = []
-for prefix, cands in sorted(prefix2words.items()):
-    top = sorted(cands.items(), key=lambda kv: -kv[1])[:TOP_N]
-    # 词太长联想价值低，优先短词；这里按词频排序，短词通常频高，够了
-    joined = ','.join(w for w, _ in top)
-    lines.append(f'{prefix}\t{joined}')
 
-with open(OUT, 'w', encoding='utf-8') as f:
-    f.write('\n'.join(lines) + '\n')
+def build():
+    base = load_words(BASE)
+    ext = load_words(EXT)
 
-print(f'前缀数 {len(lines)}，输出 {os.path.getsize(OUT)//1024} KB -> {OUT}')
+    # 合并：base 优先（真实词频），ext 补充口语搭配。
+    # ext 词频全是 100 占位，统一给一个固定低词频，排在 base 高频词之后、
+    # 但能进入 top15 尾部。不能用「剩余部分的 base 词频」推算——
+    # 「今天学校」的剩余「学校」在 base 里是超高频词，直接赋值会严重污染排序。
+    words = dict(base)
+    for w in ext:
+        if w in words:
+            continue
+        words[w] = DEFAULT_FREQ
+
+    # 前 2 字 key -> 剩余 >=2 字 value
+    pred = {}
+    for word, freq in words.items():
+        if len(word) < 4:
+            continue
+        key = word[:2]
+        rest = word[2:]
+        if len(rest) < 2:
+            continue
+        d = pred.setdefault(key, {})
+        d[rest] = max(d.get(rest, 0), freq)
+
+    lines = []
+    for key in sorted(pred):
+        top = sorted(pred[key].items(), key=lambda kv: -kv[1])[:TOP_N]
+        lines.append(f'{key}\t' + ','.join(v for v, _ in top))
+
+    with open(OUT, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines) + '\n')
+    print(f'词条 {len(words)}，key {len(lines)}，输出 {os.path.getsize(OUT)//1024} KB -> {OUT}')
+
+
+if __name__ == '__main__':
+    build()

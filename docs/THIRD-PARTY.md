@@ -25,6 +25,9 @@
 | `pinyin_simp.schema.yaml`、`pinyin_simp.dict.yaml` | [rime/rime-pinyin-simp](https://github.com/rime/rime-pinyin-simp) | LGPL-3.0-or-later（供五笔拼音反查使用） |
 | `essay.txt` | [rime/rime-essay](https://github.com/rime/rime-essay) | LGPL-3.0-or-later |
 | `default.yaml`、`key_bindings.yaml`、`punctuation.yaml`、`symbols.yaml` | [rime/rime-prelude](https://github.com/rime/rime-prelude) | Apache-2.0 |
+| `predict.txt`（上屏联想索引） | 由 `tools/build_predict.py` 从 [rime-ice](https://github.com/iDvel/rime-ice) 的 `base.dict.yaml` + `ext.dict.yaml` 生成（**未打包原词库，只打包衍生索引**） | rime-ice 为 GPL-3.0；索引是衍生数据，按 GPL-3.0 分发 |
+
+> **联想索引数据源说明**：`predict.txt` 是「前 2 字 → 剩余部分」的联想索引，由 rime-ice 的 base（真实词频）+ ext（口语搭配）两个词库生成。腾讯词向量词库（tencent）是语义共现词、非前后继关系，会污染联想，已弃用。
 
 已做的裁剪（见 `docs/RIME-INTEGRATION.md`）：
 

@@ -6,10 +6,14 @@ import com.aiime.keyboard.Diag
 /**
  * 上屏后联想（predict）：根据刚上屏的词，从本地语料索引里找高频后继词。
  *
- * 数据来源：assets/predict.txt（由 tools/build_predict.py 从 essay.txt 生成），
- * 格式每行「前缀<TAB>词1,词2,词3」。前缀是词的前 1~2 个字。
+ * 数据来源：assets/predict.txt（由 tools/build_predict.py 从 rime-ice 词库生成），
+ * 格式每行「前2字key<TAB>剩余1,剩余2,剩余3」。
+ * 索引里的 value 已经是「剥离前缀后的剩余部分」，直接展示即可。
  *
- * 查法：取上屏文本的最后 2 个字做前缀；查不到再退到最后 1 个字。
+ * 例：上屏「今天」，key「今天」命中「晚上,下午,天气」，
+ * 直接显示这些，点「天气」上屏结果就是「今天天气」。
+ *
+ * 查法：取上屏文本的最后 2 个字做 key；查不到退到最后 1 个字。
  */
 object PredictEngine {
 
@@ -29,18 +33,10 @@ object PredictEngine {
                 if (words.isNotEmpty()) index[prefix] = words
             }
         }.onFailure { Diag.e("predict load failed", it) }
-        Diag.d("predict loaded: ${index.size} prefixes")
+        Diag.d("predict loaded: ${index.size} keys")
     }
 
-    /**
-     * 返回联想候选（已去掉与上屏文本重叠的前缀），最多 [limit] 条。
-     *
-     * 例：上屏「今天」，前缀「今天」命中的词是「今天的/今天是/今天我们」，
-     * 但「今天」已上屏，直接显示这些词会重复「今天」，所以只返回剩余部分：
-     * 「的/是/我们」。用户点「的」，上屏结果就是「今天的」。
-     *
-     * 用哪个前缀命中的，就剥哪个前缀，避免单字回退时错位。
-     */
+    /** 返回联想候选（已是剩余部分，无需再剥前缀），最多 [limit] 条。 */
     fun suggest(committed: String, limit: Int = 6): List<String> {
         if (committed.isBlank()) return emptyList()
         val text = committed.trim()
@@ -50,12 +46,7 @@ object PredictEngine {
         keys.add(text.substring(text.length - 1))
         for (key in keys) {
             val words = index[key] ?: continue
-            if (words.isEmpty()) continue
-            // 剥离前缀：命中的词都以 key 开头，去掉前 key.length 个字
-            val rest = words.mapNotNull { w ->
-                if (w.length > key.length) w.substring(key.length) else null
-            }.filter { it.isNotBlank() }
-            if (rest.isNotEmpty()) return rest.distinct().take(limit)
+            if (words.isNotEmpty()) return words.distinct().take(limit)
         }
         return emptyList()
     }
