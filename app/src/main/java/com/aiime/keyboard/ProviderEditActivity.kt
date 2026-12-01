@@ -1,12 +1,11 @@
 package com.aiime.keyboard
 
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.aiime.keyboard.ai.AccountCache
@@ -27,6 +26,7 @@ class ProviderEditActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_ID = "provider_id"
+        const val EXTRA_TYPE = "vendor_type"
     }
 
     private lateinit var binding: ActivityProviderEditBinding
@@ -34,6 +34,14 @@ class ProviderEditActivity : AppCompatActivity() {
     private var existing: Provider? = null
     private var type: ProviderType = ProviderType.DEEPSEEK
     private var testing = false
+
+    private val pickVendor = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val name = result.data?.getStringExtra(VendorPickerActivity.EXTRA_TYPE) ?: return@registerForActivityResult
+        switchType(ProviderType.of(name))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,28 +52,31 @@ class ProviderEditActivity : AppCompatActivity() {
             Prefs.providers().firstOrNull { it.id == id }
         }
 
-        existing?.let { p ->
-            type = p.type
+        val current = existing
+        if (current != null) {
+            type = current.type
             binding.title.setText(R.string.edit_title_edit)
-            binding.btnDelete.visibility = View.VISIBLE
-            binding.etName.setText(p.name)
-            binding.etBase.setText(p.baseUrl)
-            binding.etModel.setText(p.model)
-            binding.etKey.setText(p.apiKey)
-            binding.swEnabled.isChecked = p.enabled
-        } ?: run {
+            binding.btnDelete.visibility = if (current.builtin) View.GONE else View.VISIBLE
+            binding.etName.setText(current.name)
+            binding.etBase.setText(current.baseUrl)
+            binding.etModel.setText(current.model)
+            binding.etKey.setText(current.apiKey)
+            binding.swEnabled.isChecked = current.enabled
+        } else {
+            type = ProviderType.of(intent.getStringExtra(EXTRA_TYPE) ?: ProviderType.DEEPSEEK.name)
             binding.title.setText(R.string.edit_title_new)
+            binding.etName.setText("")
             binding.etBase.setText(type.defaultBase)
             binding.etModel.setText(type.defaultModel)
         }
-        binding.tvHint.text = type.hint
-
-        renderTypes()
 
         binding.btnBack.setOnClickListener { finish() }
         binding.btnSave.setOnClickListener { save() }
         binding.btnTest.setOnClickListener { test() }
         binding.btnDelete.setOnClickListener { confirmDelete() }
+        binding.btnVendor.setOnClickListener { openVendorPicker() }
+
+        applyType()
     }
 
     override fun onDestroy() {
@@ -73,37 +84,33 @@ class ProviderEditActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun renderTypes() {
-        val grid = binding.typeGrid
-        grid.removeAllViews()
-        ProviderType.entries.chunked(2).forEach { rowTypes ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(8) }
-            }
-            rowTypes.forEach { t ->
-                val active = t == type
-                val chip = TextView(this).apply {
-                    text = t.label
-                    textSize = 12.5f
-                    gravity = Gravity.CENTER
-                    setTextColor(color(if (active) R.color.accent else R.color.on_surface))
-                    setBackgroundResource(if (active) R.drawable.bg_pill_accent else R.drawable.bg_card_click)
-                    layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply {
-                        marginEnd = dp(10)
-                    }
-                    setOnClickListener { switchType(t) }
-                }
-                row.addView(chip)
-            }
-            if (rowTypes.size == 1) {
-                row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            }
-            grid.addView(row)
+    /** 把当前 type 的默认地址/模型/说明/Key 规则刷到界面上。 */
+    private fun applyType() {
+        binding.tvVendor.text = type.label
+        binding.tvVendorNote.text = if (type.free) {
+            getString(R.string.vendor_free) + " · " + type.price.ifBlank { type.group.label }
+        } else {
+            getString(R.string.vendor_paid) + (if (type.price.isBlank()) "" else " · ${type.price}")
         }
+        binding.tvHint.text = buildString {
+            append(type.hint)
+            if (existing?.builtin == true) append("\n\n" + getString(R.string.edit_builtin_locked))
+        }
+        binding.etBase.hint = type.defaultBase.ifBlank { "https://…" }
+        binding.etModel.hint = type.defaultModel.ifBlank { "model-id" }
+        binding.etKey.hint = if (type.keyOptional) {
+            getString(R.string.edit_key_optional)
+        } else {
+            getString(R.string.edit_key_hint)
+        }
+    }
+
+    private fun openVendorPicker() {
+        val intent = Intent(this, VendorPickerActivity::class.java).apply {
+            putExtra(VendorPickerActivity.EXTRA_SELECT, true)
+            putExtra(VendorPickerActivity.EXTRA_CURRENT, this@ProviderEditActivity.type.name)
+        }
+        pickVendor.launch(intent)
     }
 
     private fun switchType(next: ProviderType) {
@@ -112,6 +119,7 @@ class ProviderEditActivity : AppCompatActivity() {
         type = next
 
         val baseText = binding.etBase.text.toString().trim()
+        // 只有用户没改过默认值时才覆盖，避免把自定义地址冲掉
         if (baseText.isBlank() || baseText == prev.defaultBase) binding.etBase.setText(next.defaultBase)
 
         val modelText = binding.etModel.text.toString().trim()
@@ -121,8 +129,7 @@ class ProviderEditActivity : AppCompatActivity() {
         if (nameText.isBlank() || nameText == prev.defaultName) {
             binding.etName.setText(if (existing == null) "" else next.defaultName)
         }
-        binding.tvHint.text = next.hint
-        renderTypes()
+        applyType()
     }
 
     private fun buildProvider(): Provider? {
@@ -133,7 +140,7 @@ class ProviderEditActivity : AppCompatActivity() {
             return null
         }
         val name = binding.etName.text.toString().trim().ifBlank { type.defaultName }
-        return (existing ?: Provider()).copy(
+        return (existing ?: Provider(builtin = false)).copy(
             type = type,
             name = name,
             baseUrl = base,
@@ -156,7 +163,10 @@ class ProviderEditActivity : AppCompatActivity() {
     private fun save() {
         val provider = buildProvider() ?: return
         Prefs.upsertProvider(provider)
-        if (Prefs.activeId().isBlank()) Prefs.setActiveId(provider.id)
+        // 第一个可用账号自动设为当前，省得用户再点一次
+        if (Prefs.activeId().isBlank() || Prefs.providerById(Prefs.activeId())?.ready != true) {
+            if (provider.ready) Prefs.setActiveId(provider.id)
+        }
         AccountCache.invalidate(provider.id)
         toast(getString(R.string.edit_saved))
         finish()
@@ -165,7 +175,7 @@ class ProviderEditActivity : AppCompatActivity() {
     private fun test() {
         if (testing) return
         val provider = buildProvider() ?: return
-        if (provider.apiKey.isBlank()) {
+        if (provider.apiKey.isBlank() && !provider.type.keyOptional) {
             toast(getString(R.string.toast_need_key))
             return
         }
@@ -204,6 +214,10 @@ class ProviderEditActivity : AppCompatActivity() {
 
     private fun confirmDelete() {
         val current = existing ?: return
+        if (current.builtin) {
+            toast(getString(R.string.edit_builtin_locked))
+            return
+        }
         MaterialAlertDialogBuilder(this)
             .setMessage(R.string.edit_delete_confirm)
             .setNegativeButton(R.string.dialog_cancel, null)
@@ -218,6 +232,4 @@ class ProviderEditActivity : AppCompatActivity() {
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private fun color(res: Int) = ContextCompat.getColor(this, res)
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

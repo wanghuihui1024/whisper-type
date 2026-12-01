@@ -65,7 +65,7 @@ object AiClient {
      * 自定义中转站若在 /user/balance 或 /me 返回 username / balance 字段也会被识别。
      */
     fun fetchAccount(provider: Provider): AccountInfo {
-        if (provider.apiKey.isBlank()) {
+        if (provider.apiKey.isBlank() && !provider.type.keyOptional) {
             return AccountInfo(provider.id, note = "未填写 API Key")
         }
         val paths = when {
@@ -157,7 +157,7 @@ object AiClient {
             conn.requestMethod = method
             conn.connectTimeout = TIMEOUT_CONNECT
             conn.readTimeout = TIMEOUT_READ
-            conn.setRequestProperty("Authorization", "Bearer $apiKey")
+            if (apiKey.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer $apiKey")
             conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("User-Agent", "AiIme/1.0 (Android)")
             if (body != null) {

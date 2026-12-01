@@ -568,7 +568,7 @@ class AiImeService : InputMethodService() {
             row.addView(TextView(this).apply {
                 text = when {
                     active -> "✓ ${getString(R.string.account_active)}"
-                    provider.apiKey.isBlank() -> "未配置"
+                    !provider.ready -> "待配置"
                     else -> ""
                 }
                 textSize = 11f

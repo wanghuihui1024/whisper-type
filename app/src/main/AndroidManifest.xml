@@ -24,6 +24,7 @@
         </activity>
 
         <activity android:name=".ProviderEditActivity" android:exported="false" />
+        <activity android:name=".VendorPickerActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
 
         <service

@@ -1,6 +1,22 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+/**
+ * 内置默认通道的凭据，从 local.properties（不进仓库）或 -P 参数读取。
+ * 留空则默认账号不带 Key，用户需要自己配置。
+ */
+val localProps = Properties().also { p ->
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { p.load(it) }
+}
+
+fun cfg(name: String, def: String = ""): String {
+    val raw = localProps.getProperty(name) ?: (project.findProperty(name) as? String) ?: def
+    return raw.replace("\\", "\\\\").replace("\"", "\\\"")
 }
 
 android {
@@ -14,6 +30,11 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         resourceConfigurations += listOf("zh", "en")
+
+        // 默认 AI 通道：建议指向自建转发代理（Key 存代理侧），而不是把厂商 Key 打进 APK
+        buildConfigField("String", "AI_BUILTIN_KEY", "\"${cfg("AI_BUILTIN_KEY")}\"")
+        buildConfigField("String", "AI_BUILTIN_BASE", "\"${cfg("AI_BUILTIN_BASE")}\"")
+        buildConfigField("String", "AI_BUILTIN_MODEL", "\"${cfg("AI_BUILTIN_MODEL")}\"")
     }
 
     buildTypes {

@@ -4,11 +4,19 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import com.aiime.keyboard.data.Prefs
-import com.aiime.keyboard.databinding.ActivitySettingsBinding
+import androidx.core.content.ContextCompat
 import com.aiime.keyboard.context.ScreenReaderService
+import com.aiime.keyboard.data.Prefs
+import com.aiime.keyboard.data.Provider
+import com.aiime.keyboard.databinding.ActivitySettingsBinding
 import com.aiime.keyboard.ui.FormUi
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -26,10 +34,144 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.btnBack.setOnClickListener { finish() }
+        renderModel()
         renderAi()
         renderContext()
         renderSystem()
     }
+
+    override fun onResume() {
+        super.onResume()
+        renderModel()
+    }
+
+    // region 模型选择
+
+    private fun renderModel() {
+        val c = binding.modelCard
+        c.removeAllViews()
+
+        val active = Prefs.activeProvider()
+        val current = when {
+            active == null -> getString(R.string.model_unconfigured)
+            !active.ready -> "${active.name} · ${getString(R.string.model_unconfigured)}"
+            else -> "${active.name} · ${active.model}"
+        }
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.settings_model_current),
+                current
+            ) { showModelSwitch() }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.settings_model_pick),
+                getString(R.string.settings_model_pick_sub)
+            ) { startActivity(Intent(this, VendorPickerActivity::class.java)) }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.settings_model_manage),
+                getString(R.string.settings_model_manage_sub)
+            ) { startActivity(Intent(this, MainActivity::class.java)) }
+        )
+    }
+
+    /** 已配置账号的单选列表：高亮 + 行尾对勾，不用原生 radio。 */
+    private fun showModelSwitch() {
+        val list = Prefs.providers()
+        if (list.isEmpty()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.model_switch_title)
+                .setMessage(R.string.model_switch_empty)
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .setPositiveButton(R.string.settings_model_pick) { _, _ ->
+                    startActivity(Intent(this, VendorPickerActivity::class.java))
+                }
+                .show()
+            return
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(2))
+        }
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+
+        list.forEach { p ->
+            container.addView(modelRow(p) {
+                Prefs.setActiveId(p.id)
+                dialog?.dismiss()
+                renderModel()
+            })
+        }
+        container.addView(TextView(this).apply {
+            text = getString(R.string.model_switch_note)
+            textSize = 11f
+            setTextColor(color(R.color.muted))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(dp(10), dp(8), dp(10), dp(4))
+        })
+
+        val scroll = ScrollView(this).apply { addView(container) }
+        dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.model_switch_title)
+            .setView(scroll)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setNeutralButton(R.string.settings_model_pick) { _, _ ->
+                startActivity(Intent(this, VendorPickerActivity::class.java))
+            }
+            .show()
+    }
+
+    private fun modelRow(provider: Provider, onClick: () -> Unit): View {
+        val active = provider.id == Prefs.activeId()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            setBackgroundResource(if (active) R.drawable.bg_row_selected else R.drawable.bg_card_click)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(TextView(this).apply {
+            text = provider.name
+            textSize = 14f
+            setTextColor(color(if (active) R.color.accent else R.color.on_surface))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        column.addView(TextView(this).apply {
+            text = buildString {
+                append(provider.model.ifBlank { "未填模型" })
+                if (!provider.ready) append(" · 待配置")
+                if (provider.builtin) append(" · 内置")
+            }
+            textSize = 10.5f
+            setTextColor(color(if (active) R.color.accent else R.color.muted))
+            setPadding(0, dp(3), 0, 0)
+        })
+        row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        row.addView(TextView(this).apply {
+            text = if (active) "✓" else ""
+            textSize = 15f
+            setTextColor(color(if (active) R.color.accent else R.color.muted))
+        })
+        return row
+    }
+
+    // endregion
 
     private fun renderAi() {
         val c = binding.aiCard
@@ -129,4 +271,8 @@ class SettingsActivity : AppCompatActivity() {
             }
         )
     }
+
+    private fun color(res: Int) = ContextCompat.getColor(this, res)
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

@@ -19,6 +19,7 @@ import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.AccountInfo
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.Provider
+import com.aiime.keyboard.data.ProviderType
 import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.databinding.ActivityMainBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -46,7 +47,9 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.btnIme.setOnClickListener { onImeAction() }
-        binding.btnAdd.setOnClickListener { openEditor(null) }
+        binding.btnAdd.setOnClickListener {
+            startActivity(Intent(this, VendorPickerActivity::class.java))
+        }
         binding.btnAbout.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -180,6 +183,19 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { marginStart = dp(8) }
         })
+        if (provider.builtin) {
+            titleRow.addView(TextView(this).apply {
+                text = getString(R.string.builtin_tag)
+                textSize = 10f
+                setTextColor(color(R.color.success))
+                setBackgroundResource(R.drawable.bg_tag)
+                setPadding(dp(6), dp(3), dp(6), dp(3))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = dp(6) }
+            })
+        }
         titleRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
         if (isActive) {
@@ -217,8 +233,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun statusLine(provider: Provider, cached: AccountInfo?, calls: Int): String {
-        if (provider.baseUrl.isBlank()) return "无公开接口，建议改用 DeepSeek / 豆包"
-        if (provider.apiKey.isBlank()) return getString(R.string.account_key_missing)
+        if (provider.baseUrl.isBlank()) return "无公开接口，改用其他服务商"
+        if (provider.apiKey.isBlank() && !provider.type.keyOptional) {
+            return if (provider.builtin && provider.type == ProviderType.BUILTIN) {
+                getString(R.string.account_builtin_empty)
+            } else {
+                getString(R.string.account_key_missing)
+            }
+        }
         val parts = ArrayList<String>()
         cached?.userName?.let { parts.add("@$it") }
         cached?.balanceText?.let { parts.add("$it") }

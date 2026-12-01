@@ -2,6 +2,7 @@ package com.aiime.keyboard.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.aiime.keyboard.BuildConfig
 import org.json.JSONArray
 
 object Prefs {
@@ -13,7 +14,13 @@ object Prefs {
     private const val KEY_COUNT = "suggest_count"
     private const val KEY_TONE = "tone"
     private const val KEY_CAPTURE = "capture_enabled"
-    private const val KEY_SEEDED = "seeded"
+    private const val KEY_SCHEMA = "schema_version"
+
+    /** 2：引入「默认 AI + 试用通道」，服务商从 3 家扩到全量目录 */
+    private const val SCHEMA = 2
+
+    const val ID_BUILTIN = "builtin"
+    const val ID_TRIAL = "trial"
 
     val TONES = listOf("自然", "简洁", "热情", "幽默")
     val COUNTS = listOf(2, 3, 4)
@@ -23,50 +30,66 @@ object Prefs {
     fun init(context: Context) {
         if (::sp.isInitialized) return
         sp = context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
-        if (!sp.getBoolean(KEY_SEEDED, false)) seed() else migrate()
+        if (sp.getInt(KEY_SCHEMA, 0) < SCHEMA) migrate()
     }
 
-    private fun seed() {
-        val list = listOf(
-            Provider(
-                id = "deepseek",
-                type = ProviderType.DEEPSEEK,
-                name = "DeepSeek",
-                baseUrl = ProviderType.DEEPSEEK.defaultBase,
-                model = ProviderType.DEEPSEEK.defaultModel
-            ),
-            Provider(
-                id = "doubao",
-                type = ProviderType.DOUBAO,
-                name = "豆包",
-                baseUrl = ProviderType.DOUBAO.defaultBase,
-                model = ProviderType.DOUBAO.defaultModel
-            ),
-            Provider(
-                id = "workbuddy",
-                type = ProviderType.WORKBUDDY,
-                name = "WorkBuddy",
-                baseUrl = ProviderType.WORKBUDDY.defaultBase,
-                model = ProviderType.WORKBUDDY.defaultModel
-            )
-        )
-        saveProviders(list)
-        sp.edit().putString(KEY_ACTIVE, "deepseek").putBoolean(KEY_SEEDED, true).apply()
-    }
-
-    /** 早期版本给 WorkBuddy 预置了一个并不存在的接口地址，这里清掉，避免误导。 */
+    /**
+     * 首次安装塞两个账号：内置通道（有额度就直接能用）+ 公共试用通道（无 Key 兜底）。
+     * 老用户保留原有账号，只补一个内置通道。
+     */
     private fun migrate() {
-        val list = providers()
+        val list = providers().toMutableList()
         var changed = false
+
+        // 早期版本给 WorkBuddy 预置了一个不存在的接口地址，清掉避免误导
         val fixed = list.map { p ->
             if (p.type == ProviderType.WORKBUDDY && p.baseUrl.contains("api.workbuddy.ai")) {
                 changed = true
                 p.copy(baseUrl = "", model = "")
-            } else {
-                p
-            }
+            } else p
         }
-        if (changed) saveProviders(fixed)
+        list.clear()
+        list.addAll(fixed)
+
+        if (list.none { it.builtin && it.type == ProviderType.BUILTIN }) {
+            list.add(
+                0,
+                Provider(
+                    id = ID_BUILTIN,
+                    type = ProviderType.BUILTIN,
+                    name = ProviderType.BUILTIN.defaultName,
+                    baseUrl = ProviderType.BUILTIN.defaultBase,
+                    model = ProviderType.BUILTIN.defaultModel,
+                    apiKey = BuildConfig.AI_BUILTIN_KEY,
+                    builtin = true
+                )
+            )
+            changed = true
+        }
+
+        if (list.none { it.id == ID_TRIAL }) {
+            list.add(
+                Provider(
+                    id = ID_TRIAL,
+                    type = ProviderType.TRIAL,
+                    name = ProviderType.TRIAL.defaultName,
+                    baseUrl = ProviderType.TRIAL.defaultBase,
+                    model = ProviderType.TRIAL.defaultModel,
+                    apiKey = "",
+                    builtin = true
+                )
+            )
+            changed = true
+        }
+
+        if (changed) saveProviders(list)
+
+        if (activeId().isBlank() || list.none { it.id == activeId() }) {
+            val firstReady = list.firstOrNull { it.ready }
+            val fallback = firstReady?.id ?: ID_BUILTIN
+            sp.edit().putString(KEY_ACTIVE, fallback).apply()
+        }
+        sp.edit().putInt(KEY_SCHEMA, SCHEMA).apply()
     }
 
     fun providers(): List<Provider> {
@@ -81,8 +104,9 @@ object Prefs {
         val arr = JSONArray()
         list.forEach { arr.put(it.toJson()) }
         sp.edit().putString(KEY_PROVIDERS, arr.toString()).apply()
-        if (activeId() !in list.map { it.id }) {
-            list.firstOrNull()?.let { sp.edit().putString(KEY_ACTIVE, it.id).apply() }
+        if (list.none { it.id == activeId() }) {
+            val next = list.firstOrNull { it.ready } ?: list.firstOrNull()
+            sp.edit().putString(KEY_ACTIVE, next?.id.orEmpty()).apply()
         }
     }
 
@@ -96,22 +120,31 @@ object Prefs {
     fun removeProvider(id: String) {
         val list = providers().filterNot { it.id == id }
         saveProviders(list)
-        if (activeId() == id) {
-            list.firstOrNull()?.let { sp.edit().putString(KEY_ACTIVE, it.id).apply() }
-        }
     }
+
+    fun providerById(id: String): Provider? = providers().firstOrNull { it.id == id }
+
+    fun providerOfType(type: ProviderType): Provider? =
+        providers().firstOrNull { it.type == type }
 
     fun activeId(): String = sp.getString(KEY_ACTIVE, "") ?: ""
 
     fun setActiveId(id: String) = sp.edit().putString(KEY_ACTIVE, id).apply()
 
-    /** 当前可用于请求的账号；优先用户选中且配置完整的，其次任意可用账号。 */
+    /**
+     * 当前用于请求的账号：优先用户选中且可用的，其次任意可用账号，
+     * 最后才退回用户选中的那个（即便还没填 Key，好让界面提示「待配置」）。
+     */
     fun activeProvider(): Provider? {
         val list = providers()
-        return list.firstOrNull { it.id == activeId() && it.ready }
+        val active = list.firstOrNull { it.id == activeId() }
+        return active?.takeIf { it.ready }
             ?: list.firstOrNull { it.ready }
-            ?: list.firstOrNull { it.id == activeId() }
+            ?: active
     }
+
+    /** 已配置完整、可以真正发请求的账号。 */
+    fun readyProviders(): List<Provider> = providers().filter { it.ready }
 
     var autoSuggest: Boolean
         get() = sp.getBoolean(KEY_AUTO, true)

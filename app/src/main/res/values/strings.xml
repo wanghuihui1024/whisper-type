@@ -27,8 +27,8 @@
     <string name="acc_guide_go">去设置</string>
 
     <string name="account_section">AI 账号</string>
-    <string name="account_add">+ 添加账号</string>
-    <string name="account_empty">还没有配置账号，添加 DeepSeek / 豆包 / WorkBuddy 后即可生成回复</string>
+    <string name="account_add">+ 添加模型服务商</string>
+    <string name="account_empty">还没有配置账号。点下方按钮挑选服务商，免费的和付费的都支持</string>
     <string name="account_active">当前使用</string>
     <string name="account_use">设为当前</string>
     <string name="account_edit">配置</string>
@@ -41,6 +41,33 @@
     <string name="account_manage">管理账号</string>
     <string name="count_option">%1$d 条</string>
     <string name="settings_system">系统设置</string>
+    <string name="settings_model_section">模型服务</string>
+    <string name="settings_model_current">当前模型</string>
+    <string name="settings_model_current_sub">生成回复与润色时使用这个模型</string>
+    <string name="settings_model_pick">模型服务商</string>
+    <string name="settings_model_pick_sub">内置全部主流厂商，免费与付费都能选</string>
+    <string name="settings_model_manage">已配置的账号</string>
+    <string name="settings_model_manage_sub">查看余额、调用次数，删除或停用</string>
+    <string name="model_unconfigured">未配置</string>
+    <string name="model_switch_title">切换模型</string>
+    <string name="model_switch_empty">还没有可用的账号，先去「模型服务商」挑一个配置</string>
+    <string name="model_switch_note">只有填了 Key（或免 Key 通道）的账号才会真正发请求</string>
+    <string name="vendor_title">模型服务商</string>
+    <string name="vendor_sub">全部走 OpenAI 兼容协议，选一个填 Key 就能用</string>
+    <string name="vendor_filter_all">全部</string>
+    <string name="vendor_filter_free">有免费额度</string>
+    <string name="vendor_filter_global">需海外网络</string>
+    <string name="vendor_free_note">免费档普遍限速，且厂商随时可能调整；量大或要稳定就换付费档</string>
+    <string name="vendor_select_title">选择服务商</string>
+    <string name="vendor_free">免费</string>
+    <string name="vendor_paid">付费</string>
+    <string name="vendor_added">已配置</string>
+    <string name="builtin_tag">内置</string>
+    <string name="account_builtin_empty">内置额度未启用，填自己的 Key 或换一个服务商</string>
+    <string name="edit_vendor">服务商</string>
+    <string name="edit_vendor_change">更换</string>
+    <string name="edit_builtin_locked">内置账号可以改 Key 和模型，但不能删除</string>
+    <string name="edit_key_optional">可不填</string>
     <string name="settings_ime_settings">输入法设置</string>
     <string name="settings_ime_settings_sub">启用或切换轻语输入法</string>
     <string name="settings_acc_settings">无障碍权限</string>
@@ -69,7 +96,7 @@
     <string name="kb_regenerate">换一批</string>
     <string name="kb_generate">✨ 生成回复</string>
     <string name="kb_generating">正在生成…</string>
-    <string name="kb_need_provider">未配置 AI 账号，点右上角设置</string>
+    <string name="kb_need_provider">默认 AI 不可用，点右上角设置填 Key 或换模型</string>
     <string name="kb_need_context">打开聊天界面后会自动读取</string>
     <string name="kb_context">上下文</string>
     <string name="kb_context_title">已读取的屏幕内容</string>
@@ -84,7 +111,7 @@
 
     <string name="edit_title_new">添加账号</string>
     <string name="edit_title_edit">账号配置</string>
-    <string name="edit_type">服务类型</string>
+    <string name="edit_type">服务商</string>
     <string name="edit_name">显示名称</string>
     <string name="edit_base">Base URL</string>
     <string name="edit_model">模型 / 接入点 ID</string>
@@ -105,7 +132,7 @@
     <string name="settings_ai">回复生成</string>
     <string name="settings_context">上下文</string>
     <string name="settings_about">关于</string>
-    <string name="settings_about_text">轻语输入法 1.0.0\n本地优先的 AI 输入法：无障碍读屏 + 大模型生成回复。\n支持 OpenAI 兼容接口（DeepSeek / 火山方舟豆包 / WorkBuddy / 自定义）。</string>
+    <string name="settings_about_text">轻语输入法 1.0.0\n本地优先的 AI 输入法：无障碍读屏 + 大模型生成回复。\n内置 21 家模型服务商，全部走 OpenAI 兼容接口；装好即有默认通道，也可以换成自己的 Key。</string>
 
     <string name="toast_ime_enabled">输入法已启用，请在任意输入框切换到「轻语输入法」</string>
     <string name="toast_need_key">请先配置 API Key</string>
