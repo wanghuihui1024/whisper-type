@@ -84,6 +84,7 @@ speller:
   - xlit/QWRTYUIOPSDFGHMJCKLZXVBN/qwrtyuiopsdfghmjcklzxvbn/
 translator:
   dictionary: luna_pinyin
+  enable_sentence: true
   prism: double_pinyin_pyjj
   preedit_format:
   - xform/([aoe])(\w)/0$2/

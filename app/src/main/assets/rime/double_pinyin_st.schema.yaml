@@ -92,6 +92,7 @@ speller:
   - xlit/QWERTYUIOPASDFGHJKLZXCVBNM/qwertyuiopasdfghjklzxcvbnm/
 translator:
   dictionary: luna_pinyin
+  enable_sentence: true
   prism: double_pinyin_st
   preedit_format:
   - xform/oq/ER/

@@ -19,8 +19,8 @@ object RimeEngine {
 
     enum class State { IDLE, PREPARING, READY, FAILED }
 
-    /** 7：词频语料也转为简体，修复整句候选拼歪 */
-    private const val ASSET_VERSION = 7
+    /** 8：开启拼音方案的整句预测（上屏后联想下文） */
+    private const val ASSET_VERSION = 8
     private const val SCHEMA_VERSION = "1.0.0"
 
     @Volatile

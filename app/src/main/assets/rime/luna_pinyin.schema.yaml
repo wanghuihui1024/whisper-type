@@ -74,6 +74,7 @@ speller:
     - pinyin:/key_correction
 translator:
   dictionary: luna_pinyin
+  enable_sentence: true
   preedit_format:
   - xform/([nl])v/$1ü/
   - xform/([nl])ue/$1üe/

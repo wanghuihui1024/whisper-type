@@ -81,6 +81,7 @@ speller:
   - xlit/QWERTYOPASDFGHJKLZXCVBNM/qwertyopasdfghjklzxcvbnm/
 translator:
   dictionary: luna_pinyin
+  enable_sentence: true
   prism: double_pinyin_abc
   preedit_format:
   - xform/o(\w)/0$1/

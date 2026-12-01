@@ -27,6 +27,7 @@ import com.aiime.keyboard.SettingsActivity
 import com.aiime.keyboard.ai.AccountCache
 import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.ai.AiException
+import com.aiime.keyboard.ai.PredictEngine
 import com.aiime.keyboard.ai.ReplyEngine
 import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
@@ -59,6 +60,9 @@ class AiImeService : InputMethodService() {
     private var generating = false
     private var lastSuggestedSignature: String? = null
     private var suggestions: List<String> = emptyList()
+
+    /** 上屏后的联想候选（由 PredictEngine 提供），与拼音候选是两套东西 */
+    private var predictList: List<String> = emptyList()
 
     /** 左下角是否正显示分号（组合态）；用于避免每次都重建键盘 */
     private var semiSlotActive = false
@@ -97,6 +101,8 @@ class AiImeService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         runCatching { window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)) }
+        // 联想索引 2MB，读 assets 放到后台，避免阻塞输入法服务启动
+        scope.launch(Dispatchers.IO) { PredictEngine.load(this@AiImeService) }
     }
 
     override fun onCreateInputView(): View {
@@ -430,6 +436,13 @@ class AiImeService : InputMethodService() {
 
     private fun commit(text: String) {
         currentInputConnection?.commitText(text, 1)
+        // 上屏后触发下文联想
+        if (chinese && text.isNotBlank() && !text.all { it.isWhitespace() }) {
+            predictList = PredictEngine.suggest(text, 6)
+            Diag.d("commit \"$text\" predict=${predictList.joinToString("|")}")
+        } else {
+            predictList = emptyList()
+        }
     }
 
     private fun deleteBackward() {
@@ -439,11 +452,14 @@ class AiImeService : InputMethodService() {
             refreshCandidates()
             return
         }
+        // 删字后上下文失效，清掉联想
+        predictList = emptyList()
         if ((ic.getSelectedText(0)?.length ?: 0) > 0) {
             ic.commitText("", 1)
         } else {
             ic.deleteSurroundingText(1, 0)
         }
+        refreshCandidates()
     }
 
     private fun sendEnter() {
@@ -682,23 +698,36 @@ class AiImeService : InputMethodService() {
             bar.visibility = View.GONE
             return
         }
+
         val composing = RimeEngine.isComposing()
-        val list = if (composing) RimeEngine.candidates(6) else emptyList()
-        if (!composing && list.isEmpty()) {
+        if (composing) {
+            // 输入中：显示拼音候选，清掉联想
+            val list = RimeEngine.candidates(6)
+            if (list.isEmpty()) {
+                bar.visibility = View.GONE
+                return
+            }
+            bar.visibility = View.VISIBLE
+            preedit.text = RimeEngine.preedit()
+            preedit.visibility = View.VISIBLE
+            row.removeAllViews()
+            list.forEachIndexed { index, item ->
+                row.addView(candidateChip(item.text, index, isPredict = false))
+            }
+        } else if (predictList.isNotEmpty()) {
+            // 上屏后：显示下文联想
+            bar.visibility = View.VISIBLE
+            preedit.visibility = View.GONE
+            row.removeAllViews()
+            predictList.forEachIndexed { index, word ->
+                row.addView(candidateChip(word, index, isPredict = true))
+            }
+        } else {
             bar.visibility = View.GONE
-            return
-        }
-        bar.visibility = View.VISIBLE
-        val code = RimeEngine.preedit()
-        preedit.text = code
-        preedit.visibility = if (code.isNotBlank()) View.VISIBLE else View.GONE
-        row.removeAllViews()
-        list.forEachIndexed { index, item ->
-            row.addView(candidateChip(item.text, index))
         }
     }
 
-    private fun candidateChip(text: String, index: Int): TextView = TextView(this).apply {
+    private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
@@ -713,8 +742,14 @@ class AiImeService : InputMethodService() {
         isClickable = true
         setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            RimeEngine.selectOnPage(index)
-            RimeEngine.takeCommit()?.let { text -> commit(text) }
+            if (isPredict) {
+                // 联想候选：直接上屏，commit 里会继续触发下一轮联想
+                commit(text)
+            } else if (RimeEngine.isComposing()) {
+                // 拼音候选：Rime 上屏
+                RimeEngine.selectOnPage(index)
+                RimeEngine.takeCommit()?.let { t -> commit(t) }
+            }
             refreshCandidates()
         }
     }

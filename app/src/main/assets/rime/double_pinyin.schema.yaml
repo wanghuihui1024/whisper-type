@@ -83,6 +83,7 @@ speller:
   - xlit/QWRTYUIOPSDFGHMJCKLZXVBN/qwrtyuiopsdfghmjcklzxvbn/
 translator:
   dictionary: luna_pinyin
+  enable_sentence: true
   prism: double_pinyin
   preedit_format:
   - xform/([bpmnljqxy])n/$1in/
