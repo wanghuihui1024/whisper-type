@@ -461,7 +461,16 @@ class AiImeService : InputMethodService() {
                     is AiException -> e.message
                     else -> e.message ?: "未知错误"
                 }
-                showPlaceholder(getString(R.string.toast_generate_failed, msg))
+                // 公共试用通道没有配额保障，被限流时要说清楚换哪条路，而不是甩一串 503
+                val hint = if (provider.id == Prefs.ID_TRIAL && msg != null &&
+                    (msg.contains("503") || msg.contains("429") || msg.contains("limit"))
+                ) {
+                    "\n\n试用通道正在限流。去「设置 → 模型服务商」配一个自己的模型，" +
+                        "智谱 GLM 的 Flash 档免费，填个 Key 就能用。"
+                } else {
+                    ""
+                }
+                showPlaceholder(getString(R.string.toast_generate_failed, msg.toString()) + hint)
             }
         }
     }

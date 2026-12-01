@@ -2,6 +2,7 @@ package com.aiime.keyboard.context
 
 import android.content.Context
 import android.view.accessibility.AccessibilityNodeInfo
+import com.aiime.keyboard.Diag
 
 /**
  * 从无障碍树里抽取当前界面的可见文字。
@@ -34,6 +35,8 @@ object ScreenTextExtractor {
         visit(root, all, draft, 0, intArrayOf(500))
 
         val container = findListContainer(root)
+        Diag.d("extract pkg=$pkg container=${container?.className?.toString()?.substringAfterLast('.') ?: "none"} " +
+            "visible=${container?.isVisibleToUser}")
         val rawLines = if (container != null) {
             val lines = ArrayList<String>()
             visit(container, lines, StringBuilder(), 0, intArrayOf(400))
@@ -66,6 +69,9 @@ object ScreenTextExtractor {
         budget: IntArray
     ) {
         if (budget[0]-- <= 0) return
+        // 微信把会话列表和聊天窗口放在同一个 Activity 里，列表控件可能仍挂在树上。
+        // 不看不可见节点，否则会把背后的会话列表当成聊天内容。
+        if (depth > 0 && !node.isVisibleToUser) return
         val cls = node.className?.toString().orEmpty()
         val editable = node.isEditable || cls.contains("EditText")
         val text = node.text?.toString()?.trim().orEmpty()
@@ -99,7 +105,7 @@ object ScreenTextExtractor {
             val (node, depth) = queue.removeFirst()
             if (depth > 25) continue
             val cls = node.className?.toString().orEmpty()
-            if (listClasses.any { cls.contains(it) }) {
+            if (listClasses.any { cls.contains(it) } && node.isVisibleToUser) {
                 val score = textLength(node, intArrayOf(300))
                 if (score > bestScore) {
                     bestScore = score
@@ -116,6 +122,7 @@ object ScreenTextExtractor {
 
     private fun textLength(node: AccessibilityNodeInfo, budget: IntArray): Int {
         if (budget[0]-- <= 0) return 0
+        if (!node.isVisibleToUser) return 0
         var sum = (node.text?.length ?: 0) + (node.contentDescription?.length ?: 0)
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
@@ -134,7 +141,10 @@ object ScreenTextExtractor {
             if (shortDatePattern.matches(line)) continue
             if (line.matches(Regex("^\\d+$"))) continue
             if (line.matches(Regex("^[+\\-*/=,.!?…、。！？，]+$"))) continue
-            if (out.lastOrNull() == line) continue
+            // 「乌昂王头像」这类是 ImageView 的 contentDescription，不是对话内容
+            if (line.endsWith("头像")) continue
+            // 全局去重：聊天里重复出现的多为「图片」「昨天」这类占位描述
+            if (out.contains(line)) continue
             out.add(line)
         }
         return out
