@@ -452,17 +452,11 @@ class AiImeService : InputMethodService() {
             onKey(spec.action)
         }
         if (spec.action is KeyAction.Delete) {
+            // 长按删除键直接清空整个输入框，比一个个删快得多
             key.setOnLongClickListener {
-                startRepeatDelete()
+                it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                clearAllText()
                 true
-            }
-            key.setOnTouchListener { _, event ->
-                if (event.action == android.view.MotionEvent.ACTION_UP ||
-                    event.action == android.view.MotionEvent.ACTION_CANCEL
-                ) {
-                    stopRepeatDelete()
-                }
-                false
             }
         }
         if (spec.action is KeyAction.ToggleChinese) {
@@ -600,19 +594,39 @@ class AiImeService : InputMethodService() {
 
     // region 按键行为
 
-    private var repeatDelete: Runnable? = null
-
-    private fun startRepeatDelete() {
-        stopRepeatDelete()
-        val task = object : Runnable {
-            override fun run() {
-                deleteBackward()
-                handler.postDelayed(this, 55)
-            }
+    /**
+     * 清空输入框全部内容：先清掉输入法自己的组合态，
+     * 再按光标前后分别删除，兼容光标停在中间的情况。
+     */
+    private fun clearAllText() {
+        val ic = currentInputConnection ?: return
+        if (RimeEngine.isComposing()) {
+            RimeEngine.clearComposition()
+            refreshCandidates()
         }
-        repeatDelete = task
-        handler.postDelayed(task, 320)
+        runCatching {
+            val et = ic.getExtractedText(
+                android.view.inputmethod.ExtractedTextRequest(), 0
+            )
+            val len = et?.text?.length ?: 0
+            if (len <= 0) {
+                // 拿不到全文时兜底：让输入框自己全选后替换为空
+                ic.performContextMenuAction(android.R.id.selectAll)
+                ic.commitText("", 1)
+                return@runCatching
+            }
+            val sel = (et?.selectionStart ?: len).coerceIn(0, len)
+            ic.beginBatchEdit()
+            if (sel > 0) ic.deleteSurroundingText(sel, 0)
+            val after = len - sel
+            if (after > 0) ic.deleteSurroundingText(0, after)
+            ic.endBatchEdit()
+        }.onFailure {
+            Diag.e("clearAllText failed", it)
+        }
+        refreshCandidates()
     }
+
 
     /** 符号页 4：数学运算 / 箭头 / 货币 / 单位 */
     private fun symbolRows4(): List<RowSpec> = listOf(
@@ -630,10 +644,6 @@ class AiImeService : InputMethodService() {
         symbolBottomRow()
     )
 
-    private fun stopRepeatDelete() {
-        repeatDelete?.let { handler.removeCallbacks(it) }
-        repeatDelete = null
-    }
 
     private fun onKey(action: KeyAction) {
         when (action) {
