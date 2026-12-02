@@ -159,6 +159,11 @@ object Prefs {
     /** 已配置完整、可以真正发请求的账号。 */
     fun readyProviders(): List<Provider> = providers().filter { it.ready }
 
+    /** 「长按删除可清空」这个提示是否已经展示过，只提示一次 */
+    var clearHintShown: Boolean
+        get() = sp.getBoolean("clear_hint_shown", false)
+        set(v) = sp.edit().putBoolean("clear_hint_shown", v).apply()
+
     var autoSuggest: Boolean
         get() = sp.getBoolean(KEY_AUTO, true)
         set(v) = sp.edit().putBoolean(KEY_AUTO, v).apply()

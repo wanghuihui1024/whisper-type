@@ -732,7 +732,45 @@ class AiImeService : InputMethodService() {
         }
     }
 
+    // 「长按可清空」提示：连续删除达到阈值才提醒一次
+    private var deleteStreak = 0
+    private var deleteStreakAt = 0L
+    private var clearHintPending = false
+
+    private fun countDeleteForHint() {
+        val now = System.currentTimeMillis()
+        if (now - deleteStreakAt > 1500) deleteStreak = 0
+        deleteStreak++
+        deleteStreakAt = now
+        if (deleteStreak >= 6 && !clearHintPending && !Prefs.clearHintShown) {
+            clearHintPending = true
+            Prefs.clearHintShown = true
+            showClearHint()
+        }
+    }
+
+    /**
+     * 提示「长按 ⌫ 可清空」。
+     * 提示放在候选栏而不是 Toast：用户删字时视线在键盘上，
+     * 候选栏就在键盘正上方，比屏幕中部的 Toast 更容易被看到。
+     */
+    private fun showClearHint() {
+        val bar = candidateBar ?: return
+        val preedit = preeditView ?: return
+        if (!keyboardVisible) return
+        bar.visibility = View.VISIBLE
+        preedit.visibility = View.VISIBLE
+        preedit.text = getString(R.string.hint_long_press_delete)
+        handler.postDelayed({
+            if (binding != null) {
+                clearHintPending = false
+                refreshCandidates()
+            }
+        }, 3500)
+    }
+
     private fun deleteBackward() {
+        countDeleteForHint()
         val ic = currentInputConnection ?: return
         if (chinese && RimeEngine.isReady && RimeEngine.isComposing()) {
             RimeEngine.input(RimeEngine.KEY_BACKSPACE)
@@ -983,6 +1021,15 @@ class AiImeService : InputMethodService() {
 
         if (!keyboardVisible || !chinese || !RimeEngine.isReady) {
             bar.visibility = View.GONE
+            return
+        }
+
+        // 长按删除提示：短暂占用编码行，优先级最高
+        if (clearHintPending) {
+            bar.visibility = View.VISIBLE
+            preedit.text = getString(R.string.hint_long_press_delete)
+            preedit.visibility = View.VISIBLE
+            row.removeAllViews()
             return
         }
 
