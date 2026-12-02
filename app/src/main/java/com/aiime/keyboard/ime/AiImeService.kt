@@ -1,14 +1,18 @@
 package com.aiime.keyboard.ime
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
@@ -17,6 +21,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -28,7 +33,9 @@ import com.aiime.keyboard.ai.AccountCache
 import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.ai.AiException
 import com.aiime.keyboard.ai.PredictEngine
+import com.aiime.keyboard.ai.AsrClient
 import com.aiime.keyboard.ai.ReplyEngine
+import com.aiime.keyboard.ai.VoiceRecorder
 import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.data.Prefs
@@ -124,6 +131,7 @@ class AiImeService : InputMethodService() {
         b.panelClose.setOnClickListener { closePanel() }
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
+        b.btnVoice.setOnClickListener { toggleVoiceInput() }
         b.root.post { updateContextBar(); updateAccountBar() }
         setupCandidateBar(b)
         renderKeyboard()
@@ -164,6 +172,8 @@ class AiImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(autoStopVoice)
+        recorder.cancel()
         scope.cancel()
         handler.removeCallbacksAndMessages(null)
         isVisible = false
@@ -172,6 +182,102 @@ class AiImeService : InputMethodService() {
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
+
+    // region 语音输入（录音 + 云端 ASR）
+
+    private val recorder = VoiceRecorder()
+    private var recognizing = false
+
+    private val autoStopVoice = Runnable {
+        if (recorder.isRecording) finishVoiceInput()
+    }
+
+    private fun toggleVoiceInput() {
+        if (recognizing) {
+            toast(getString(R.string.voice_recognizing))
+            return
+        }
+        if (recorder.isRecording) {
+            finishVoiceInput()
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            toast(getString(R.string.voice_need_permission))
+            openAppSettings()
+            return
+        }
+        if (Prefs.activeProvider()?.ready != true) {
+            toast(getString(R.string.voice_need_provider))
+            return
+        }
+        if (!recorder.start()) {
+            toast(getString(R.string.voice_record_failed))
+            return
+        }
+        updateVoiceIcon()
+        toast(getString(R.string.voice_listening))
+        handler.removeCallbacks(autoStopVoice)
+        handler.postDelayed(autoStopVoice, 30_000)
+    }
+
+    /** 停止录音 → 上传识别 → 上屏 */
+    private fun finishVoiceInput() {
+        handler.removeCallbacks(autoStopVoice)
+        val wav = recorder.stop()
+        updateVoiceIcon()
+        if (wav == null) {
+            toast(getString(R.string.voice_too_short))
+            return
+        }
+        val provider = Prefs.activeProvider()
+        if (provider == null || !provider.ready) {
+            toast(getString(R.string.voice_need_provider))
+            return
+        }
+        recognizing = true
+        updateVoiceIcon()
+        toast(getString(R.string.voice_recognizing))
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching { AsrClient.transcribe(provider, wav) }
+            }
+            recognizing = false
+            updateVoiceIcon()
+            outcome
+                .onSuccess { text ->
+                    Diag.d("asr result=\"$text\"")
+                    commit(text)
+                    refreshCandidates()
+                }
+                .onFailure { e ->
+                    Diag.e("asr failed", e)
+                    toast(e.message ?: getString(R.string.voice_failed))
+                }
+        }
+    }
+
+    private fun updateVoiceIcon() {
+        val icon = binding?.btnVoice ?: return
+        val active = recorder.isRecording || recognizing
+        icon.setColorFilter(
+            ContextCompat.getColor(this, if (active) R.color.accent else R.color.muted)
+        )
+    }
+
+    private fun openAppSettings() {
+        runCatching {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null)
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+
+    // endregion
 
     // region 键盘绘制
 

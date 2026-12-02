@@ -1,7 +1,9 @@
 package com.aiime.keyboard
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -36,6 +38,7 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+        const val REQ_MIC = 1001
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -48,6 +51,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.btnIme.setOnClickListener { onImeAction() }
+
+        // 语音输入需要录音权限；输入法服务无法自己申请，在这里预授权一次
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+        }
         binding.btnAdd.setOnClickListener {
             startActivity(Intent(this, VendorPickerActivity::class.java))
         }
