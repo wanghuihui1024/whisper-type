@@ -93,10 +93,14 @@ class AiImeService : InputMethodService() {
         val action: KeyAction,
         val accent: Boolean = false,
         val highlight: Boolean = false,
-        val textSize: Float = 19f
+        val textSize: Float = 21f
     )
 
     private data class RowSpec(val keys: List<KeySpec>, val paddingDp: Int = 0)
+
+    /** 键盘行高 / 候选行高，集中在这里调，改大小只动这两处 */
+    private val keyRowHeightDp = 48
+    private val candidateRowHeightDp = 40
 
     override fun onCreate() {
         super.onCreate()
@@ -172,7 +176,7 @@ class AiImeService : InputMethodService() {
         val b = binding ?: return
         b.keyboardPane.removeAllViews()
         val rows = if (page == Page.LETTERS) letterRows() else symbolRows()
-        val rowHeight = dp(40)
+        val rowHeight = dp(keyRowHeightDp)
         rows.forEach { spec ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -264,9 +268,9 @@ class AiImeService : InputMethodService() {
      */
     private fun shiftSlotKey(): KeySpec =
         if (chinese && RimeEngine.isComposing() && !shift) {
-            KeySpec(";", 1.3f, KeyAction.Text(";"), textSize = 19f)
+            KeySpec(";", 1.3f, KeyAction.Text(";"), textSize = 21f)
         } else {
-            KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 15f)
+            KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 17f)
         }
 
     private fun charKey(c: Char): KeySpec {
@@ -298,11 +302,11 @@ class AiImeService : InputMethodService() {
         RowSpec(
             listOf(KeySpec("", 0.5f, KeyAction.Spacer)) +
                 "asdfghjkl".map { charKey(it) } +
-                listOf(KeySpec("'", 1.0f, KeyAction.Text("'"), textSize = 16f))
+                listOf(KeySpec("'", 1.0f, KeyAction.Text("'"), textSize = 18f))
         ),
         RowSpec(
             listOf(shiftSlotKey()) + "zxcvbnm".map { charKey(it) } + listOf(
-                KeySpec("⌫", 1.3f, KeyAction.Delete, textSize = 17f)
+                KeySpec("⌫", 1.3f, KeyAction.Delete, textSize = 19f)
             )
         ),
         RowSpec(
@@ -312,13 +316,13 @@ class AiImeService : InputMethodService() {
                     1.15f,
                     KeyAction.ToggleChinese,
                     highlight = chinese,
-                    textSize = 13f
+                    textSize = 15f
                 ),
-                KeySpec("123", 1.1f, KeyAction.ToSymbols, textSize = 14f),
+                KeySpec("123", 1.1f, KeyAction.ToSymbols, textSize = 16f),
                 KeySpec(",", 0.85f, KeyAction.Text(",")),
-                KeySpec("空格", 3.2f, KeyAction.Space, textSize = 13f),
+                KeySpec("空格", 3.2f, KeyAction.Space, textSize = 15f),
                 KeySpec(".", 0.85f, KeyAction.Text(".")),
-                KeySpec(enterLabel(), 1.4f, KeyAction.Enter, accent = true, textSize = 13f)
+                KeySpec(enterLabel(), 1.4f, KeyAction.Enter, accent = true, textSize = 15f)
             )
         )
     )
@@ -331,15 +335,15 @@ class AiImeService : InputMethodService() {
         RowSpec(
             listOf("\"", "*", "'", ":", ";", "!", "?").map {
                 KeySpec(it, 1f, KeyAction.Text(it))
-            } + listOf(KeySpec("⌫", 1.2f, KeyAction.Delete, textSize = 17f))
+            } + listOf(KeySpec("⌫", 1.2f, KeyAction.Delete, textSize = 19f))
         ),
         RowSpec(
             listOf(
-                KeySpec("ABC", 1.25f, KeyAction.ToLetters, textSize = 14f),
+                KeySpec("ABC", 1.25f, KeyAction.ToLetters, textSize = 16f),
                 KeySpec(",", 1f, KeyAction.Text(",")),
-                KeySpec("空格", 3.8f, KeyAction.Space, textSize = 13f),
+                KeySpec("空格", 3.8f, KeyAction.Space, textSize = 15f),
                 KeySpec(".", 1f, KeyAction.Text(".")),
-                KeySpec(enterLabel(), 1.5f, KeyAction.Enter, accent = true, textSize = 13f)
+                KeySpec(enterLabel(), 1.5f, KeyAction.Enter, accent = true, textSize = 15f)
             )
         )
     )
@@ -630,7 +634,7 @@ class AiImeService : InputMethodService() {
             visibility = View.GONE
         }
         preeditView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
             maxLines = 1
             // 编码通常从左边开始敲，截断时保留右端更贴近当前输入
@@ -643,7 +647,7 @@ class AiImeService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(34)
+                dp(candidateRowHeightDp)
             )
         }
         bar.addView(
@@ -657,7 +661,7 @@ class AiImeService : InputMethodService() {
         // 等分 6 份会把整句候选裁成两个字，看着是「今天」，点下去上屏一整句。
         val scroll = android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(candidateRowHeightDp), 1f)
         }
         scroll.addView(candidateRow)
         val rowWrap = LinearLayout(this).apply {
@@ -665,7 +669,7 @@ class AiImeService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(34)
+                dp(candidateRowHeightDp)
             )
         }
         rowWrap.addView(scroll)
@@ -729,7 +733,7 @@ class AiImeService : InputMethodService() {
 
     private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {
         this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
         setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
         gravity = Gravity.CENTER
         maxLines = 1
@@ -738,7 +742,7 @@ class AiImeService : InputMethodService() {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.MATCH_PARENT
-        ).apply { minimumWidth = dp(44) }
+        ).apply { minimumWidth = dp(52) }
         isClickable = true
         setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -758,11 +762,11 @@ class AiImeService : InputMethodService() {
 
     private fun pageButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
         gravity = Gravity.CENTER
         setPadding(dp(6), 0, dp(6), 0)
-        layoutParams = LinearLayout.LayoutParams(dp(24), ViewGroup.LayoutParams.MATCH_PARENT)
+        layoutParams = LinearLayout.LayoutParams(dp(28), ViewGroup.LayoutParams.MATCH_PARENT)
         isClickable = true
         setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)

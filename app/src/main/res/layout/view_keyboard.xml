@@ -19,7 +19,7 @@
         <!-- 顶部状态：读到的应用 + 当前账号 -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="30dp"
+            android:layout_height="36dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="14dp"
@@ -41,7 +41,7 @@
                 android:maxLines="1"
                 android:text="@string/kb_need_context"
                 android:textColor="@color/muted"
-                android:textSize="11sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/accText"
@@ -53,7 +53,7 @@
                 android:paddingBottom="4dp"
                 android:text="@string/kb_account"
                 android:textColor="@color/accent"
-                android:textSize="11sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/btnSettings"
@@ -67,7 +67,7 @@
                 android:layout_marginEnd="2dp"
                 android:text="⚙"
                 android:textColor="@color/accent"
-                android:textSize="16sp" />
+                android:textSize="18sp" />
 
             <TextView
                 android:id="@+id/btnKeyboard"
@@ -81,7 +81,7 @@
                 android:layout_marginEnd="4dp"
                 android:text="@string/kb_mode_keys"
                 android:textColor="@color/accent"
-                android:textSize="11sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/btnHide"
@@ -94,7 +94,7 @@
                 android:paddingBottom="6dp"
                 android:text="⌄"
                 android:textColor="@color/muted"
-                android:textSize="16sp" />
+                android:textSize="18sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -112,7 +112,7 @@
                 android:letterSpacing="0.08"
                 android:text="@string/kb_reply_title"
                 android:textColor="@color/muted"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <Space
@@ -139,7 +139,7 @@
                 android:paddingBottom="4dp"
                 android:text="@string/kb_regenerate"
                 android:textColor="@color/accent"
-                android:textSize="11sp" />
+                android:textSize="13sp" />
         </LinearLayout>
 
         <LinearLayout
