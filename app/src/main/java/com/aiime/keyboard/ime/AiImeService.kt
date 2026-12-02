@@ -180,6 +180,8 @@ class AiImeService : InputMethodService() {
         handler.removeCallbacks(autoStopVoice)
         handler.removeCallbacks(voiceTick)
         voiceJob?.cancel()
+        runCatching { deletePulse?.cancel() }
+        deletePulse = null
         recorder.cancel()
         scope.cancel()
         handler.removeCallbacksAndMessages(null)
@@ -382,6 +384,7 @@ class AiImeService : InputMethodService() {
     private fun renderKeyboard() {
         val b = binding ?: return
         b.keyboardPane.removeAllViews()
+        deleteKeyView = null
         val rows = when (page) {
             Page.LETTERS -> letterRows()
             Page.SYMBOLS -> symbolRows()
@@ -452,6 +455,7 @@ class AiImeService : InputMethodService() {
             onKey(spec.action)
         }
         if (spec.action is KeyAction.Delete) {
+            deleteKeyView = key
             // 长按删除键直接清空整个输入框，比一个个删快得多
             key.setOnLongClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -737,6 +741,10 @@ class AiImeService : InputMethodService() {
     private var deleteStreakAt = 0L
     private var clearHintPending = false
 
+    /** 删除键的视图引用，用于提示时做脉冲高亮 */
+    private var deleteKeyView: TextView? = null
+    private var deletePulse: android.animation.ObjectAnimator? = null
+
     private fun countDeleteForHint() {
         val now = System.currentTimeMillis()
         if (now - deleteStreakAt > 1500) deleteStreak = 0
@@ -761,12 +769,48 @@ class AiImeService : InputMethodService() {
         bar.visibility = View.VISIBLE
         preedit.visibility = View.VISIBLE
         preedit.text = getString(R.string.hint_long_press_delete)
+        pulseDeleteKey()
         handler.postDelayed({
             if (binding != null) {
                 clearHintPending = false
                 refreshCandidates()
             }
         }, 3500)
+    }
+
+    /**
+     * 删除键脉冲：背景切成主题色 + 透明度呼吸 3 次。
+     * 只给文字提示的话，用户不一定注意到该按哪个键。
+     */
+    private fun pulseDeleteKey() {
+        val key = deleteKeyView ?: return
+        if (!key.isAttachedToWindow) return
+        deletePulse?.cancel()
+        key.setBackgroundResource(R.drawable.bg_key_accent)
+        key.setTextColor(ContextCompat.getColor(this, R.color.on_accent))
+        // 透明度呼吸 + 轻微放大，比单纯闪一下更容易被捕捉到
+        val alphaAnim = android.animation.ObjectAnimator.ofFloat(key, "alpha", 1f, 0.72f, 1f)
+        val scaleX = android.animation.ObjectAnimator.ofFloat(key, "scaleX", 1f, 1.08f, 1f)
+        val scaleY = android.animation.ObjectAnimator.ofFloat(key, "scaleY", 1f, 1.08f, 1f)
+        val set = android.animation.AnimatorSet().apply {
+            playTogether(alphaAnim, scaleX, scaleY)
+            duration = 430
+        }
+        // AnimatorSet 本身不支持 repeatCount，要落到每个子动画上
+        set.childAnimations
+            .filterIsInstance<android.animation.ObjectAnimator>()
+            .forEach { it.repeatCount = 2 }
+        set.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                key.alpha = 1f
+                key.scaleX = 1f
+                key.scaleY = 1f
+                key.setBackgroundResource(R.drawable.bg_key)
+                key.setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            }
+        })
+        deletePulse = null
+        runCatching { set.start() }
     }
 
     private fun deleteBackward() {
