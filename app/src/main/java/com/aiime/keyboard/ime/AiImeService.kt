@@ -72,7 +72,7 @@ class AiImeService : InputMethodService() {
     private var candidateRow: LinearLayout? = null
     private var pageRow: LinearLayout? = null
 
-    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3 }
+    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4 }
 
     private sealed interface KeyAction {
         data class Text(val value: String) : KeyAction
@@ -183,6 +183,7 @@ class AiImeService : InputMethodService() {
             Page.SYMBOLS -> symbolRows()
             Page.SYMBOLS2 -> symbolRows2()
             Page.SYMBOLS3 -> symbolRows3()
+            Page.SYMBOLS4 -> symbolRows4()
         }
         val rowHeight = dp(keyRowHeightDp)
         rows.forEach { spec ->
@@ -409,6 +410,22 @@ class AiImeService : InputMethodService() {
         handler.postDelayed(task, 320)
     }
 
+    /** 符号页 4：数学运算 / 箭头 / 货币 / 单位 */
+    private fun symbolRows4(): List<RowSpec> = listOf(
+        RowSpec(listOf("±", "×", "÷", "≠", "≤", "≥", "≈", "∞", "√", "∑", "∫").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+        }),
+        RowSpec(
+            listOf("→", "←", "↑", "↓", "⇒", "⇐", "⇑", "⇓", "↔", "↕").map {
+                KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+            } + listOf(KeySpec("⌫", 1.2f, KeyAction.Delete, textSize = 19f))
+        ),
+        RowSpec(listOf("￥", "€", "£", "¢", "₩", "₽", "₹", "°", "℃", "℉").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+        }),
+        symbolBottomRow()
+    )
+
     private fun stopRepeatDelete() {
         repeatDelete?.let { handler.removeCallbacks(it) }
         repeatDelete = null
@@ -443,6 +460,7 @@ class AiImeService : InputMethodService() {
                 page = when (page) {
                     Page.SYMBOLS -> Page.SYMBOLS2
                     Page.SYMBOLS2 -> Page.SYMBOLS3
+                    Page.SYMBOLS3 -> Page.SYMBOLS4
                     else -> Page.SYMBOLS
                 }
                 renderKeyboard()
