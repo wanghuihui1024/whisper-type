@@ -66,6 +66,24 @@ object PredictMemory {
     }
 
     /**
+     * 用户最常用的词（跨所有前文统计），给语音识别当热词用。
+     * 自己常打的词就是最该被准确识别的词，比通用词表更有针对性。
+     */
+    fun hotWords(limit: Int = 30): List<String> {
+        if (cache.isEmpty()) return emptyList()
+        val counter = HashMap<String, Int>()
+        cache.values.forEach { m ->
+            m.forEach { (word, count) ->
+                if (word.length in 2..8) counter[word] = (counter[word] ?: 0) + count
+            }
+        }
+        return counter.entries
+            .sortedByDescending { it.value }
+            .take(limit)
+            .map { it.key }
+    }
+
+    /**
      * 返回 [prefix] 下用户选过的词（按选择次数降序），最多 [limit] 条。
      * 供 PredictEngine 把用户习惯排在联想候选最前面。
      */

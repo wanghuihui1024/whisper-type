@@ -30,7 +30,11 @@ object AsrClient {
     private const val TIMEOUT_CONNECT = 12_000
     private const val TIMEOUT_READ = 60_000
 
-    fun transcribe(provider: Provider, wav: ByteArray): String {
+    fun transcribe(
+        provider: Provider,
+        wav: ByteArray,
+        hotwords: List<String> = emptyList()
+    ): String {
         if (provider.baseUrl.isBlank()) throw AiException("没有配置服务地址")
         if (provider.apiKey.isBlank()) throw AiException("没有配置 API Key")
 
@@ -45,6 +49,14 @@ object AsrClient {
             write(("Content-Disposition: form-data; name=\"stream\"\r\n\r\n").toByteArray())
             write("false".toByteArray())
             write("\r\n".toByteArray())
+
+            if (hotwords.isNotEmpty()) {
+                val arr = org.json.JSONArray().apply { hotwords.take(100).forEach { put(it) } }
+                write(("--" + boundary + "\r\n").toByteArray())
+                write(("Content-Disposition: form-data; name=\"hotwords\"\r\n\r\n").toByteArray())
+                write(arr.toString().toByteArray())
+                write("\r\n".toByteArray())
+            }
 
             write(("--" + boundary + "\r\n").toByteArray())
             write(

@@ -38,6 +38,7 @@ import com.aiime.keyboard.ai.ReplyEngine
 import com.aiime.keyboard.ai.VoiceRecorder
 import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
+import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
 import com.aiime.keyboard.rime.RimeEngine
@@ -173,6 +174,7 @@ class AiImeService : InputMethodService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(autoStopVoice)
+        handler.removeCallbacks(voiceTick)
         recorder.cancel()
         scope.cancel()
         handler.removeCallbacksAndMessages(null)
@@ -187,6 +189,43 @@ class AiImeService : InputMethodService() {
 
     private val recorder = VoiceRecorder()
     private var recognizing = false
+
+    /** 语音状态提示文本；非空时占用候选栏编码行，优先于拼音/联想显示 */
+    private var voiceStatus: String? = null
+    private var voiceDots = 0
+
+    private val voiceTick = object : Runnable {
+        override fun run() {
+            if (recorder.isRecording) {
+                val ms = recorder.elapsedMs
+                val sec = (ms / 1000).toInt()
+                voiceStatus = "● 录音中 %d:%02d   再点一下结束".format(sec / 60, sec % 60)
+                applyVoiceStatus()
+                handler.postDelayed(this, 250)
+            } else if (recognizing) {
+                voiceDots = (voiceDots + 1) % 4
+                voiceStatus = "正在识别" + ".".repeat(voiceDots)
+                applyVoiceStatus()
+                handler.postDelayed(this, 400)
+            }
+        }
+    }
+
+    /** 只刷新编码行，不重建候选，避免每 250ms 抖动 */
+    private fun applyVoiceStatus() {
+        val text = voiceStatus ?: return
+        val bar = candidateBar ?: return
+        val preedit = preeditView ?: return
+        if (!keyboardVisible) return
+        bar.visibility = View.VISIBLE
+        preedit.visibility = View.VISIBLE
+        preedit.text = text
+    }
+
+    private fun clearVoiceStatus() {
+        handler.removeCallbacks(voiceTick)
+        voiceStatus = null
+    }
 
     private val autoStopVoice = Runnable {
         if (recorder.isRecording) finishVoiceInput()
@@ -217,7 +256,9 @@ class AiImeService : InputMethodService() {
             return
         }
         updateVoiceIcon()
-        toast(getString(R.string.voice_listening))
+        voiceDots = 0
+        handler.removeCallbacks(voiceTick)
+        handler.post(voiceTick)
         handler.removeCallbacks(autoStopVoice)
         handler.postDelayed(autoStopVoice, 30_000)
     }
@@ -225,9 +266,12 @@ class AiImeService : InputMethodService() {
     /** 停止录音 → 上传识别 → 上屏 */
     private fun finishVoiceInput() {
         handler.removeCallbacks(autoStopVoice)
+        handler.removeCallbacks(voiceTick)
         val wav = recorder.stop()
         updateVoiceIcon()
         if (wav == null) {
+            clearVoiceStatus()
+            refreshCandidates()
             toast(getString(R.string.voice_too_short))
             return
         }
@@ -238,13 +282,18 @@ class AiImeService : InputMethodService() {
         }
         recognizing = true
         updateVoiceIcon()
-        toast(getString(R.string.voice_recognizing))
+        voiceDots = 0
+        handler.removeCallbacks(voiceTick)
+        handler.post(voiceTick)
         scope.launch {
+            val hotwords = PredictMemory.hotWords(30)
             val outcome = withContext(Dispatchers.IO) {
-                runCatching { AsrClient.transcribe(provider, wav) }
+                runCatching { AsrClient.transcribe(provider, wav, hotwords) }
             }
             recognizing = false
             updateVoiceIcon()
+            clearVoiceStatus()
+            refreshCandidates()
             outcome
                 .onSuccess { text ->
                     Diag.d("asr result=\"$text\"")
@@ -875,6 +924,16 @@ class AiImeService : InputMethodService() {
 
         if (!keyboardVisible || !chinese || !RimeEngine.isReady) {
             bar.visibility = View.GONE
+            return
+        }
+
+        // 录音 / 识别中：编码行让给语音状态提示
+        val vs = voiceStatus
+        if (vs != null) {
+            bar.visibility = View.VISIBLE
+            preedit.text = vs
+            preedit.visibility = View.VISIBLE
+            row.removeAllViews()
             return
         }
 
