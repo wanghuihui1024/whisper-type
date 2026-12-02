@@ -18,9 +18,36 @@ import kotlin.concurrent.thread
  */
 class VoiceRecorder {
 
-    private companion object {
-        const val SAMPLE_RATE = 16000
-        const val MAX_SECONDS = 30
+    companion object {
+        private const val SAMPLE_RATE = 16000
+        private const val MAX_SECONDS = 30
+
+        /** 给裸 PCM 加 44 字节 WAV 头 */
+        fun toWav(pcmData: ByteArray): ByteArray {
+            val channels = 1
+            val bitsPerSample = 16
+            val byteRate = SAMPLE_RATE * channels * bitsPerSample / 8
+            val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+                put("RIFF".toByteArray(Charsets.US_ASCII))
+                putInt(36 + pcmData.size)
+                put("WAVE".toByteArray(Charsets.US_ASCII))
+                put("fmt ".toByteArray(Charsets.US_ASCII))
+                putInt(16)
+                putShort(1)
+                putShort(channels.toShort())
+                putInt(SAMPLE_RATE)
+                putInt(byteRate)
+                putShort((channels * bitsPerSample / 8).toShort())
+                putShort(bitsPerSample.toShort())
+                put("data".toByteArray(Charsets.US_ASCII))
+                putInt(pcmData.size)
+            }.array()
+
+            return ByteArrayOutputStream(header.size + pcmData.size).apply {
+                write(header)
+                write(pcmData)
+            }.toByteArray()
+        }
     }
 
     private var record: AudioRecord? = null
@@ -28,6 +55,14 @@ class VoiceRecorder {
     private var stopped = true
     private val pcm = ByteArrayOutputStream()
     private var startedAt = 0L
+
+    /** 当前累计但还没被取走的音频（分段识别时按段取走） */
+    private val lock = Any()
+
+    /** 最近一帧的音量（0f~1f），用于判断说话还是停顿 */
+    @Volatile
+    var level: Float = 0f
+        private set
 
     val isRecording: Boolean get() = !stopped
 
@@ -78,16 +113,17 @@ class VoiceRecorder {
                 val n = runCatching { rec.read(buf, 0, buf.size) }.getOrDefault(-1)
                 if (n > 0) {
                     pcm.write(buf, 0, n)
-                    if (elapsedMs >= MAX_SECONDS * 1000L) break
+                    level = rms(buf, n)
                 } else if (n < 0) {
                     break
                 }
+                if (elapsedMs >= MAX_SECONDS * 1000L) break
             }
         }
         return true
     }
 
-    /** 停止录音并返回 WAV 字节；没有有效音频时返回 null。 */
+    /** 停止录音并返回剩余裸 PCM；没有有效音频时返回 null。 */
     fun stop(): ByteArray? {
         if (stopped) return null
         stopped = true
@@ -102,7 +138,33 @@ class VoiceRecorder {
         pcm.reset()
         // 少于 0.3 秒基本是误触
         if (data.size < SAMPLE_RATE / 10 * 2) return null
-        return wrapWav(data)
+        return data
+    }
+
+    /**
+     * 取走当前累积的 PCM 并清空，用于分段识别。
+     * 少于 0.25 秒返回 null，避免把噪声当语音传上去。
+     */
+    fun takeChunk(): ByteArray? {
+        synchronized(lock) {
+            if (pcm.size() < SAMPLE_RATE / 4 * 2) return null
+            val bytes = pcm.toByteArray()
+            pcm.reset()
+            return bytes
+        }
+    }
+
+    private fun rms(buf: ByteArray, len: Int): Float {
+        var sum = 0.0
+        var i = 0
+        while (i + 1 < len) {
+            val sample = ((buf[i].toInt() and 0xFF) or (buf[i + 1].toInt() shl 8)).toShort()
+            val v = sample.toDouble()
+            sum += v * v
+            i += 2
+        }
+        val count = (len / 2).coerceAtLeast(1)
+        return (Math.sqrt(sum / count) / 32768.0).toFloat()
     }
 
     fun cancel() {
@@ -115,29 +177,4 @@ class VoiceRecorder {
         startedAt = 0
     }
 
-    private fun wrapWav(pcmData: ByteArray): ByteArray {
-        val channels = 1
-        val bitsPerSample = 16
-        val byteRate = SAMPLE_RATE * channels * bitsPerSample / 8
-        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
-            put("RIFF".toByteArray(Charsets.US_ASCII))
-            putInt(36 + pcmData.size)
-            put("WAVE".toByteArray(Charsets.US_ASCII))
-            put("fmt ".toByteArray(Charsets.US_ASCII))
-            putInt(16)                                   // fmt chunk size
-            putShort(1)                                  // PCM
-            putShort(channels.toShort())
-            putInt(SAMPLE_RATE)
-            putInt(byteRate)
-            putShort((channels * bitsPerSample / 8).toShort())
-            putShort(bitsPerSample.toShort())
-            put("data".toByteArray(Charsets.US_ASCII))
-            putInt(pcmData.size)
-        }.array()
-
-        return ByteArrayOutputStream(header.size + pcmData.size).apply {
-            write(header)
-            write(pcmData)
-        }.toByteArray()
-    }
 }

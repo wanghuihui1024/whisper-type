@@ -45,7 +45,11 @@ import com.aiime.keyboard.rime.RimeEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -175,6 +179,7 @@ class AiImeService : InputMethodService() {
     override fun onDestroy() {
         handler.removeCallbacks(autoStopVoice)
         handler.removeCallbacks(voiceTick)
+        voiceJob?.cancel()
         recorder.cancel()
         scope.cancel()
         handler.removeCallbacksAndMessages(null)
@@ -185,10 +190,15 @@ class AiImeService : InputMethodService() {
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
-    // region 语音输入（录音 + 云端 ASR）
+    // region 语音输入（录音 + 云端 ASR，边说边出字）
 
     private val recorder = VoiceRecorder()
     private var recognizing = false
+    private var voiceJob: Job? = null
+    private val asrMutex = Mutex()
+
+    /** 本轮录音已经上屏的字数，用于状态行反馈 */
+    private var voiceChars = 0
 
     /** 语音状态提示文本；非空时占用候选栏编码行，优先于拼音/联想显示 */
     private var voiceStatus: String? = null
@@ -197,9 +207,12 @@ class AiImeService : InputMethodService() {
     private val voiceTick = object : Runnable {
         override fun run() {
             if (recorder.isRecording) {
-                val ms = recorder.elapsedMs
-                val sec = (ms / 1000).toInt()
-                voiceStatus = "● 录音中 %d:%02d   再点一下结束".format(sec / 60, sec % 60)
+                val sec = (recorder.elapsedMs / 1000).toInt()
+                voiceStatus = if (voiceChars > 0) {
+                    "● 录音中 %d:%02d · 已上屏 %d 字".format(sec / 60, sec % 60, voiceChars)
+                } else {
+                    "● 录音中 %d:%02d   说完停顿即可出字".format(sec / 60, sec % 60)
+                }
                 applyVoiceStatus()
                 handler.postDelayed(this, 250)
             } else if (recognizing) {
@@ -227,10 +240,6 @@ class AiImeService : InputMethodService() {
         voiceStatus = null
     }
 
-    private val autoStopVoice = Runnable {
-        if (recorder.isRecording) finishVoiceInput()
-    }
-
     private fun toggleVoiceInput() {
         if (recognizing) {
             toast(getString(R.string.voice_recognizing))
@@ -256,55 +265,95 @@ class AiImeService : InputMethodService() {
             return
         }
         updateVoiceIcon()
+        voiceChars = 0
         voiceDots = 0
         handler.removeCallbacks(voiceTick)
         handler.post(voiceTick)
         handler.removeCallbacks(autoStopVoice)
         handler.postDelayed(autoStopVoice, 30_000)
+        startChunkLoop()
     }
 
-    /** 停止录音 → 上传识别 → 上屏 */
+    /**
+     * 录音期间的分段循环：攒够一小段（且在停顿处）就送去识别，
+     * 结果直接追加到输入框，实现「边说边出字」。
+     */
+    private fun startChunkLoop() {
+        voiceJob?.cancel()
+        voiceJob = scope.launch(Dispatchers.IO) {
+            var lastCutAt = System.currentTimeMillis()
+            while (recorder.isRecording) {
+                delay(150)
+                val waited = System.currentTimeMillis() - lastCutAt
+                val quiet = recorder.level < 0.02f
+                // 有停顿就切（抄近自然断句）；一直不停顿则 4.5 秒硬切
+                val shouldCut = (waited >= 1800 && quiet) || waited >= 4500
+                if (shouldCut) {
+                    lastCutAt = System.currentTimeMillis()
+                    recorder.takeChunk()?.let { transcribeChunk(it) }
+                }
+            }
+        }
+    }
+
+    /** 识别一小段 PCM 并追加上屏；用 Mutex 保证多段之间顺序不乱 */
+    private suspend fun transcribeChunk(pcm: ByteArray) {
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) return
+        asrMutex.withLock {
+            val text = runCatching {
+                AsrClient.transcribe(provider, VoiceRecorder.toWav(pcm), PredictMemory.hotWords(30))
+            }.getOrNull()
+            if (!text.isNullOrBlank() && isMeaningful(text)) {
+                withContext(Dispatchers.Main) { appendVoiceText(text) }
+            }
+        }
+    }
+
+    /**
+     * 过滤噪声段：纯噪声会被识别成 "######" 之类，
+     * 要求至少含一个汉字/字母/数字，避免往输入框里塞垃圾。
+     */
+    private fun isMeaningful(text: String): Boolean = text.any { it.isLetterOrDigit() }
+
+    /** 语音结果直接插入，不触发联想，避免打断正在进行的下一段识别 */
+    private fun appendVoiceText(text: String) {
+        Diag.d("voice chunk=\"${text}\", len=${text.length}")
+        currentInputConnection?.commitText(text, 1)
+        voiceChars += text.length
+        voiceStatus = if (recorder.isRecording) {
+            val sec = (recorder.elapsedMs / 1000).toInt()
+            "● 录音中 %d:%02d · 已上屏 %d 字".format(sec / 60, sec % 60, voiceChars)
+        } else {
+            null
+        }
+        if (voiceStatus != null) applyVoiceStatus()
+    }
+
+    /** 停止录音 → 识别最后一段 → 收尾 */
     private fun finishVoiceInput() {
         handler.removeCallbacks(autoStopVoice)
         handler.removeCallbacks(voiceTick)
-        val wav = recorder.stop()
+        val tail = recorder.stop()
         updateVoiceIcon()
-        if (wav == null) {
-            clearVoiceStatus()
-            refreshCandidates()
-            toast(getString(R.string.voice_too_short))
-            return
-        }
-        val provider = Prefs.activeProvider()
-        if (provider == null || !provider.ready) {
-            toast(getString(R.string.voice_need_provider))
-            return
-        }
         recognizing = true
-        updateVoiceIcon()
         voiceDots = 0
-        handler.removeCallbacks(voiceTick)
         handler.post(voiceTick)
         scope.launch {
-            val hotwords = PredictMemory.hotWords(30)
-            val outcome = withContext(Dispatchers.IO) {
-                runCatching { AsrClient.transcribe(provider, wav, hotwords) }
-            }
+            // 等分段循环把在途请求收完，再补最后一段，保证顺序
+            runCatching { voiceJob?.join() }
+            if (tail != null) transcribeChunk(tail)
             recognizing = false
             updateVoiceIcon()
+            val produced = voiceChars
             clearVoiceStatus()
             refreshCandidates()
-            outcome
-                .onSuccess { text ->
-                    Diag.d("asr result=\"$text\"")
-                    commit(text)
-                    refreshCandidates()
-                }
-                .onFailure { e ->
-                    Diag.e("asr failed", e)
-                    toast(e.message ?: getString(R.string.voice_failed))
-                }
+            if (produced == 0) toast(getString(R.string.voice_no_result))
         }
+    }
+
+    private val autoStopVoice = Runnable {
+        if (recorder.isRecording) finishVoiceInput()
     }
 
     private fun updateVoiceIcon() {

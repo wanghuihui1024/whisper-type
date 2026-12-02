@@ -144,6 +144,7 @@
     <string name="voice_record_failed">无法启动录音</string>
     <string name="voice_too_short">说话时间太短</string>
     <string name="voice_failed">语音识别失败</string>
+    <string name="voice_no_result">没听清，请再说一次</string>
     <string name="settings_predict">联想</string>
     <string name="settings_predict_hint">上屏后根据已输入的内容，联想下一步可能要打的词。会记住你的选择习惯。</string>
     <string name="pref_predict">上屏后联想</string>
