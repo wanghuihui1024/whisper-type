@@ -99,8 +99,8 @@ class AiImeService : InputMethodService() {
     private data class RowSpec(val keys: List<KeySpec>, val paddingDp: Int = 0)
 
     /** 键盘行高 / 候选行高，集中在这里调，改大小只动这两处 */
-    private val keyRowHeightDp = 48
-    private val candidateRowHeightDp = 40
+    private val keyRowHeightDp = 42
+    private val candidateRowHeightDp = 34
 
     override fun onCreate() {
         super.onCreate()
@@ -137,7 +137,8 @@ class AiImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         isVisible = true
-        keyboardVisible = false
+        // 默认进字母键盘：打开输入框第一诉求是打字，AI 建议按需切换
+        keyboardVisible = true
         chinese = Prefs.chineseMode
         RimeEngine.prepareAsync(this) { refreshCandidates() }
         ScreenContextStore.listener = { ctx -> onContextChanged(ctx) }
