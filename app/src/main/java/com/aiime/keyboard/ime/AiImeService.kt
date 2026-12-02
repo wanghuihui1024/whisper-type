@@ -363,7 +363,7 @@ class AiImeService : InputMethodService() {
 
     /** 符号页 2：中文标点与各类括号书名号 */
     private fun symbolRows2(): List<RowSpec> = listOf(
-        RowSpec(listOf("《", "》", "〈", "〉", "【", "】", "「", "」").map {
+        RowSpec(listOf("《", "》", "〈", "〉", "【", "】", "「", "」", "\u301D", "\u301E").map {
             KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
         }),
         RowSpec(
