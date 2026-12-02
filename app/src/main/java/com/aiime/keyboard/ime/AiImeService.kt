@@ -72,7 +72,7 @@ class AiImeService : InputMethodService() {
     private var candidateRow: LinearLayout? = null
     private var pageRow: LinearLayout? = null
 
-    private enum class Page { LETTERS, SYMBOLS }
+    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3 }
 
     private sealed interface KeyAction {
         data class Text(val value: String) : KeyAction
@@ -82,6 +82,8 @@ class AiImeService : InputMethodService() {
         data object Space : KeyAction
         data object ToSymbols : KeyAction
         data object ToLetters : KeyAction
+        /** 符号页之间循环切换 */
+        data object NextSymbol : KeyAction
         data object ToggleChinese : KeyAction
         /** 占位：把整行往右推，模拟电脑键盘的阶梯错位 */
         data object Spacer : KeyAction
@@ -176,7 +178,12 @@ class AiImeService : InputMethodService() {
     private fun renderKeyboard() {
         val b = binding ?: return
         b.keyboardPane.removeAllViews()
-        val rows = if (page == Page.LETTERS) letterRows() else symbolRows()
+        val rows = when (page) {
+            Page.LETTERS -> letterRows()
+            Page.SYMBOLS -> symbolRows()
+            Page.SYMBOLS2 -> symbolRows2()
+            Page.SYMBOLS3 -> symbolRows3()
+        }
         val rowHeight = dp(keyRowHeightDp)
         rows.forEach { spec ->
             val row = LinearLayout(this).apply {
@@ -328,25 +335,60 @@ class AiImeService : InputMethodService() {
         )
     )
 
+    /** 符号页统一底部行：ABC / 空格 / 回车 +「»」切到下一个符号页 */
+    private fun symbolBottomRow(): RowSpec = RowSpec(
+        listOf(
+            KeySpec("ABC", 1.15f, KeyAction.ToLetters, textSize = 15f),
+            KeySpec(",", 0.8f, KeyAction.Text(",")),
+            KeySpec("空格", 2.5f, KeyAction.Space, textSize = 15f),
+            KeySpec(".", 0.8f, KeyAction.Text(".")),
+            KeySpec("»", 0.8f, KeyAction.NextSymbol, textSize = 17f),
+            KeySpec(enterLabel(), 1.35f, KeyAction.Enter, accent = true, textSize = 15f)
+        )
+    )
+
+    /** 符号页 1：数字 + 常用西文符号 + 基本括号 */
     private fun symbolRows(): List<RowSpec> = listOf(
-        RowSpec("1234567890".map { KeySpec(it.toString(), 1f, KeyAction.Text(it.toString())) }),
-        RowSpec(listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/").map {
-            KeySpec(it, 1f, KeyAction.Text(it))
+        RowSpec("1234567890".map { KeySpec(it.toString(), 1f, KeyAction.Text(it.toString()), textSize = 20f) }),
+        RowSpec(listOf("@", "#", "$", "%", "&", "*", "-", "+", "=", "/").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
         }),
         RowSpec(
-            listOf("\"", "*", "'", ":", ";", "!", "?").map {
-                KeySpec(it, 1f, KeyAction.Text(it))
+            listOf("(", ")", "[", "]", "{", "}", "<", ">").map {
+                KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
             } + listOf(KeySpec("⌫", 1.2f, KeyAction.Delete, textSize = 19f))
         ),
+        symbolBottomRow()
+    )
+
+    /** 符号页 2：中文标点与各类括号书名号 */
+    private fun symbolRows2(): List<RowSpec> = listOf(
+        RowSpec(listOf("《", "》", "〈", "〉", "【", "】", "「", "」").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+        }),
         RowSpec(
-            listOf(
-                KeySpec("ABC", 1.25f, KeyAction.ToLetters, textSize = 16f),
-                KeySpec(",", 1f, KeyAction.Text(",")),
-                KeySpec("空格", 3.8f, KeyAction.Space, textSize = 15f),
-                KeySpec(".", 1f, KeyAction.Text(".")),
-                KeySpec(enterLabel(), 1.5f, KeyAction.Enter, accent = true, textSize = 15f)
-            )
-        )
+            listOf("『", "』", "〔", "〕", "〖", "〗", "\u201C", "\u201D").map {
+                KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+            } + listOf(KeySpec("⌫", 1.2f, KeyAction.Delete, textSize = 19f))
+        ),
+        RowSpec(listOf("、", "。", "，", "；", "：", "？", "！", "…", "—").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+        }),
+        symbolBottomRow()
+    )
+
+    /** 符号页 3：罗马数字 + 圈号 + 全角数字 */
+    private fun symbolRows3(): List<RowSpec> = listOf(
+        RowSpec(listOf("Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
+        }),
+        RowSpec(listOf("ⅰ", "ⅱ", "ⅲ", "ⅳ", "ⅴ", "ⅵ", "ⅶ", "ⅷ", "ⅸ", "ⅹ").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
+        }),
+        RowSpec(listOf("①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
+        }),
+        symbolBottomRow()
     )
 
     // endregion
@@ -395,6 +437,14 @@ class AiImeService : InputMethodService() {
             }
             KeyAction.ToLetters -> {
                 page = Page.LETTERS
+                renderKeyboard()
+            }
+            KeyAction.NextSymbol -> {
+                page = when (page) {
+                    Page.SYMBOLS -> Page.SYMBOLS2
+                    Page.SYMBOLS2 -> Page.SYMBOLS3
+                    else -> Page.SYMBOLS
+                }
                 renderKeyboard()
             }
             KeyAction.ToggleChinese -> {
