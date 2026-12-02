@@ -46,11 +46,11 @@
             <TextView
                 android:id="@+id/accText"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="24dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
                 android:paddingStart="8dp"
-                android:paddingTop="4dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
                 android:text="@string/kb_account"
                 android:textColor="@color/accent"
                 android:textSize="13sp" />
@@ -58,27 +58,26 @@
             <TextView
                 android:id="@+id/btnSettings"
                 android:layout_width="wrap_content"
-                android:layout_height="20dp"
+                android:layout_height="24dp"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:contentDescription="@string/kb_settings"
                 android:paddingStart="6dp"
                 android:paddingEnd="6dp"
-                android:paddingBottom="2dp"
                 android:layout_marginEnd="2dp"
                 android:text="⚙"
                 android:textColor="@color/accent"
-                android:textSize="18sp" />
+                android:textSize="19sp" />
 
             <TextView
                 android:id="@+id/btnKeyboard"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="24dp"
                 android:background="@drawable/bg_pill_soft"
+                android:gravity="center"
+                android:includeFontPadding="false"
                 android:paddingStart="9dp"
-                android:paddingTop="4dp"
                 android:paddingEnd="9dp"
-                android:paddingBottom="4dp"
                 android:layout_marginEnd="4dp"
                 android:text="@string/kb_mode_keys"
                 android:textColor="@color/accent"
@@ -87,15 +86,16 @@
             <TextView
                 android:id="@+id/btnHide"
                 android:layout_width="wrap_content"
-                android:layout_height="20dp"
+                android:layout_height="24dp"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:contentDescription="@string/kb_close"
                 android:paddingStart="2dp"
                 android:paddingEnd="6dp"
+                android:paddingBottom="4dp"
                 android:text="⌄"
                 android:textColor="@color/muted"
-                android:textSize="18sp" />
+                android:textSize="22sp" />
         </LinearLayout>
 
         <LinearLayout
