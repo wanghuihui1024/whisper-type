@@ -460,6 +460,20 @@ class SettingsActivity : AppCompatActivity() {
         c.addView(
             FormUi.linkRow(
                 this,
+                getString(R.string.settings_privacy),
+                getString(R.string.settings_privacy_sub)
+            ) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.privacy_title)
+                    .setMessage(R.string.privacy_body)
+                    .setPositiveButton(R.string.privacy_ok, null)
+                    .show()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
                 getString(R.string.ime_action_switch),
                 "${getString(R.string.main_title)} · ${getString(R.string.subtype_label)}"
             ) {
