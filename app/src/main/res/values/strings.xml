@@ -153,6 +153,11 @@
     <string name="reply_ask_rephrase">换一种表达，意思不变</string>
     <string name="reply_ask_shorter">更简短，不超过原长的一半</string>
     <string name="reply_ask_formal">更正式、更礼貌</string>
+    <string name="pt_label">轻语 AI</string>
+    <string name="pt_title">用轻语 AI 处理这段文字</string>
+    <string name="pt_need_provider">还没有可用的模型通道，请先在轻语键盘设置里配置</string>
+    <string name="pt_translate_en">译成英语</string>
+    <string name="pt_summarize">概括要点</string>
     <string name="pref_voice_translate">语音翻译</string>
     <string name="pref_voice_translate_sub">说完自动译成目标语言</string>
     <string name="pref_voice_translate_target">翻译目标语言</string>

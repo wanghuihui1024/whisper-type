@@ -34,6 +34,18 @@
         <activity android:name=".ProviderEditActivity" android:exported="false" />
         <activity android:name=".VendorPickerActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <!-- 划词处理：出现在任意应用的文字选择菜单里 -->
+        <activity
+            android:name=".ProcessTextActivity"
+            android:exported="true"
+            android:label="@string/pt_label"
+            android:theme="@style/Theme.Material3.Light.Dialog.Alert">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".ime.AiImeService"
