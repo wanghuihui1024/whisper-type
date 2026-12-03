@@ -19,8 +19,8 @@ object RimeEngine {
 
     enum class State { IDLE, PREPARING, READY, FAILED }
 
-    /** 8：开启拼音方案的整句预测（上屏后联想下文） */
-    private const val ASSET_VERSION = 8
+    /** 11：词库补充词条（有值），随 assets 重新解压 */
+    private const val ASSET_VERSION = 11
     private const val SCHEMA_VERSION = "1.0.0"
 
     @Volatile
@@ -135,6 +135,25 @@ object RimeEngine {
 
     data class Candidate(val text: String, val comment: String)
 
+    /** 当前组合态快照：preedit + 当前页候选 + 页码，一次取完，避免多次 JNI 调用状态不一致。 */
+    data class Composition(
+        val preedit: String,
+        val candidates: List<Candidate>,
+        val pageNumber: Int,
+        val isLastPage: Boolean
+    )
+
+    fun composition(): Composition? {
+        if (!isReady) return null
+        val ctx = runCatching { Rime.getRimeContext() }.getOrNull() ?: return null
+        val preedit = if (ctx.composition.length > 0) ctx.composition.preedit else ""
+        val menu = ctx.menu
+        val list = menu.candidates.map { Candidate(it.text, it.comment) }
+        return Composition(preedit, list, menu.pageNumber, menu.isLastPage)
+    }
+
+    /** 注意：getRimeCandidates 的 startIndex 是整张菜单的绝对下标，传 0 永远是第一页。
+     *  需要翻页后的候选请用 [composition]（context proto 返回的是当前页）。 */
     fun candidates(limit: Int = 6): List<Candidate> {
         if (!isReady) return emptyList()
         return runCatching {

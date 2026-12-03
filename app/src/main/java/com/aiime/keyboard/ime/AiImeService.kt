@@ -83,6 +83,8 @@ class AiImeService : InputMethodService() {
     private var preeditView: TextView? = null
     private var candidateRow: LinearLayout? = null
     private var pageRow: LinearLayout? = null
+    private var prevPageBtn: TextView? = null
+    private var nextPageBtn: TextView? = null
 
     private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4 }
 
@@ -1038,12 +1040,14 @@ class AiImeService : InputMethodService() {
             )
         }
         rowWrap.addView(scroll)
-        rowWrap.addView(pageButton("‹") {
+        prevPageBtn = pageButton("‹") {
             if (RimeEngine.pagePrev()) refreshCandidates()
-        })
-        rowWrap.addView(pageButton("›") {
+        }
+        nextPageBtn = pageButton("›") {
             if (RimeEngine.pageNext()) refreshCandidates()
-        })
+        }
+        rowWrap.addView(prevPageBtn)
+        rowWrap.addView(nextPageBtn)
         pageRow = rowWrap
         bar.addView(rowWrap)
         candidateBar = bar
@@ -1087,22 +1091,25 @@ class AiImeService : InputMethodService() {
             return
         }
 
-        val composing = RimeEngine.isComposing()
-        if (composing) {
-            // 输入中：显示拼音候选，清掉联想
-            val list = RimeEngine.candidates(6)
+        val comp = RimeEngine.composition()
+        val composing = comp != null && comp.preedit.isNotEmpty()
+        if (composing && comp != null) {
+            // 输入中：显示当前页候选（含翻页后的页），清掉联想
+            val list = comp.candidates
+            updatePageButtons(comp.pageNumber, comp.isLastPage, list.isNotEmpty())
             if (list.isEmpty()) {
                 bar.visibility = View.GONE
                 return
             }
             bar.visibility = View.VISIBLE
-            preedit.text = RimeEngine.preedit()
+            preedit.text = comp.preedit
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
             list.forEachIndexed { index, item ->
                 row.addView(candidateChip(item.text, index, isPredict = false))
             }
         } else if (predictList.isNotEmpty()) {
+            updatePageButtons(0, true, false)
             // 上屏后：显示下文联想
             bar.visibility = View.VISIBLE
             preedit.visibility = View.GONE
@@ -1111,8 +1118,15 @@ class AiImeService : InputMethodService() {
                 row.addView(candidateChip(word, index, isPredict = true))
             }
         } else {
+            updatePageButtons(0, true, false)
             bar.visibility = View.GONE
         }
+    }
+
+    /** 只有真的有上一页/下一页才显示箭头，避免按了没反应。 */
+    private fun updatePageButtons(page: Int, isLastPage: Boolean, hasCandidates: Boolean) {
+        prevPageBtn?.visibility = if (hasCandidates && page > 0) View.VISIBLE else View.GONE
+        nextPageBtn?.visibility = if (hasCandidates && !isLastPage) View.VISIBLE else View.GONE
     }
 
     private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {

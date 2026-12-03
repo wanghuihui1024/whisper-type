@@ -6,8 +6,10 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.aiime.keyboard.rime.RimeEngine
 
-/** 仅 debug 包：一个自动聚焦的输入框，用来手动验证键盘、候选栏与上屏。 */
+/** 仅 debug 包：一个自动聚焦的输入框，用来手动验证键盘、候选栏与上屏。
+ *  可用 `am start -n com.aiime.keyboard/.DebugInputActivity --es schema double_pinyin` 指定方案。 */
 class DebugInputActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,5 +35,34 @@ class DebugInputActivity : AppCompatActivity() {
         ))
         setContentView(root)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+
+        intent?.getStringExtra("schema")?.let { id ->
+            RimeEngine.prepareAsync(this) { ok ->
+                if (ok) {
+                    RimeEngine.selectSchema(id)
+                    com.aiime.keyboard.Diag.d("debug schema switched to ${RimeEngine.currentSchema()}")
+                }
+            }
+        }
+
+        // 引擎级探针：--es probe "ybvi"，把并发到 logcat，用来验证候选与翻页
+        intent?.getStringExtra("probe")?.let { keys ->
+            RimeEngine.prepareAsync(this) { ok ->
+                if (!ok) return@prepareAsync
+                intent.getStringExtra("schema")?.let { RimeEngine.selectSchema(it) }
+                RimeEngine.clearComposition()
+                keys.forEach { RimeEngine.input(RimeEngine.keyCodeOf(it)) }
+                var comp = RimeEngine.composition()
+                com.aiime.keyboard.Diag.d("probe [$keys] schema=${RimeEngine.currentSchema()} page=${comp?.pageNumber} last=${comp?.isLastPage} cands=${comp?.candidates?.map { it.text }}")
+                var guard = 0
+                while (comp != null && !comp.isLastPage && guard < 12) {
+                    RimeEngine.pageNext()
+                    comp = RimeEngine.composition()
+                    com.aiime.keyboard.Diag.d("probe page=${comp?.pageNumber} cands=${comp?.candidates?.map { it.text }}")
+                    guard++
+                }
+                RimeEngine.clearComposition()
+            }
+        }
     }
 }
