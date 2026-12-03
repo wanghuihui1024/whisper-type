@@ -164,6 +164,11 @@ object Prefs {
         get() = sp.getBoolean("clear_hint_shown", false)
         set(v) = sp.edit().putBoolean("clear_hint_shown", v).apply()
 
+    /** 自定义短语的原始 JSON，具体结构由 PhraseStore 负责解析 */
+    var phrasesRaw: String
+        get() = sp.getString("phrases", "") ?: ""
+        set(v) = sp.edit().putString("phrases", v).apply()
+
     var autoSuggest: Boolean
         get() = sp.getBoolean(KEY_AUTO, true)
         set(v) = sp.edit().putBoolean(KEY_AUTO, v).apply()

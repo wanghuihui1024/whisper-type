@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.Prefs
+import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.databinding.ActivitySettingsBinding
@@ -421,6 +422,48 @@ class SettingsActivity : AppCompatActivity() {
         )
     }
 
+    /**
+     * 短语编辑：一行一条「编码 + 空格 + 文本」。
+     * 用多行文本而不是列表 UI：改一批短语时打字最快。
+     */
+    private fun showPhraseEditor() {
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val input = android.widget.EditText(this).apply {
+            setText(PhraseStore.all().joinToString("\n") { "${it.code} ${it.text}" })
+            hint = getString(R.string.phrases_hint)
+            minLines = 8
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+        }
+        container.addView(input)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_phrases)
+            .setView(container)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.phrases_save) { _, _ ->
+                val list = input.text.toString().lines()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && !it.startsWith("#") }
+                    .mapNotNull { line ->
+                        val parts = line.split(Regex("\\s+"), 2)
+                        if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                            com.aiime.keyboard.data.Phrase(parts[0].lowercase(), parts[1])
+                        } else null
+                    }
+                PhraseStore.save(list)
+                android.widget.Toast.makeText(
+                    this,
+                    getString(R.string.phrases_saved, list.size),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            .show()
+    }
+
     /** 汇总各通道的调用次数与 token 消耗 */
     private fun buildStatsText(): String {
         val sb = StringBuilder()
@@ -475,6 +518,16 @@ class SettingsActivity : AppCompatActivity() {
                         }
                     }
                     .show()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.settings_phrases),
+                getString(R.string.settings_phrases_sub)
+            ) {
+                showPhraseEditor()
             }
         )
         c.addView(FormUi.divider(this))

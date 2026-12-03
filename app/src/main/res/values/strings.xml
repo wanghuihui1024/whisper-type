@@ -153,6 +153,11 @@
     <string name="reply_ask_rephrase">换一种表达，意思不变</string>
     <string name="reply_ask_shorter">更简短，不超过原长的一半</string>
     <string name="reply_ask_formal">更正式、更礼貌</string>
+    <string name="settings_phrases">自定义短语</string>
+    <string name="settings_phrases_sub">输入编码后出现在候选最前面</string>
+    <string name="phrases_hint">每行一条，编码和文本用空格隔开\n例如：\nnihao 你好\nqmd 请问您什么时候方便？</string>
+    <string name="phrases_save">保存</string>
+    <string name="phrases_saved">已保存 %1$d 条短语</string>
     <string name="settings_stats">使用统计</string>
     <string name="settings_stats_sub">各通道调用次数与消耗</string>
     <string name="stats_empty">还没有调用记录</string>

@@ -40,6 +40,8 @@ import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.ClipHistory
+import com.aiime.keyboard.data.Phrase
+import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
 import com.aiime.keyboard.rime.RimeEngine
@@ -1159,6 +1161,31 @@ class AiImeService : InputMethodService() {
         list.forEach { text -> b.suggestList.addView(chipView(text)) }
     }
 
+    /**
+     * 短语候选：点击时先清掉拼音组合，再把短语整段上屏。
+     * 用主题色描边区分，避免和 Rime 候选混淆。
+     */
+    private fun phraseChip(phrase: Phrase): TextView = TextView(this).apply {
+        text = phrase.text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
+        setBackgroundResource(R.drawable.bg_pill_soft)
+        gravity = Gravity.CENTER
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(6) }
+        isClickable = true
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            RimeEngine.clearComposition()
+            commit(phrase.text)
+            predictList = emptyList()
+            refreshCandidates()
+        }
+    }
+
     private fun chipView(text: String): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
@@ -1416,6 +1443,11 @@ class AiImeService : InputMethodService() {
             preedit.text = comp.preedit
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
+            // 自定义短语优先占位：命中编码就排在最前面，一点即上屏
+            val phraseHits = PhraseStore.match(comp.preedit)
+            phraseHits.forEach { p ->
+                row.addView(phraseChip(p))
+            }
             list.forEachIndexed { index, item ->
                 row.addView(candidateChip(item.text, index, isPredict = false))
             }
