@@ -1079,6 +1079,7 @@ class AiImeService : InputMethodService() {
         // 长按删除提示：短暂占用编码行，优先级最高
         if (clearHintPending) {
             bar.visibility = View.VISIBLE
+            updatePageButtons(0, true, hasCandidates = false)
             preedit.text = getString(R.string.hint_long_press_delete)
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
@@ -1089,6 +1090,7 @@ class AiImeService : InputMethodService() {
         val vs = voiceStatus
         if (vs != null) {
             bar.visibility = View.VISIBLE
+            updatePageButtons(0, true, hasCandidates = false)
             preedit.text = vs
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
