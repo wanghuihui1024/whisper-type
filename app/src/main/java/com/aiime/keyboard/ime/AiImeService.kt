@@ -1674,6 +1674,18 @@ class AiImeService : InputMethodService() {
         }
         b.panelContent.addView(aiRow)
 
+        // 问一下 AI：直接把输入框当聊天用，不切应用
+        val askRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
+        }
+        askRow.addView(toolButton(getString(R.string.ask_ai_entry)) {
+            closePanel()
+            handler.postDelayed({ showAskAi() }, 350)
+        })
+        b.panelContent.addView(askRow)
+
         // 剪贴板历史
         val history = ClipHistory.all()
         b.panelContent.addView(
@@ -1716,6 +1728,66 @@ class AiImeService : InputMethodService() {
             ClipHistory.remove(text)
             showEditTools()
             true
+        }
+    }
+
+    /**
+     * 问一下 AI：弹窗提问，回答可直接插入输入框。
+     * 面向「不想为了问一句话切到别的 App」的场景。
+     */
+    private fun showAskAi() {
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) {
+            toast(getString(R.string.voice_need_provider))
+            return
+        }
+        val input = android.widget.EditText(this).apply {
+            hint = getString(R.string.ask_ai_hint)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        wrap.addView(input)
+
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ask_ai_title)
+            .setView(wrap)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.ask_ai_send) { _, _ ->
+                val q = input.text.toString().trim()
+                if (q.isNotEmpty()) askAi(q, provider)
+            }
+            .show()
+    }
+
+    private fun askAi(question: String, provider: com.aiime.keyboard.data.Provider) {
+        toast(getString(R.string.ask_ai_thinking))
+        scope.launch {
+            val answer = withContext(Dispatchers.IO) {
+                runCatching {
+                    AiClient.chat(
+                        provider,
+                        "你是中文助手，回答简洁明确，不要客套话。",
+                        question,
+                        maxTokens = 500,
+                        temperature = 0.6
+                    ).trim()
+                }.getOrNull()
+            }
+            if (answer.isNullOrBlank()) {
+                toast(getString(R.string.voice_failed))
+                return@launch
+            }
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this@AiImeService)
+                .setTitle(R.string.ask_ai_answer)
+                .setMessage(answer)
+                .setNegativeButton(R.string.dialog_close, null)
+                .setPositiveButton(R.string.ask_ai_insert) { _, _ ->
+                    currentInputConnection?.commitText(answer, 1)
+                }
+                .show()
         }
     }
 

@@ -153,6 +153,14 @@
     <string name="reply_ask_rephrase">换一种表达，意思不变</string>
     <string name="reply_ask_shorter">更简短，不超过原长的一半</string>
     <string name="reply_ask_formal">更正式、更礼貌</string>
+    <string name="ask_ai_entry">问一下 AI</string>
+    <string name="ask_ai_title">问一下 AI</string>
+    <string name="ask_ai_hint">想问什么？比如：帮我列个购物清单</string>
+    <string name="ask_ai_send">发送</string>
+    <string name="ask_ai_thinking">正在想…</string>
+    <string name="ask_ai_answer">回答</string>
+    <string name="ask_ai_insert">插入</string>
+    <string name="dialog_close">关闭</string>
     <string name="pt_label">轻语 AI</string>
     <string name="pt_title">用轻语 AI 处理这段文字</string>
     <string name="pt_need_provider">还没有可用的模型通道，请先在轻语键盘设置里配置</string>
