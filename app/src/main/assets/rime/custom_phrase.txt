@@ -1,0 +1,14 @@
+# Rime 自定义短语
+# 编码: utf-8
+#
+# 格式：词语 <TAB> 拼音（音节用空格分隔）
+#
+# 注意：这里的编码是「字面编码」，跟当前方案有关。
+# 全拼（luna_pinyin）下写全拼即可；双拼方案下需要写双拼码，
+# 否则匹配不上。跨方案通用的词请加到 luna_pinyin.dict.yaml。
+#
+# 改完需要把 RimeEngine.ASSET_VERSION 加 1 才会重新部署。
+
+# 全拼用户可直接在这里追加自己的词，例如：
+# 有值	you zhi
+# 项目名	xiang mu ming

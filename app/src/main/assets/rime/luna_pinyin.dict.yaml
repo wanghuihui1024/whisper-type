@@ -67535,3 +67535,14 @@ use_preset_vocabulary: true
 𧑗虾	ning xia
 𰻝𰻝面	biang biang mian
 有值	you zhi	100000
+空值	kong zhi	9210
+非空	fei kong	9210
+判空	pan kong	9210
+传参	chuan can	9210
+入参	ru can	9210
+出参	chu can	9210
+表名	biao ming	9210
+主键	zhu jian	9210
+外键	wai jian	9210
+字段	zi duan	9210
+回调	hui diao	9210
