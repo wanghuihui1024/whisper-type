@@ -1576,6 +1576,28 @@ class AiImeService : InputMethodService() {
         }
         b.panelContent.addView(row)
 
+        // AI 改写：作用于选中文字，没选中就作用于整段
+        b.panelContent.addView(
+            panelText(getString(R.string.ai_rewrite_title), R.color.muted, 11f)
+                .apply { setPadding(0, dp(14), 0, dp(6)) }
+        )
+        val aiRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf(
+            getString(R.string.ai_polish) to getString(R.string.ai_ask_polish),
+            getString(R.string.ai_shorten) to getString(R.string.ai_ask_shorten),
+            getString(R.string.ai_expand) to getString(R.string.ai_ask_expand),
+            getString(R.string.ai_formal) to getString(R.string.ai_ask_formal)
+        ).forEach { (label, ask) ->
+            aiRow.addView(toolButton(label) {
+                closePanel()
+                handler.postDelayed({ aiRewrite(ask) }, 350)
+            })
+        }
+        b.panelContent.addView(aiRow)
+
         // 剪贴板历史
         val history = ClipHistory.all()
         b.panelContent.addView(
@@ -1635,6 +1657,48 @@ class AiImeService : InputMethodService() {
         setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             onClick()
+        }
+    }
+
+    /**
+     * AI 改写：有选中就改选中部分，没选中就改整段。
+     * 选中状态下 commitText 会自动替换选区，不用手动删。
+     */
+    private fun aiRewrite(instruction: String) {
+        val ic = currentInputConnection ?: return
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) {
+            toast(getString(R.string.voice_need_provider))
+            return
+        }
+        val et = runCatching {
+            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        }.getOrNull() ?: return
+        val full = et.text?.toString().orEmpty()
+        if (full.isBlank()) return
+        val st = et.selectionStart
+        val en = et.selectionEnd
+        val hasSelection = st in 0 until en && en <= full.length
+        val target = if (hasSelection) full.substring(st, en) else full
+
+        scope.launch {
+            val result = runCatching {
+                ReplyEngine.rewrite(provider, target, instruction)
+            }.getOrNull()
+            Diag.d("ai rewrite result: \"${result?.take(60)}\"")
+            if (result.isNullOrBlank()) {
+                toast(getString(R.string.voice_failed))
+                return@launch
+            }
+            runCatching {
+                ic.beginBatchEdit()
+                if (!hasSelection) {
+                    // 整段替换：先全选再提交
+                    ic.setSelection(0, full.length)
+                }
+                ic.commitText(result, 1)
+                ic.endBatchEdit()
+            }.onFailure { Diag.e("ai rewrite apply failed", it) }
         }
     }
 

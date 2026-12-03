@@ -137,6 +137,15 @@
     <string name="settings_ai">回复生成</string>
     <string name="kb_voice">语音输入</string>
     <string name="kb_tools">编辑工具</string>
+    <string name="ai_rewrite_title">AI 改写（选中部分，未选中则整段）</string>
+    <string name="ai_polish">润色</string>
+    <string name="ai_shorten">缩短</string>
+    <string name="ai_expand">扩写</string>
+    <string name="ai_formal">改正式</string>
+    <string name="ai_ask_polish">润色，让表达更通顺自然</string>
+    <string name="ai_ask_shorten">压缩到原长的一半左右，保留关键信息</string>
+    <string name="ai_ask_expand">适当扩写，补充细节，但不编造事实</string>
+    <string name="ai_ask_formal">改成正式书面的表达</string>
     <string name="reply_copy">复制</string>
     <string name="reply_rephrase">换个说法</string>
     <string name="reply_shorter">更简短</string>
