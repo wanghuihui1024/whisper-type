@@ -53,6 +53,27 @@ object ReplyEngine {
         parse(raw, count)
     }
 
+    /**
+     * 单句改写：给一句话和一条要求，返回改好的句子。
+     * 用于「换个说法」和选中文字的 AI 润色。
+     */
+    suspend fun rewrite(provider: Provider, original: String, instruction: String): String =
+        withContext(Dispatchers.IO) {
+            val prompt = buildString {
+                appendLine("原句：$original")
+                appendLine("要求：$instruction")
+                appendLine("只输出改写后的一句话，不要解释、不要引号、不要编号。")
+                append("保持原意，不要添加原句里没有的事实。")
+            }
+            AiClient.chat(
+                provider,
+                "你是中文表达助手，负责在保持原意的前提下改写句子。",
+                prompt,
+                maxTokens = 160,
+                temperature = 0.9
+            ).trim().trim('"', '「', '」', '“', '”')
+        }
+
     fun parse(raw: String, count: Int): List<String> {
         val text = raw.trim()
             .removePrefix("```json").removePrefix("```")

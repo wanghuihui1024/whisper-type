@@ -1177,10 +1177,51 @@ class AiImeService : InputMethodService() {
             commit(this.text.toString())
         }
         setOnLongClickListener {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("reply", this.text))
-            toast(getString(R.string.toast_copied))
+            showReplyActions(this)
             true
+        }
+    }
+
+    /** 回复候选的长按菜单：复制，或按不同方向重写这一条 */
+    private fun showReplyActions(view: TextView) {
+        val items = arrayOf(
+            getString(R.string.reply_copy),
+            getString(R.string.reply_rephrase),
+            getString(R.string.reply_shorter),
+            getString(R.string.reply_formal)
+        )
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("reply", view.text))
+                        toast(getString(R.string.toast_copied))
+                    }
+                    1 -> rewriteChip(view, getString(R.string.reply_ask_rephrase))
+                    2 -> rewriteChip(view, getString(R.string.reply_ask_shorter))
+                    3 -> rewriteChip(view, getString(R.string.reply_ask_formal))
+                }
+            }
+            .show()
+    }
+
+    /** 就地把这一条回复替换成改写版；失败保持原样 */
+    private fun rewriteChip(view: TextView, instruction: String) {
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) {
+            toast(getString(R.string.voice_need_provider))
+            return
+        }
+        val original = view.text.toString()
+        view.alpha = 0.5f
+        scope.launch {
+            val result = runCatching {
+                ReplyEngine.rewrite(provider, original, instruction)
+            }.getOrNull()
+            view.alpha = 1f
+            if (!result.isNullOrBlank()) view.text = result
+            else toast(getString(R.string.voice_failed))
         }
     }
 

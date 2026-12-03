@@ -137,6 +137,13 @@
     <string name="settings_ai">回复生成</string>
     <string name="kb_voice">语音输入</string>
     <string name="kb_tools">编辑工具</string>
+    <string name="reply_copy">复制</string>
+    <string name="reply_rephrase">换个说法</string>
+    <string name="reply_shorter">更简短</string>
+    <string name="reply_formal">更正式</string>
+    <string name="reply_ask_rephrase">换一种表达，意思不变</string>
+    <string name="reply_ask_shorter">更简短，不超过原长的一半</string>
+    <string name="reply_ask_formal">更正式、更礼貌</string>
     <string name="settings_stats">使用统计</string>
     <string name="settings_stats_sub">各通道调用次数与消耗</string>
     <string name="stats_empty">还没有调用记录</string>
