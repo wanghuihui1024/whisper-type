@@ -74,6 +74,27 @@ object ReplyEngine {
             ).trim().trim('"', '「', '」', '“', '”')
         }
 
+    /**
+     * 整段翻译。用于「边说边译」。
+     * 只输出译文本身，不要原文、不要解释。
+     */
+    suspend fun translate(provider: Provider, text: String, target: String): String =
+        withContext(Dispatchers.IO) {
+            val prompt = buildString {
+                appendLine("把下面的内容翻译成$target：")
+                appendLine(text)
+                appendLine()
+                appendLine("要求：只输出译文，保留原意和语气，不要输出原文，不要解释，不要加引号。")
+            }
+            AiClient.chat(
+                provider,
+                "你是专业翻译。只输出译文。",
+                prompt,
+                maxTokens = (text.length * 3 + 80).coerceAtMost(1500),
+                temperature = 0.2
+            ).trim().trim('"', '“', '”')
+        }
+
     fun parse(raw: String, count: Int): List<String> {
         val text = raw.trim()
             .removePrefix("```json").removePrefix("```")

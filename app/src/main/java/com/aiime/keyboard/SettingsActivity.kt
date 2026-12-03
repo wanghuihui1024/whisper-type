@@ -349,6 +349,34 @@ class SettingsActivity : AppCompatActivity() {
         c.addView(
             FormUi.switchRow(
                 this,
+                getString(R.string.pref_voice_translate),
+                "${getString(R.string.pref_voice_translate_sub)} · ${Prefs.voiceTranslateTarget}",
+                Prefs.voiceTranslateEnabled
+            ) { Prefs.voiceTranslateEnabled = it }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.pref_voice_translate_target),
+                Prefs.voiceTranslateTarget
+            ) {
+                val langs = arrayOf("英语", "日语", "韩语", "繁体中文")
+                val checked = langs.indexOf(Prefs.voiceTranslateTarget).coerceAtLeast(0)
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.pref_voice_translate_target)
+                    .setSingleChoiceItems(langs, checked) { d, which ->
+                        Prefs.voiceTranslateTarget = langs[which]
+                        renderAi()
+                        d.dismiss()
+                    }
+                    .show()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.switchRow(
+                this,
                 getString(R.string.pref_auto),
                 getString(R.string.pref_auto_sub),
                 Prefs.autoSuggest

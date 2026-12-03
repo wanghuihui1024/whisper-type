@@ -164,6 +164,16 @@ object Prefs {
         get() = sp.getBoolean("clear_hint_shown", false)
         set(v) = sp.edit().putBoolean("clear_hint_shown", v).apply()
 
+    /** 语音翻译：开启后语音识别结果会被翻译成目标语言再上屏 */
+    var voiceTranslateEnabled: Boolean
+        get() = sp.getBoolean("voice_translate", false)
+        set(v) = sp.edit().putBoolean("voice_translate", v).apply()
+
+    /** 语音翻译的目标语言，空表示不翻译 */
+    var voiceTranslateTarget: String
+        get() = sp.getString("voice_translate_target", "英语") ?: "英语"
+        set(v) = sp.edit().putString("voice_translate_target", v).apply()
+
     /** 自定义短语的原始 JSON，具体结构由 PhraseStore 负责解析 */
     var phrasesRaw: String
         get() = sp.getString("phrases", "") ?: ""

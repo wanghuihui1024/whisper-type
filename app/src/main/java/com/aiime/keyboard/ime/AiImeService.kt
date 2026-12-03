@@ -408,8 +408,8 @@ class AiImeService : InputMethodService() {
             // 等分段循环把在途请求收完，再补最后一段，保证顺序
             runCatching { voiceJob?.join() }
             if (tail != null) transcribeChunk(tail)
-            // 全部段落上屏后，统一整理一遍标点（分段处/句末最容易缺）
-            applyPunctuationPass()
+            // 全部段落上屏后收尾：开了翻译就译，否则只整理标点
+            if (Prefs.voiceTranslateEnabled) translateVoicePass() else applyPunctuationPass()
             recognizing = false
             updateVoiceIcon()
             val produced = voiceChars
@@ -426,6 +426,50 @@ class AiImeService : InputMethodService() {
      * 分段识别时每段只有半句，缺乏上下文，实时加标点既慢又不准；
      * 等整段说完再处理，模型能看到完整语义，质量高得多。
      */
+    /**
+     * 边说边译：说完一整段后，把整段替换成译文。
+     * 翻译放在收尾而不是每段实时做——分段翻译会丢上下文，
+     * 而且每段多一次调用，延迟会明显拖慢「边说边出字」。
+     */
+    private suspend fun translateVoicePass() {
+        val raw = voiceCommitted.toString()
+        if (raw.length < 2) return
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) return
+        val target = Prefs.voiceTranslateTarget
+        if (target.isBlank()) return
+
+        val translated = withContext(Dispatchers.IO) {
+            runCatching { ReplyEngine.translate(provider, raw, target) }.getOrNull()
+        } ?: return
+        if (translated.isBlank() || translated == raw) return
+        if (translated.length > raw.length * 6 + 40) return
+
+        val ic = currentInputConnection ?: return
+        val et = runCatching {
+            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        }.getOrNull() ?: return
+        val full = et.text?.toString().orEmpty()
+        val cursor = when {
+            et.selectionEnd in 1..full.length -> et.selectionEnd
+            else -> full.length
+        }
+        if (cursor < raw.length || full.length < cursor) return
+        if (full.substring(cursor - raw.length, cursor) != raw) return
+
+        runCatching {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(raw.length, 0)
+            ic.commitText(translated, 1)
+            ic.endBatchEdit()
+        }.onSuccess {
+            Diag.d("voice translated: ${raw.length} -> ${translated.length}")
+            voiceChars = translated.length
+            voiceCommitted.setLength(0)
+            voiceCommitted.append(translated)
+        }.onFailure { Diag.e("translate apply failed", it) }
+    }
+
     private suspend fun applyPunctuationPass() {
         val raw = voiceCommitted.toString()
         if (raw.length < 4) return
