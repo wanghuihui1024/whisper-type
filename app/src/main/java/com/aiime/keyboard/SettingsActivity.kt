@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.Prefs
+import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.databinding.ActivitySettingsBinding
 import com.aiime.keyboard.rime.RimeEngine
@@ -420,6 +421,26 @@ class SettingsActivity : AppCompatActivity() {
         )
     }
 
+    /** 汇总各通道的调用次数与 token 消耗 */
+    private fun buildStatsText(): String {
+        val sb = StringBuilder()
+        Prefs.providers().forEach { p ->
+            val calls = UsageStats.calls(p.id)
+            if (calls <= 0) return@forEach
+            val tokens = UsageStats.tokens(p.id)
+            sb.append(p.name).append("：").append(calls).append(" 次")
+            if (tokens > 0) sb.append("，约 ").append(tokens).append(" tokens")
+            val last = UsageStats.lastUsed(p.id)
+            if (last > 0) {
+                val fmt = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+                sb.append("\n  最近：").append(fmt.format(java.util.Date(last)))
+            }
+            sb.append("\n")
+        }
+        if (sb.isEmpty()) sb.append(getString(R.string.stats_empty))
+        return sb.toString().trim()
+    }
+
     private fun renderSystem() {
         val c = binding.sysCard
         c.removeAllViews()
@@ -453,6 +474,20 @@ class SettingsActivity : AppCompatActivity() {
                             runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                         }
                     }
+                    .show()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.settings_stats),
+                getString(R.string.settings_stats_sub)
+            ) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.settings_stats)
+                    .setMessage(buildStatsText())
+                    .setPositiveButton(R.string.privacy_ok, null)
                     .show()
             }
         )

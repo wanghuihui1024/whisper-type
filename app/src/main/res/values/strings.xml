@@ -137,6 +137,9 @@
     <string name="settings_ai">回复生成</string>
     <string name="kb_voice">语音输入</string>
     <string name="kb_tools">编辑工具</string>
+    <string name="settings_stats">使用统计</string>
+    <string name="settings_stats_sub">各通道调用次数与消耗</string>
+    <string name="stats_empty">还没有调用记录</string>
     <string name="settings_privacy">隐私与数据</string>
     <string name="settings_privacy_sub">哪些在你手机上，哪些会发出去</string>
     <string name="privacy_title">隐私与数据流向</string>
