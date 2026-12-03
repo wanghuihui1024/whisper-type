@@ -104,6 +104,11 @@ class AiImeService : InputMethodService() {
     private var cursorLeftBtn: TextView? = null
     private var cursorRightBtn: TextView? = null
     private var cursorRepeat: Runnable? = null
+    private var undoBtn: TextView? = null
+
+    /** 最近一次上屏内容与时间，用于撤销 */
+    private var undoText: String? = null
+    private var undoAt = 0L
 
     private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4 }
 
@@ -615,6 +620,43 @@ class AiImeService : InputMethodService() {
         }
     }
 
+    private fun canUndoNow(): Boolean =
+        undoText != null && System.currentTimeMillis() - undoAt < 3000
+
+    /**
+     * 撤销最近一次上屏。只删自己刚写进去的那段，
+     * 且要求它此刻仍紧贴光标左侧，避免用户已经改过内容时误删。
+     */
+    private fun undoLastCommit() {
+        val text = undoText ?: return
+        val ic = currentInputConnection ?: return
+        runCatching {
+            val et = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+                ?: return
+            val full = et.text?.toString().orEmpty()
+            // 有些 App 不提供选区信息（返回 -1），回退到文本末尾
+            val cursor = when {
+                et.selectionEnd in 1..full.length -> et.selectionEnd
+                et.selectionStart in 1..full.length -> et.selectionStart
+                else -> full.length
+            }
+            Diag.d("undo try: cursor=$cursor len=${full.length} text=\"$text\" full=\"${full.take(20)}\"")
+            if (cursor < text.length || full.length < cursor) return
+            if (full.substring(cursor - text.length, cursor) != text) {
+                Diag.d("undo skip: 文本不匹配")
+                return
+            }
+            undoText = null
+            undoBtn?.visibility = View.GONE
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(text.length, 0)
+            ic.endBatchEdit()
+            // 撤销后联想词已失效
+            predictList = emptyList()
+            refreshCandidates()
+        }.onFailure { Diag.e("undo failed", it) }
+    }
+
     /** 按字符移动光标，越界自动夹紧 */
     private fun moveCursor(steps: Int) {
         val ic = currentInputConnection ?: return
@@ -886,6 +928,16 @@ class AiImeService : InputMethodService() {
 
     private fun commit(text: String) {
         currentInputConnection?.commitText(text, 1)
+        // 记录可撤销内容：太短的不值得记，长按删除也能删
+        if (text.isNotEmpty() && !text.all { it.isWhitespace() }) {
+            undoText = text
+            undoAt = System.currentTimeMillis()
+            Diag.d("undo armed: \"$text\"")
+            // 3 秒后自动收起撤销键，避免长期占位
+            handler.postDelayed({ if (!canUndoNow()) refreshCandidates() }, 3100)
+        } else {
+            undoText = null
+        }
         // 上屏后触发下文联想（开关控制）
         if (chinese && Prefs.predictEnabled && text.isNotBlank() && !text.all { it.isWhitespace() }) {
             predictList = PredictEngine.suggest(text, Prefs.predictCount)
@@ -1204,6 +1256,9 @@ class AiImeService : InputMethodService() {
         rowWrap.addView(rightBtn)
         cursorLeftBtn = leftBtn
         cursorRightBtn = rightBtn
+        val undo = pageButton("↺") { undoLastCommit() }.apply { visibility = View.GONE }
+        rowWrap.addView(undo)
+        undoBtn = undo
         prevPageBtn = pageButton("‹") {
             if (RimeEngine.pagePrev()) refreshCandidates(pageTurn = true, forward = false)
         }
@@ -1288,6 +1343,12 @@ class AiImeService : InputMethodService() {
             predictList.forEachIndexed { index, word ->
                 row.addView(candidateChip(word, index, isPredict = true))
             }
+        } else if (canUndoNow()) {
+            // 没有候选也没有联想，但有可撤销内容：只留一个撤销键
+            updatePageButtons(0, true, false)
+            bar.visibility = View.VISIBLE
+            preedit.visibility = View.GONE
+            row.removeAllViews()
         } else {
             updatePageButtons(0, true, false)
             bar.visibility = View.GONE
@@ -1319,6 +1380,8 @@ class AiImeService : InputMethodService() {
         // 光标键在组合输入时才有意义，和翻页键同进同退
         cursorLeftBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
         cursorRightBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
+        // 撤销键只在上屏后 3 秒内露头，平时不占位
+        undoBtn?.visibility = if (canUndoNow() && !hasCandidates) View.VISIBLE else View.GONE
     }
 
     private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {
