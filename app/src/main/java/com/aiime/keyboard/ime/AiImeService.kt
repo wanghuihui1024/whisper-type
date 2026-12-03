@@ -85,6 +85,7 @@ class AiImeService : InputMethodService() {
     private var pageRow: LinearLayout? = null
     private var prevPageBtn: TextView? = null
     private var nextPageBtn: TextView? = null
+    private var candidateScroll: android.widget.HorizontalScrollView? = null
 
     private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4 }
 
@@ -1040,11 +1041,12 @@ class AiImeService : InputMethodService() {
             )
         }
         rowWrap.addView(scroll)
+        candidateScroll = scroll
         prevPageBtn = pageButton("‹") {
-            if (RimeEngine.pagePrev()) refreshCandidates()
+            if (RimeEngine.pagePrev()) refreshCandidates(pageTurn = true, forward = false)
         }
         nextPageBtn = pageButton("›") {
-            if (RimeEngine.pageNext()) refreshCandidates()
+            if (RimeEngine.pageNext()) refreshCandidates(pageTurn = true, forward = true)
         }
         rowWrap.addView(prevPageBtn)
         rowWrap.addView(nextPageBtn)
@@ -1055,7 +1057,7 @@ class AiImeService : InputMethodService() {
         b.kbColumn.addView(bar, if (idx >= 0) idx else b.kbColumn.childCount)
     }
 
-    private fun refreshCandidates() {
+    private fun refreshCandidates(pageTurn: Boolean = false, forward: Boolean = true) {
         val bar = candidateBar ?: return
         val row = candidateRow ?: return
         val preedit = preeditView ?: return
@@ -1108,6 +1110,11 @@ class AiImeService : InputMethodService() {
             list.forEachIndexed { index, item ->
                 row.addView(candidateChip(item.text, index, isPredict = false))
             }
+            if (pageTurn) {
+                // 新一页从头看，再按翻页方向给一点位移，避免硬切
+                candidateScroll?.scrollTo(0, 0)
+                animatePageTurn(row, forward)
+            }
         } else if (predictList.isNotEmpty()) {
             updatePageButtons(0, true, false)
             // 上屏后：显示下文联想
@@ -1124,6 +1131,24 @@ class AiImeService : InputMethodService() {
     }
 
     /** 只有真的有上一页/下一页才显示箭头，避免按了没反应。 */
+    /**
+     * 翻页过渡：淡入 + 沿翻页方向小位移 + 轻微放大。
+     * 时长压到 150ms，跟手不拖沓；用减速曲线收尾更自然。
+     */
+    private fun animatePageTurn(row: LinearLayout, forward: Boolean) {
+        row.animate().cancel()
+        row.alpha = 0f
+        row.translationX = dp(if (forward) 12 else -12).toFloat()
+        row.scaleX = 0.97f
+        row.animate()
+            .alpha(1f)
+            .translationX(0f)
+            .scaleX(1f)
+            .setDuration(150)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
+    }
+
     private fun updatePageButtons(page: Int, isLastPage: Boolean, hasCandidates: Boolean) {
         prevPageBtn?.visibility = if (hasCandidates && page > 0) View.VISIBLE else View.GONE
         nextPageBtn?.visibility = if (hasCandidates && !isLastPage) View.VISIBLE else View.GONE
