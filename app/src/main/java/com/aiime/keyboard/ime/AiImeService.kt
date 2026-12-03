@@ -555,6 +555,9 @@ class AiImeService : InputMethodService() {
                 true
             }
         }
+        if (spec.action is KeyAction.Space) {
+            setupSpaceCursorDrag(key)
+        }
         if (spec.action is KeyAction.ToggleChinese) {
             key.setOnLongClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -563,6 +566,62 @@ class AiImeService : InputMethodService() {
             }
         }
         return key
+    }
+
+    /**
+     * 空格键拖拽移动光标。
+     * 按下不消费事件（保留正常点击出空格），滑过阈值后接管并阻止这次上屏。
+     */
+    private fun setupSpaceCursorDrag(key: TextView) {
+        val threshold = dp(6).toFloat()
+        var downX = 0f
+        var lastX = 0f
+        var dragging = false
+
+        key.setOnTouchListener { v, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    lastX = event.rawX
+                    dragging = false
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (!dragging) {
+                        if (Math.abs(event.rawX - downX) < threshold) return@setOnTouchListener false
+                        dragging = true
+                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    }
+                    val delta = event.rawX - lastX
+                    val steps = (delta / dp(9)).toInt()
+                    if (steps != 0) {
+                        moveCursor(steps)
+                        lastX += steps * dp(9)
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    val wasDragging = dragging
+                    dragging = false
+                    // 拖动过就不让这次触摸落到 onClick，避免多出一个空格
+                    wasDragging
+                }
+                else -> false
+            }
+        }
+    }
+
+    /** 按字符移动光标，越界自动夹紧 */
+    private fun moveCursor(steps: Int) {
+        val ic = currentInputConnection ?: return
+        if (RimeEngine.isComposing()) return
+        runCatching {
+            val et = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return
+            val text = et.text ?: return
+            val pos = (et.selectionStart + steps).coerceIn(0, text.length)
+            ic.setSelection(pos, pos)
+        }
     }
 
     /**
