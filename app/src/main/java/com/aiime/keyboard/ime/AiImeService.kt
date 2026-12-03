@@ -59,6 +59,21 @@ class AiImeService : InputMethodService() {
         @Volatile
         var isVisible: Boolean = false
             private set
+
+        /**
+         * 语音转写标点修正的提示词。
+         * 核心约束是「只动标点、不动文字」，否则 delete+rewrite 会破坏用户内容。
+         */
+        private val PUNCT_SYSTEM_PROMPT = """
+            你是中文标点修正器。用户给你一段语音转写的文字，你只做一件事：整理标点。
+            规则：
+            1. 在自然断句处补上逗号、句号、问号、感叹号、顿号、分号、冒号
+            2. 修正明显用错的标点，删除重复多余的标点
+            3. 句末必须有句号、问号或感叹号之一
+            4. 绝对不要改动文字本身：不增字、不删字、不改字、不换同义词
+            5. 不要添加引号、括号、书名号这类需要成对判断的符号
+            6. 直接输出整理后的文字，不要任何解释、不要重复原文
+        """.trimIndent()
     }
 
     private var binding: ViewKeyboardBinding? = null
@@ -207,6 +222,9 @@ class AiImeService : InputMethodService() {
     /** 本轮录音已经上屏的字数，用于状态行反馈 */
     private var voiceChars = 0
 
+    /** 本轮语音已上屏的原文，标点修正后要整段替换它 */
+    private val voiceCommitted = StringBuilder()
+
     /** 语音状态提示文本；非空时占用候选栏编码行，优先于拼音/联想显示 */
     private var voiceStatus: String? = null
     private var voiceDots = 0
@@ -275,6 +293,7 @@ class AiImeService : InputMethodService() {
         }
         updateVoiceIcon()
         voiceChars = 0
+        voiceCommitted.setLength(0)
         voiceDots = 0
         handler.removeCallbacks(voiceTick)
         handler.post(voiceTick)
@@ -329,6 +348,7 @@ class AiImeService : InputMethodService() {
     private fun appendVoiceText(text: String) {
         Diag.d("voice chunk=\"${text}\", len=${text.length}")
         currentInputConnection?.commitText(text, 1)
+        voiceCommitted.append(text)
         voiceChars += text.length
         voiceStatus = if (recorder.isRecording) {
             val sec = (recorder.elapsedMs / 1000).toInt()
@@ -352,6 +372,8 @@ class AiImeService : InputMethodService() {
             // 等分段循环把在途请求收完，再补最后一段，保证顺序
             runCatching { voiceJob?.join() }
             if (tail != null) transcribeChunk(tail)
+            // 全部段落上屏后，统一整理一遍标点（分段处/句末最容易缺）
+            applyPunctuationPass()
             recognizing = false
             updateVoiceIcon()
             val produced = voiceChars
@@ -359,6 +381,69 @@ class AiImeService : InputMethodService() {
             refreshCandidates()
             if (produced == 0) toast(getString(R.string.voice_no_result))
         }
+    }
+
+    /**
+     * 整段标点修正：把本轮语音上屏的文字交给 LLM 整理标点，再原位置替换。
+     *
+     * 为什么放在结束后而不是每段实时做：
+     * 分段识别时每段只有半句，缺乏上下文，实时加标点既慢又不准；
+     * 等整段说完再处理，模型能看到完整语义，质量高得多。
+     */
+    private suspend fun applyPunctuationPass() {
+        val raw = voiceCommitted.toString()
+        if (raw.length < 4) return
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) return
+
+        val fixed = withContext(Dispatchers.IO) {
+            runCatching {
+                AiClient.chat(
+                    provider = provider,
+                    system = PUNCT_SYSTEM_PROMPT,
+                    user = raw,
+                    maxTokens = (raw.length * 2 + 64).coerceAtMost(2000),
+                    temperature = 0.05
+                ).trim()
+            }.getOrNull()
+        } ?: return
+
+        // 模型偶尔会顺手改字或加解释，长度差太多就放弃，宁可不改也不能弄坏原文
+        if (fixed.isEmpty()) return
+        if (fixed.length > raw.length * 2 + 20 || fixed.length < raw.length / 3) {
+            Diag.d("punct skipped: raw=${raw.length} fixed=${fixed.length}")
+            return
+        }
+        if (fixed == raw) return
+
+        val ic = currentInputConnection ?: return
+
+        // 替换前先确认「语音文本还在原处、没被用户改过」，
+        // 否则按长度删除会误删用户手动输入的内容
+        val et = runCatching {
+            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        }.getOrNull() ?: return
+        val cursor = et.selectionEnd
+        val full = et.text?.toString().orEmpty()
+        if (cursor < raw.length || full.length < cursor) return
+        if (full.substring(cursor - raw.length, cursor) != raw) {
+            Diag.d("punct skipped: 文本已被用户改动")
+            return
+        }
+
+        runCatching {
+            ic.beginBatchEdit()
+            // 光标此刻停在语音文本末尾，往前删掉原文再写入整理版
+            ic.deleteSurroundingText(raw.length, 0)
+            ic.commitText(fixed, 1)
+            ic.endBatchEdit()
+        }.onFailure { Diag.e("punct apply failed", it) }
+            .onSuccess {
+                Diag.d("punct applied: ${raw.length} -> ${fixed.length}")
+                voiceChars = fixed.length
+                voiceCommitted.setLength(0)
+                voiceCommitted.append(fixed)
+            }
     }
 
     private val autoStopVoice = Runnable {
