@@ -344,9 +344,32 @@ class AiImeService : InputMethodService() {
                 AsrClient.transcribe(provider, VoiceRecorder.toWav(pcm), PredictMemory.hotWords(30))
             }.getOrNull()
             if (!text.isNullOrBlank() && isMeaningful(text)) {
-                withContext(Dispatchers.Main) { appendVoiceText(text) }
+                withContext(Dispatchers.Main) {
+                    if (!tryVoiceCommand(text)) appendVoiceText(text)
+                }
             }
         }
+    }
+
+    /**
+     * 语音指令：说完要执行动作而不是上屏。
+     *
+     * 只认完整短句（去掉标点后整段匹配），不做包含匹配，
+     * 否则用户正常说「删除这个文件」会被误当成删除指令。
+     */
+    private fun tryVoiceCommand(text: String): Boolean {
+        val t = text.replace(Regex("[\\s，。！？、,.!?]"), "")
+        val action: (() -> Unit)? = when (t) {
+            "换行", "回车", "下一行" -> ({ sendEnter() })
+            "空格" -> ({ commit(" ") })
+            "清空输入框", "全部删掉", "全部删除", "全删" -> ({ clearAllText() })
+            "删除刚才那句", "删掉刚才那句", "撤销" -> ({ undoLastCommit() })
+            else -> null
+        }
+        if (action == null) return false
+        Diag.d("voice command: $t")
+        action()
+        return true
     }
 
     /**
