@@ -39,6 +39,7 @@ import com.aiime.keyboard.ai.VoiceRecorder
 import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.data.PredictMemory
+import com.aiime.keyboard.data.ClipHistory
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
 import com.aiime.keyboard.rime.RimeEngine
@@ -160,6 +161,7 @@ class AiImeService : InputMethodService() {
         b.accText.setOnLongClickListener { openSettings(); true }
         b.btnSettings.setOnClickListener { openSettings() }
         b.btnTools.setOnClickListener { showEditTools() }
+        ClipHistory.attach(this)
         b.panelClose.setOnClickListener { closePanel() }
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
@@ -1494,6 +1496,50 @@ class AiImeService : InputMethodService() {
             })
         }
         b.panelContent.addView(row)
+
+        // 剪贴板历史
+        val history = ClipHistory.all()
+        b.panelContent.addView(
+            panelText(
+                getString(R.string.tools_clip_history),
+                R.color.muted, 11f
+            ).apply { setPadding(0, dp(14), 0, dp(6)) }
+        )
+        if (history.isEmpty()) {
+            b.panelContent.addView(panelText(getString(R.string.tools_empty_clip), R.color.muted, 12f))
+        } else {
+            history.forEach { text ->
+                b.panelContent.addView(clipRow(text))
+            }
+        }
+    }
+
+    /** 剪贴板历史条目：点击即粘贴，长按删除该条 */
+    private fun clipRow(text: String): TextView = TextView(this).apply {
+        val preview = text.replace("\n", " ").take(60)
+        this.text = if (text.length > 60) "$preview…" else preview
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+        setBackgroundResource(R.drawable.bg_key)
+        setPadding(dp(10), dp(9), dp(10), dp(9))
+        isClickable = true
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(4) }
+
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            closePanel()
+            handler.postDelayed({
+                currentInputConnection?.commitText(text, 1)
+            }, 350)
+        }
+        setOnLongClickListener {
+            ClipHistory.remove(text)
+            showEditTools()
+            true
+        }
     }
 
     private fun toolButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
