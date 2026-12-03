@@ -111,7 +111,7 @@ class AiImeService : InputMethodService() {
     private var undoText: String? = null
     private var undoAt = 0L
 
-    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4 }
+    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4, EMOJI }
 
     private sealed interface KeyAction {
         data class Text(val value: String) : KeyAction
@@ -494,6 +494,7 @@ class AiImeService : InputMethodService() {
             Page.SYMBOLS2 -> symbolRows2()
             Page.SYMBOLS3 -> symbolRows3()
             Page.SYMBOLS4 -> symbolRows4()
+            Page.EMOJI -> emojiRows()
         }
         val rowHeight = dp(keyRowHeightDp)
         rows.forEach { spec ->
@@ -742,6 +743,19 @@ class AiImeService : InputMethodService() {
         )
     )
 
+    /** 表情页：常用 emoji，点一下直接上屏 */
+    private fun emojiRows(): List<RowSpec> {
+        val faces = listOf("😀", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😅", "😭")
+        val hands = listOf("👍", "👎", "👏", "🙏", "💪", "🤝", "✌️", "👌", "🫶", "🤞")
+        val misc = listOf("❤️", "💔", "🔥", "⭐", "🎉", "🎁", "☕", "🌙", "☀️", "🍀")
+        return listOf(
+            RowSpec(faces.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f) }),
+            RowSpec(hands.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f) }),
+            RowSpec(misc.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f) }),
+            symbolBottomRow()
+        )
+    }
+
     /** 符号页统一底部行：ABC / 空格 / 回车 +「»」切到下一个符号页 */
     private fun symbolBottomRow(): RowSpec = RowSpec(
         listOf(
@@ -891,6 +905,7 @@ class AiImeService : InputMethodService() {
                     Page.SYMBOLS -> Page.SYMBOLS2
                     Page.SYMBOLS2 -> Page.SYMBOLS3
                     Page.SYMBOLS3 -> Page.SYMBOLS4
+                    Page.SYMBOLS4 -> Page.EMOJI
                     else -> Page.SYMBOLS
                 }
                 renderKeyboard()
