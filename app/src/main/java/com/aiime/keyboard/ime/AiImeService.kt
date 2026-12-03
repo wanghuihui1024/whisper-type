@@ -159,6 +159,7 @@ class AiImeService : InputMethodService() {
         // 长按模型名直接进设置，给熟手一条捷径
         b.accText.setOnLongClickListener { openSettings(); true }
         b.btnSettings.setOnClickListener { openSettings() }
+        b.btnTools.setOnClickListener { showEditTools() }
         b.panelClose.setOnClickListener { closePanel() }
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
@@ -815,9 +816,17 @@ class AiImeService : InputMethodService() {
             )
             val len = et?.text?.length ?: 0
             if (len <= 0) {
-                // 拿不到全文时兜底：让输入框自己全选后替换为空
-                ic.performContextMenuAction(android.R.id.selectAll)
-                ic.commitText("", 1)
+                // 拿不到全文时兜底：先试 App 全选，再不行就大范围删除
+                val ok = runCatching {
+                    ic.performContextMenuAction(android.R.id.selectAll)
+                }.getOrDefault(false)
+                if (ok) {
+                    ic.commitText("", 1)
+                } else {
+                    ic.beginBatchEdit()
+                    ic.deleteSurroundingText(5000, 5000)
+                    ic.endBatchEdit()
+                }
                 return@runCatching
             }
             val sel = (et?.selectionStart ?: len).coerceIn(0, len)
@@ -1459,6 +1468,109 @@ class AiImeService : InputMethodService() {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             onClick()
         }
+    }
+
+    /** 编辑工具栏：全选 / 复制 / 粘贴 / 清空 */
+    private fun showEditTools() {
+        val b = binding ?: return
+        openPanel(b, getString(R.string.tools_title))
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val actions = listOf(
+            getString(R.string.tools_select_all) to { selectAllText() },
+            getString(R.string.tools_copy) to { copySelection() },
+            getString(R.string.tools_paste) to { pasteFromClipboard() },
+            getString(R.string.tools_clear) to { clearAllText() }
+        )
+        actions.forEach { (label, action) ->
+            row.addView(toolButton(label) {
+                // 先关面板再执行：面板显示期间输入法被视为失焦，
+                // getExtractedText / deleteSurroundingText 会失效
+                closePanel()
+                handler.postDelayed({ action() }, 350)
+            })
+        }
+        b.panelContent.addView(row)
+    }
+
+    private fun toolButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+        setBackgroundResource(R.drawable.bg_key)
+        isClickable = true
+        layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            marginStart = dp(4)
+            marginEnd = dp(4)
+        }
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onClick()
+        }
+    }
+
+    private fun selectAllText() {
+        val ic = currentInputConnection ?: return
+        // 先试 App 自带的全选，不支持就自己设选区
+        val handled = runCatching {
+            ic.performContextMenuAction(android.R.id.selectAll)
+        }.getOrDefault(false)
+        if (handled) return
+        runCatching {
+            val et = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return
+            val len = et.text?.length ?: 0
+            if (len > 0) ic.setSelection(0, len)
+        }.onFailure { Diag.e("selectAll failed", it) }
+    }
+
+    private fun copySelection() {
+        val ic = currentInputConnection ?: return
+        // 优先交给 App 自己复制：选区是 App 侧维护的，
+        // 输入法 getSelectedText 在不少实现里拿不到（返回 null）
+        val handled = runCatching {
+            ic.performContextMenuAction(android.R.id.copy)
+        }.getOrDefault(false)
+        if (handled) {
+            toast(getString(R.string.tools_copied))
+            return
+        }
+        // 兜底：自己读选区写剪贴板
+        val sel = runCatching { ic.getSelectedText(0)?.toString() }.getOrNull()
+            ?: runCatching {
+                val et = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+                    ?: return@runCatching null
+                val st = et.selectionStart
+                val en = et.selectionEnd
+                val text = et.text?.toString()
+                if (text != null && st in 0 until en && en <= text.length) {
+                    text.substring(st, en)
+                } else null
+            }.getOrNull()
+        if (sel.isNullOrEmpty()) {
+            toast(getString(R.string.tools_no_selection))
+            return
+        }
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("aiime", sel))
+        toast(getString(R.string.tools_copied))
+    }
+
+    private fun pasteFromClipboard() {
+        val ic = currentInputConnection ?: return
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = cm.primaryClip
+        val text = if (clip == null || clip.itemCount == 0) null else {
+            clip.getItemAt(0).coerceToText(this)?.toString()
+        }
+        if (text.isNullOrEmpty()) {
+            toast(getString(R.string.tools_empty_clip))
+            return
+        }
+        ic.commitText(text, 1)
     }
 
     private fun showSchemaPanel() {
