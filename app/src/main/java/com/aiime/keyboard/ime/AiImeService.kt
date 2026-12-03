@@ -175,7 +175,9 @@ class AiImeService : InputMethodService() {
         ScreenContextStore.listener = null
         handler.removeCallbacksAndMessages(null)
         RimeEngine.clearComposition()
-        refreshCandidates()
+        // 这里不再 refreshCandidates：收键盘时去读候选，
+        // Rime 正处于清空过渡态，数组可能是 null（曾因此崩过进程）。
+        // 下次 onStartInputView 会重新刷新。
         super.onFinishInputView(finishingInput)
     }
 

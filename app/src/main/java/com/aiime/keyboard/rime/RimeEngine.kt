@@ -127,7 +127,9 @@ object RimeEngine {
         if (!isReady) return ""
         return runCatching {
             val ctx = Rime.getRimeContext() ?: return ""
-            if (ctx.composition.length <= 0) "" else ctx.composition.preedit
+            @Suppress("SENSELESS_COMPARISON")
+            val comp = ctx.composition ?: return ""
+            if (comp.length <= 0) "" else comp.preedit.orEmpty()
         }.getOrDefault("")
     }
 
@@ -146,10 +148,23 @@ object RimeEngine {
     fun composition(): Composition? {
         if (!isReady) return null
         val ctx = runCatching { Rime.getRimeContext() }.getOrNull() ?: return null
-        val preedit = if (ctx.composition.length > 0) ctx.composition.preedit else ""
+        // JNI 在「刚清空组合 / 正在收键盘」时会把数组返回成 null，
+        // Kotlin 的非空声明拦不住，这里必须显式判空，否则 .map 会 NPE 崩进程
+        @Suppress("SENSELESS_COMPARISON")
+        val comp = ctx.composition
+        if (comp == null) return null
+        @Suppress("SENSELESS_COMPARISON")
         val menu = ctx.menu
-        val list = menu.candidates.map { Candidate(it.text, it.comment) }
-        return Composition(preedit, list, menu.pageNumber, menu.isLastPage)
+        val pageNumber = menu?.pageNumber ?: 0
+        val isLastPage = menu?.isLastPage ?: true
+        @Suppress("SENSELESS_COMPARISON")
+        val raw = menu?.candidates
+        if (raw == null) {
+            return Composition("", emptyList(), pageNumber, isLastPage)
+        }
+        val preedit = if (comp.length > 0) comp.preedit.orEmpty() else ""
+        val list = raw.filterNotNull().map { Candidate(it.text.orEmpty(), it.comment.orEmpty()) }
+        return Composition(preedit, list, pageNumber, isLastPage)
     }
 
     /** 注意：getRimeCandidates 的 startIndex 是整张菜单的绝对下标，传 0 永远是第一页。
@@ -157,7 +172,9 @@ object RimeEngine {
     fun candidates(limit: Int = 6): List<Candidate> {
         if (!isReady) return emptyList()
         return runCatching {
-            Rime.getRimeCandidates(0, limit).map { Candidate(it.text, it.comment) }
+            @Suppress("SENSELESS_COMPARISON")
+            val arr = Rime.getRimeCandidates(0, limit) ?: return emptyList()
+            arr.filterNotNull().map { Candidate(it.text.orEmpty(), it.comment.orEmpty()) }
         }.getOrDefault(emptyList())
     }
 
