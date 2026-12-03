@@ -263,6 +263,8 @@ class AiImeService : InputMethodService() {
         }
         if (Prefs.activeProvider()?.ready != true) {
             toast(getString(R.string.voice_need_provider))
+            // 直接送到设置页，省得用户自己找入口
+            runCatching { openSettings() }
             return
         }
         if (!recorder.start()) {
