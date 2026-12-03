@@ -101,6 +101,9 @@ class AiImeService : InputMethodService() {
     private var prevPageBtn: TextView? = null
     private var nextPageBtn: TextView? = null
     private var candidateScroll: android.widget.HorizontalScrollView? = null
+    private var cursorLeftBtn: TextView? = null
+    private var cursorRightBtn: TextView? = null
+    private var cursorRepeat: Runnable? = null
 
     private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4 }
 
@@ -615,7 +618,12 @@ class AiImeService : InputMethodService() {
     /** 按字符移动光标，越界自动夹紧 */
     private fun moveCursor(steps: Int) {
         val ic = currentInputConnection ?: return
-        if (RimeEngine.isComposing()) return
+        // 组合态下点光标键：先把当前候选上屏，再移动，
+        // 相当于「这段打完了，我要回去改前面的字」
+        if (RimeEngine.isComposing()) {
+            RimeEngine.commitComposition()
+            RimeEngine.takeCommit()?.let { commit(it) }
+        }
         runCatching {
             val et = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return
             val text = et.text ?: return
@@ -1190,6 +1198,12 @@ class AiImeService : InputMethodService() {
         }
         rowWrap.addView(scroll)
         candidateScroll = scroll
+        val leftBtn = cursorButton("←", -1)
+        val rightBtn = cursorButton("→", 1)
+        rowWrap.addView(leftBtn)
+        rowWrap.addView(rightBtn)
+        cursorLeftBtn = leftBtn
+        cursorRightBtn = rightBtn
         prevPageBtn = pageButton("‹") {
             if (RimeEngine.pagePrev()) refreshCandidates(pageTurn = true, forward = false)
         }
@@ -1302,6 +1316,9 @@ class AiImeService : InputMethodService() {
     private fun updatePageButtons(page: Int, isLastPage: Boolean, hasCandidates: Boolean) {
         prevPageBtn?.visibility = if (hasCandidates && page > 0) View.VISIBLE else View.GONE
         nextPageBtn?.visibility = if (hasCandidates && !isLastPage) View.VISIBLE else View.GONE
+        // 光标键在组合输入时才有意义，和翻页键同进同退
+        cursorLeftBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
+        cursorRightBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
     }
 
     private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {
@@ -1331,6 +1348,40 @@ class AiImeService : InputMethodService() {
             }
             refreshCandidates()
         }
+    }
+
+    /** 光标左右键：单击移一位，长按连续移动 */
+    private fun cursorButton(label: String, step: Int): TextView =
+        pageButton(label) { moveCursor(step) }.apply {
+            setOnLongClickListener {
+                startRepeatCursor(step)
+                true
+            }
+            setOnTouchListener { _, event ->
+                if (event.action == android.view.MotionEvent.ACTION_UP ||
+                    event.action == android.view.MotionEvent.ACTION_CANCEL
+                ) {
+                    stopRepeatCursor()
+                }
+                false
+            }
+        }
+
+    private fun startRepeatCursor(step: Int) {
+        stopRepeatCursor()
+        val task = object : Runnable {
+            override fun run() {
+                moveCursor(step)
+                handler.postDelayed(this, 60)
+            }
+        }
+        cursorRepeat = task
+        handler.postDelayed(task, 350)
+    }
+
+    private fun stopRepeatCursor() {
+        cursorRepeat?.let { handler.removeCallbacks(it) }
+        cursorRepeat = null
     }
 
     private fun pageButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
