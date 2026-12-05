@@ -18,6 +18,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -169,6 +170,7 @@ class AiImeService : InputMethodService() {
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
         b.btnVoice.setOnClickListener { toggleVoiceInput() }
+        setupVoiceHoldGesture(b)
         b.root.post { updateContextBar(); updateAccountBar() }
         setupCandidateBar(b)
         renderKeyboard()
@@ -243,17 +245,62 @@ class AiImeService : InputMethodService() {
     private var voiceStatus: String? = null
     private var voiceDots = 0
 
+    // region 语音：波形反馈 / 说完自动结束（对标微信输入法）
+
+    /** 音量柱状图字符，从静音到最大 */
+    private val VOICE_BARS = "▁▂▃▄▅▆▇█"
+
+    /** 最近几帧音量，用来画一条滚动的波形 */
+    private val levelHistory = ArrayDeque<Float>()
+
+    /** 本轮是否已经开口说过话；没说过不自动结束，避免误触秒退 */
+    private var voiceSpoke = false
+
+    /** 静音起点；0 表示当前不是静音状态 */
+    private var quietSince = 0L
+
+    /** 当前是否处于「按住说话」手势中（松手即结束） */
+    private var holdActive = false
+
+    /** 说完停顿这么久就自动收尾上屏 */
+    private val VOICE_END_SILENCE_MS = 2_200L
+
+    // endregion
+
     private val voiceTick = object : Runnable {
         override fun run() {
             if (recorder.isRecording) {
+                val now = System.currentTimeMillis()
+                val lv = recorder.level
+                if (lv > 0.04f) {
+                    voiceSpoke = true
+                    quietSince = 0L
+                }
+                levelHistory.addLast(lv)
+                while (levelHistory.size > 7) levelHistory.removeFirst()
+
+                // 说完停顿即自动结束，省掉再点一次麦克风
+                if (voiceSpoke && lv <= 0.02f) {
+                    if (quietSince == 0L) quietSince = now
+                    if (now - quietSince >= VOICE_END_SILENCE_MS) {
+                        quietSince = 0L
+                        finishVoiceInput()
+                        return
+                    }
+                }
+
                 val sec = (recorder.elapsedMs / 1000).toInt()
-                voiceStatus = if (voiceChars > 0) {
-                    "● 录音中 %d:%02d · 已上屏 %d 字".format(sec / 60, sec % 60, voiceChars)
-                } else {
-                    "● 录音中 %d:%02d   说完停顿即可出字".format(sec / 60, sec % 60)
+                val wave = levelHistory.joinToString("") {
+                    VOICE_BARS[(it.coerceIn(0f, 0.2f) * 40f).toInt().coerceIn(0, 7)].toString()
+                }
+                voiceStatus = buildString {
+                    append("%d:%02d ".format(sec / 60, sec % 60))
+                    append(wave)
+                    if (voiceChars > 0) append(" · 已上屏 $voiceChars 字")
+                    else if (quietSince > 0) append(" · 停顿中")
                 }
                 applyVoiceStatus()
-                handler.postDelayed(this, 250)
+                handler.postDelayed(this, 200)
             } else if (recognizing) {
                 voiceDots = (voiceDots + 1) % 4
                 voiceStatus = "正在识别" + ".".repeat(voiceDots)
@@ -288,32 +335,80 @@ class AiImeService : InputMethodService() {
             finishVoiceInput()
             return
         }
+        startVoiceInput()
+    }
+
+    /** 开始一轮语音输入；权限/服务未就绪时给出提示并返回 false */
+    private fun startVoiceInput(): Boolean {
+        if (recognizing || recorder.isRecording) return false
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
             toast(getString(R.string.voice_need_permission))
             openAppSettings()
-            return
+            return false
         }
         if (Prefs.activeProvider()?.ready != true) {
             toast(getString(R.string.voice_need_provider))
             // 直接送到设置页，省得用户自己找入口
             runCatching { openSettings() }
-            return
+            return false
         }
         if (!recorder.start()) {
             toast(getString(R.string.voice_record_failed))
-            return
+            return false
         }
         updateVoiceIcon()
         voiceChars = 0
         voiceCommitted.setLength(0)
         voiceDots = 0
+        voiceSpoke = false
+        quietSince = 0L
+        levelHistory.clear()
         handler.removeCallbacks(voiceTick)
         handler.post(voiceTick)
         handler.removeCallbacks(autoStopVoice)
         handler.postDelayed(autoStopVoice, 30_000)
         startChunkLoop()
+        return true
+    }
+
+    /**
+     * 麦克风「按住说话」：按住 180ms 进入对讲模式，松手即结束；
+     * 短按仍走原来的点击切换（点击开始 → 点击结束），两种习惯都支持。
+     */
+    private fun setupVoiceHoldGesture(b: ViewKeyboardBinding) {
+        val holdStart = Runnable {
+            if (startVoiceInput()) holdActive = true
+        }
+        b.btnVoice.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    handler.postDelayed(holdStart, 180)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    handler.removeCallbacks(holdStart)
+                    if (holdActive) {
+                        holdActive = false
+                        if (recorder.isRecording) finishVoiceInput()
+                    } else {
+                        // 短按：交给 OnClickListener 走点击切换
+                        v.performClick()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    holdActive = false
+                    handler.removeCallbacks(holdStart)
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     /**
@@ -354,9 +449,14 @@ class AiImeService : InputMethodService() {
                 AsrClient.transcribe(provider, VoiceRecorder.toWav(pcm), PredictMemory.hotWords(30))
             }
             val text = result.getOrNull()
-            if (!text.isNullOrBlank() && isMeaningful(text)) {
+            if (!text.isNullOrBlank()) {
+                val cleaned = stripFillers(text)
                 withContext(Dispatchers.Main) {
-                    if (!tryVoiceCommand(text)) appendVoiceText(text)
+                    // 先判整句指令（「换行」这类），再做标点词替换
+                    if (!tryVoiceCommand(cleaned)) {
+                        val styled = applySpokenPunct(cleaned)
+                        if (isMeaningful(styled)) appendVoiceText(styled)
+                    }
                 }
             } else if (result.isFailure) {
                 // 失败原因要显示出来，否则用户只看到「点了没反应」
@@ -364,6 +464,47 @@ class AiImeService : InputMethodService() {
             }
         }
     }
+
+    /**
+     * 去口癖：删掉句首/句间孤立的「嗯、啊、呃、唔、哦、诶」。
+     *
+     * 只处理前后有停顿（标点或空格）的语气词，不动句中实义用法，
+     * 免得把「啊」这种感叹词或者正常词误删。
+     */
+    private fun stripFillers(s: String): String {
+        var t = s.trim()
+        t = t.replace(Regex("^(嗯+|啊+|呃+|唔+|哦+|诶+|唉+|呀+)[，,、\\s]*"), "")
+        // 句中语气词连同其后的标点一起删，否则会留下「，，」这种双标点
+        t = t.replace(
+            Regex("(?<=[，,。！？、,.!?\\s])(嗯+|啊+|呃+|唔+|哦+|诶+|唉+)[，,。！？、,.!?\\s]*"),
+            ""
+        )
+        return t.trim()
+    }
+
+    /** 语音说标点：说「逗号」直接出「，」，不用切到符号面板 */
+    private fun applySpokenPunct(s: String): String {
+        if (s.isEmpty()) return s
+        var t = s
+        SPOKEN_PUNCT.forEach { (word, mark) -> t = t.replace(word, mark) }
+        // 替换可能制造连续标点（「，逗号，」→「，，，」），合并掉
+        t = t.replace(Regex("([，。！？、：；])\\1+"), "$1")
+        // 句首的孤立标点没有意义
+        t = t.replace(Regex("^[，,。！？、：；\\s]+"), "")
+        return t
+    }
+
+    private val SPOKEN_PUNCT = listOf(
+        "逗号" to "，",
+        "句号" to "。",
+        "问号" to "？",
+        "感叹号" to "！",
+        "叹号" to "！",
+        "顿号" to "、",
+        "冒号" to "：",
+        "分号" to "；",
+        "省略号" to "……"
+    )
 
     /** 在候选栏编码行短暂显示语音失败原因（余额不足 / 网络 / 超时等） */
     private fun showVoiceError(msg: String) {
