@@ -2209,21 +2209,21 @@ class AiImeService : InputMethodService() {
             toast(getString(R.string.ask_ai_need_text))
             return
         }
-        // 输入框里可能是整篇稿子，全发过去既慢又费额度，取前 500 字够表达问题了
-        val ask = question.take(500)
         Diag.d("askAi: question len=${question.length}, selected=${selected.isNotBlank()}")
-        askAi(ask, provider)
+        askAi(question, provider)
     }
 
     private fun askAi(question: String, provider: com.aiime.keyboard.data.Provider) {
         toast(getString(R.string.ask_ai_thinking))
+        // 输入框里可能是整篇稿子，全发过去既慢又费额度，取前 500 字够表达问题了
+        val ask = question.take(500)
         scope.launch {
             val answer = withContext(Dispatchers.IO) {
                 runCatching {
                     AiClient.chat(
                         provider,
                         "你是中文助手，回答简洁明确，不要客套话。",
-                        question,
+                        ask,
                         maxTokens = 500,
                         temperature = 0.6
                     ).trim()
@@ -2238,10 +2238,37 @@ class AiImeService : InputMethodService() {
                 .setMessage(answer)
                 .setNegativeButton(R.string.dialog_close, null)
                 .setPositiveButton(R.string.ask_ai_insert) { _, _ ->
-                    currentInputConnection?.commitText(answer, 1)
+                    // 问题本来就在输入框里，能整段替换就替换，
+                    // 否则（用户中途改过）才退化成追加
+                    if (!replaceIfIntact(question, answer)) {
+                        currentInputConnection?.commitText(answer, 1)
+                    }
                 }
                 .show()
         }
+    }
+
+    /**
+     * 若输入框末尾仍是 [original]，把它整段换成 [replacement]。
+     * 用户已经动过那段文字就放弃，返回 false 交给调用方决定怎么处理。
+     */
+    private fun replaceIfIntact(original: String, replacement: String): Boolean {
+        if (original.isEmpty()) return false
+        val ic = currentInputConnection ?: return false
+        val et = runCatching {
+            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        }.getOrNull() ?: return false
+        val cursor = et.selectionEnd
+        val full = et.text?.toString().orEmpty()
+        if (cursor < original.length || full.length < cursor) return false
+        if (full.substring(cursor - original.length, cursor) != original) return false
+        return runCatching {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(original.length, 0)
+            ic.commitText(replacement, 1)
+            ic.endBatchEdit()
+            true
+        }.getOrDefault(false)
     }
 
     private fun toolButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
