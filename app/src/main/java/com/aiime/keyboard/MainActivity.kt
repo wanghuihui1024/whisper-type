@@ -52,6 +52,13 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnIme.setOnClickListener { onImeAction() }
 
+        // 从设置页「已配置的账号」进来时给一个返回入口；直接从桌面启动时不需要
+        if (isTaskRoot) {
+            binding.btnBack.visibility = android.view.View.INVISIBLE
+        } else {
+            binding.btnBack.setOnClickListener { finish() }
+        }
+
         // 语音输入需要录音权限；输入法服务无法自己申请，在这里预授权一次
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
