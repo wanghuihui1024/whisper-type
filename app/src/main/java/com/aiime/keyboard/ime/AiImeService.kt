@@ -41,6 +41,7 @@ import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.ClipHistory
+import com.aiime.keyboard.data.ClipItem
 import com.aiime.keyboard.data.Phrase
 import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.Prefs
@@ -186,6 +187,7 @@ class AiImeService : InputMethodService() {
         b.btnHide.setOnClickListener { requestHideSelf(0) }
         b.btnVoice.setOnClickListener { toggleVoiceInput() }
         setupVoiceHoldGesture(b)
+        b.btnClip.setOnClickListener { showClipPanel() }
         b.root.post { updateContextBar(); updateAccountBar() }
         setupCandidateBar(b)
         renderKeyboard()
@@ -2030,49 +2032,134 @@ class AiImeService : InputMethodService() {
         })
         b.panelContent.addView(askRow)
 
-        // 剪贴板历史
-        val history = ClipHistory.all()
+        // 剪贴板历史：这里只放入口，历史列表在独立面板里看
         b.panelContent.addView(
             panelText(
                 getString(R.string.tools_clip_history),
                 R.color.muted, 11f
             ).apply { setPadding(0, dp(14), 0, dp(6)) }
         )
-        if (history.isEmpty()) {
-            b.panelContent.addView(panelText(getString(R.string.tools_empty_clip), R.color.muted, 12f))
+        val clipCount = ClipHistory.allItems().size
+        val clipLabel = if (clipCount > 0) {
+            getString(R.string.clip_title) + " · " + clipCount
         } else {
-            history.forEach { text ->
-                b.panelContent.addView(clipRow(text))
+            getString(R.string.clip_title)
+        }
+        b.panelContent.addView(toolButton(clipLabel) { showClipPanel() })
+    }
+
+    /**
+     * 剪贴板面板：最近复制的内容按时间倒序排列。
+     *
+     * 点击直接粘贴到输入框，长按弹菜单（置顶 / 删除）。
+     * 和编辑工具面板一样，粘贴前要先关面板——面板显示期间输入法失焦，
+     * commitText 会打到空气上。
+     */
+    private fun showClipPanel() {
+        val b = binding ?: return
+        openPanel(b, getString(R.string.clip_title))
+
+        val items = ClipHistory.allItems()
+        if (items.isEmpty()) {
+            b.panelContent.addView(
+                panelText(getString(R.string.clip_empty), R.color.on_surface, 13f)
+                    .apply { setPadding(0, dp(12), 0, dp(4)) }
+            )
+            b.panelContent.addView(
+                panelText(getString(R.string.clip_empty_sub), R.color.muted, 11.5f)
+            )
+            return
+        }
+
+        // 顶部操作行
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        topRow.addView(
+            panelText("共 ${items.size} 条 · 点击粘贴，长按管理", R.color.muted, 11f),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        topRow.addView(toolButton(getString(R.string.clip_clear_unpinned)) {
+            ClipHistory.clearUnpinned()
+            showClipPanel()
+        })
+        b.panelContent.addView(topRow)
+
+        items.forEach { item ->
+            b.panelContent.addView(clipCard(item))
+        }
+    }
+
+    /** 时间戳转「刚刚 / N 分钟前 / N 小时前」 */
+    private fun clipAge(at: Long): String {
+        val min = (System.currentTimeMillis() - at) / 60000
+        return when {
+            min < 1 -> getString(R.string.clip_just_now)
+            min < 60 -> getString(R.string.clip_minutes_ago, min.toInt())
+            min < 60 * 24 -> getString(R.string.clip_hours_ago, (min / 60).toInt())
+            else -> {
+                val d = java.util.Date(at)
+                java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(d)
             }
         }
     }
 
-    /** 剪贴板历史条目：点击即粘贴，长按删除该条 */
-    private fun clipRow(text: String): TextView = TextView(this).apply {
-        val preview = text.replace("\n", " ").take(60)
-        this.text = if (text.length > 60) "$preview…" else preview
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-        setBackgroundResource(R.drawable.bg_key)
-        setPadding(dp(10), dp(9), dp(10), dp(9))
-        isClickable = true
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(4) }
+    private fun clipCard(item: ClipItem): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_key)
+            setPadding(dp(12), dp(9), dp(12), dp(8))
+            isClickable = true
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(5) }
+        }
+        card.addView(TextView(this).apply {
+            text = item.text.replace("\n", " ").let {
+                if (it.length > 80) it.take(80) + "…" else it
+            }
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        val meta = TextView(this).apply {
+            text = if (item.pinned) "★ ${clipAge(item.at)}" else clipAge(item.at)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            setTextColor(ContextCompat.getColor(
+                this@AiImeService,
+                if (item.pinned) R.color.accent else R.color.muted
+            ))
+            setPadding(0, dp(3), 0, 0)
+        }
+        card.addView(meta)
 
-        setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        card.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             closePanel()
             handler.postDelayed({
-                currentInputConnection?.commitText(text, 1)
+                currentInputConnection?.commitText(item.text, 1)
+                toast(getString(R.string.clip_pasted))
             }, 350)
         }
-        setOnLongClickListener {
-            ClipHistory.remove(text)
-            showEditTools()
+        card.setOnLongClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            val labels = arrayOf(
+                getString(if (item.pinned) R.string.clip_unpin else R.string.clip_pin),
+                getString(R.string.clip_delete)
+            )
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setItems(labels) { _, which ->
+                    if (which == 0) ClipHistory.togglePin(item.text)
+                    else ClipHistory.remove(item.text)
+                    showClipPanel()
+                }
+                .show()
             true
         }
+        return card
     }
 
     /**

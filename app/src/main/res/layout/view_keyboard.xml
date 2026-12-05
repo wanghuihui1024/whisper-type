@@ -56,6 +56,16 @@
                 android:textSize="13sp" />
 
             <ImageView
+                android:id="@+id/btnClip"
+                android:layout_width="28dp"
+                android:layout_height="24dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:contentDescription="@string/kb_clipboard"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_clipboard" />
+
+            <ImageView
                 android:id="@+id/btnVoice"
                 android:layout_width="28dp"
                 android:layout_height="24dp"
