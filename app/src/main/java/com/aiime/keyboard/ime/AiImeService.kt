@@ -2004,6 +2004,10 @@ class AiImeService : InputMethodService() {
             handler.postDelayed({ showAskAi() }, 350)
         })
         b.panelContent.addView(askRow)
+        b.panelContent.addView(
+            panelText(getString(R.string.ask_ai_howto), R.color.muted, 11f)
+                .apply { setPadding(dp(4), dp(6), dp(4), 0) }
+        )
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2168,48 +2172,47 @@ class AiImeService : InputMethodService() {
      * 问一下 AI：弹窗提问，回答可直接插入输入框。
      * 面向「不想为了问一句话切到别的 App」的场景。
      */
+    /**
+     * 问一下 AI：拿输入框里已经写好的内容当问题。
+     *
+     * 为什么不用弹窗里的输入框：那是输入法自己开的窗口，IME 的输入连接
+     * 很可能还挂在原应用上——用户对着手机说话，文字落进原输入框，
+     * 弹窗里却还是空的，AI 自然收不到问题。
+     * 改成读当前输入框，语音、打字两条路都天然可用，键盘也不会被挤走。
+     *
+     * 有选中文字就用选中的，否则用整段。
+     */
     private fun showAskAi() {
         val provider = Prefs.activeProvider() ?: return
         if (!provider.ready) {
             toast(getString(R.string.voice_need_provider))
             return
         }
-        val input = android.widget.EditText(this).apply {
-            hint = getString(R.string.ask_ai_hint)
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+        val ic = currentInputConnection
+        if (ic == null) {
+            toast(getString(R.string.ask_ai_need_text))
+            return
         }
-        val wrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), 0)
+        val et = runCatching {
+            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        }.getOrNull()
+        val full = et?.text?.toString().orEmpty()
+        val start = et?.selectionStart ?: 0
+        val end = et?.selectionEnd ?: 0
+        val selected = if (start in 0 until end && end <= full.length) {
+            full.substring(start, end)
+        } else {
+            ""
         }
-        wrap.addView(input)
-
-        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.ask_ai_title)
-            .setView(wrap)
-            .setNegativeButton(R.string.dialog_cancel, null)
-            .setPositiveButton(R.string.ask_ai_send, null)
-            .create()
-        // 对话框默认会抢走焦点、把键盘顶回去。这里强制声明要输入法，
-        // 让键盘留在这层：既能打字问，也能用工具行的麦克风说。
-        dialog.window?.setSoftInputMode(
-            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
-                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-        )
-        // 自己接管发送键：空输入时提示而不是直接把对话框关掉
-        dialog.setOnShowListener {
-            input.requestFocus()
-            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val q = input.text.toString().trim()
-                if (q.isEmpty()) {
-                    toast(getString(R.string.ask_ai_empty))
-                    return@setOnClickListener
-                }
-                dialog.dismiss()
-                askAi(q, provider)
-            }
+        val question = selected.trim().ifBlank { full.trim() }
+        if (question.isBlank()) {
+            toast(getString(R.string.ask_ai_need_text))
+            return
         }
-        dialog.show()
+        // 输入框里可能是整篇稿子，全发过去既慢又费额度，取前 500 字够表达问题了
+        val ask = question.take(500)
+        Diag.d("askAi: question len=${question.length}, selected=${selected.isNotBlank()}")
+        askAi(ask, provider)
     }
 
     private fun askAi(question: String, provider: com.aiime.keyboard.data.Provider) {

@@ -173,6 +173,8 @@
     <string name="ask_ai_hint">想问什么？比如：帮我列个购物清单</string>
     <string name="ask_ai_send">发送</string>
     <string name="ask_ai_empty">先输入想问的内容</string>
+    <string name="ask_ai_need_text">先在输入框输入或说出你的问题，再点这里</string>
+    <string name="ask_ai_howto">先正常输入问题（可以直接用语音说），写好后再点上面的按钮提问</string>
     <string name="ask_ai_thinking">正在想…</string>
     <string name="ask_ai_answer">回答</string>
     <string name="ask_ai_insert">插入</string>
