@@ -122,6 +122,9 @@ class AiImeService : InputMethodService() {
     private var pageRow: LinearLayout? = null
     private var prevPageBtn: TextView? = null
     private var nextPageBtn: TextView? = null
+
+    /** 候选栏右侧的「展开为网格」按钮 */
+    private var gridBtnRef: TextView? = null
     private var candidateScroll: android.widget.HorizontalScrollView? = null
     private var cursorLeftBtn: TextView? = null
     private var cursorRightBtn: TextView? = null
@@ -1785,6 +1788,10 @@ class AiImeService : InputMethodService() {
         }
         rowWrap.addView(prevPageBtn)
         rowWrap.addView(nextPageBtn)
+        // 候选多的时候给一个「展开」，把键盘区域铺成候选网格
+        val gridBtn = pageButton("⌄") { showCandidateGrid() }.apply { visibility = View.GONE }
+        rowWrap.addView(gridBtn)
+        gridBtnRef = gridBtn
         pageRow = rowWrap
         bar.addView(rowWrap)
         candidateBar = bar
@@ -1796,6 +1803,8 @@ class AiImeService : InputMethodService() {
         val bar = candidateBar ?: return
         val row = candidateRow ?: return
         val preedit = preeditView ?: return
+        // 默认不露「展开」，只有拼音候选多的时候才在下面那个分支里打开
+        gridBtnRef?.visibility = View.GONE
 
         // 组合开始/结束时左下角要在 ⇧ 和 ; 之间切换，状态变了才重建键盘
         val wantSemi = keyboardVisible && chinese && !shift && RimeEngine.isComposing()
@@ -1872,9 +1881,13 @@ class AiImeService : InputMethodService() {
             phraseHits.forEach { p ->
                 row.addView(phraseChip(p))
             }
-            list.forEachIndexed { index, item ->
+            // 顶行只放前 8 个：每页已放大到 30，全塞进来就变成一条无尽长条
+            val head = list.take(8)
+            head.forEachIndexed { index, item ->
                 row.addView(candidateChip(item.text, index, isPredict = false))
             }
+            // 还有更多候选时露出「展开」，点开是铺满键盘的网格
+            gridBtnRef?.visibility = if (list.size > head.size) View.VISIBLE else View.GONE
             if (pageTurn) {
                 // 新一页从头看，再按翻页方向给一点位移，避免硬切
                 candidateScroll?.scrollTo(0, 0)
@@ -2422,6 +2435,75 @@ class AiImeService : InputMethodService() {
     @Suppress("unused")
     private fun materialDialog(): android.app.AlertDialog.Builder =
         android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+
+    /**
+     * 候选网格：把整块键盘区域铺满候选，一屏看全这一页（最多 30 个）。
+     * 顶行那一条横向滚动的空间太小，字多一点就得滑半天。
+     */
+    private fun showCandidateGrid() {
+        val b = binding ?: return
+        val comp = RimeEngine.composition() ?: return
+        val list = comp.candidates
+        if (list.isEmpty()) return
+
+        openPanel(b, "${comp.preedit} · ${list.size} 个候选")
+        val cols = 6
+        list.chunked(cols).forEachIndexed { rowIdx, items ->
+            val rowView = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            items.forEachIndexed { col, cand ->
+                rowView.addView(gridCell(cand.text, rowIdx * cols + col))
+            }
+            // 末行补空位，保持每列等宽对齐
+            while (rowView.childCount < cols) {
+                rowView.addView(
+                    android.widget.Space(this),
+                    LinearLayout.LayoutParams(0, 1, 1f)
+                )
+            }
+            b.panelContent.addView(rowView)
+        }
+
+        // 一页之外还有候选时，底部给个「下一页」
+        if (!comp.isLastPage) {
+            val more = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(8), 0, 0)
+            }
+            more.addView(toolButton(getString(R.string.cand_more)) {
+                if (RimeEngine.pageNext()) showCandidateGrid()
+            })
+            b.panelContent.addView(more)
+        }
+    }
+
+    /** 网格里的一个候选格 */
+    private fun gridCell(text: String, index: Int): TextView = TextView(this).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        setBackgroundResource(R.drawable.bg_key)
+        setPadding(dp(2), dp(9), dp(2), dp(9))
+        isClickable = true
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            // 面板显示期间输入法失焦，先关再上屏
+            closePanel()
+            handler.postDelayed({
+                RimeEngine.selectOnPage(index)
+                RimeEngine.takeCommit()?.let { t -> commit(t) }
+                refreshCandidates()
+            }, 300)
+        }
+    }
 
     private fun toolButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label

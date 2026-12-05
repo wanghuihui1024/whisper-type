@@ -141,6 +141,7 @@
     <string name="kb_voice">语音输入</string>
     <string name="kb_tools">编辑工具</string>
     <string name="kb_clipboard">剪贴板</string>
+    <string name="cand_more">下一页候选</string>
     <string name="clip_title">剪贴板</string>
     <string name="clip_empty">复制过的文字会出现在这里</string>
     <string name="clip_empty_sub">在任意应用里复制一段文字，回到键盘点这里就能直接粘贴</string>

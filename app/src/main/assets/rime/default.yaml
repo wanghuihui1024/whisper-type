@@ -35,7 +35,9 @@ switcher:
   option_list_separator: '／'
 
 menu:
-  page_size: 6
+  # 每页候选数。6 个的话一行滑两下就没了；放到 30，
+  # 顶行只展示前几个，其余用「展开」铺满键盘看网格
+  page_size: 30
 
 punctuator:
   full_shape:
