@@ -22,9 +22,6 @@ class VoiceRecorder {
         private const val SAMPLE_RATE = 16000
         private const val MAX_SECONDS = 30
 
-        /** 低于这个峰值就认为整段没人说话，不必送去识别（省接口调用也省钱） */
-        private const val SILENT_PEAK = 0.015f
-
         /** 给裸 PCM 加 44 字节 WAV 头 */
         fun toWav(pcmData: ByteArray): ByteArray {
             val channels = 1
@@ -145,33 +142,22 @@ class VoiceRecorder {
 
         val data = pcm.toByteArray()
         pcm.reset()
-        val peak = synchronized(lock) { chunkPeak.also { chunkPeak = 0f } }
+        synchronized(lock) { chunkPeak = 0f }
         // 少于 0.3 秒基本是误触
         if (data.size < SAMPLE_RATE / 10 * 2) return null
-        // 整段都没人说话（说完后的空录）：不发识别，避免返回空结果又触发错误提示
-        if (peak < SILENT_PEAK) {
-            Diag.d("recorder: drop silent tail, peak=$peak")
-            return null
-        }
         return data
     }
 
     /**
      * 取走当前累积的 PCM 并清空，用于分段识别。
      * 少于 0.25 秒返回 null，避免把噪声当语音传上去。
+     *
+     * 注意：不按音量丢弃。实测这台设备的归一化音量只有 0.0002~0.005 量级，
+     * 按时长判断够用；按音量判断会把用户正常说话整段扔掉。
      */
     fun takeChunk(): ByteArray? {
         synchronized(lock) {
-            val peak = chunkPeak
-            chunkPeak = 0f
-            if (pcm.size() < SAMPLE_RATE / 4 * 2) {
-                pcm.reset()
-                return null
-            }
-            if (peak < SILENT_PEAK) {
-                pcm.reset()
-                return null
-            }
+            if (pcm.size() < SAMPLE_RATE / 4 * 2) return null
             val bytes = pcm.toByteArray()
             pcm.reset()
             return bytes

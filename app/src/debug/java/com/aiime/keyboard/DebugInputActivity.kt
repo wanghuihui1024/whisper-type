@@ -73,9 +73,16 @@ class DebugInputActivity : AppCompatActivity() {
                     )
                     val pcm = ByteArray(32000) // 1s 静音，16kHz mono 16bit
                     runCatching {
-                        val wav = com.aiime.keyboard.ai.VoiceRecorder.toWav(pcm)
+                        // --es asrFile <绝对路径> 可直接用设备上的真实 WAV 验证识别链路
+                        val f = intent.getStringExtra("asrFile")
+                        val wav = if (f != null) {
+                            java.io.File(f).readBytes()
+                        } else {
+                            com.aiime.keyboard.ai.VoiceRecorder.toWav(pcm)
+                        }
+                        com.aiime.keyboard.Diag.d("asrprobe: audio=${wav.size} bytes, file=$f")
                         val text = com.aiime.keyboard.ai.AsrClient.transcribe(provider, wav)
-                        com.aiime.keyboard.Diag.d("asrprobe OK: $text")
+                        com.aiime.keyboard.Diag.d("asrprobe OK: [$text] len=${text.length}")
                     }.onFailure {
                         com.aiime.keyboard.Diag.e("asrprobe FAIL: ${it.message}", it)
                     }

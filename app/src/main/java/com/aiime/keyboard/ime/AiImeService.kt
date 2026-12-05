@@ -285,12 +285,18 @@ class AiImeService : InputMethodService() {
 
     // endregion
 
+    /** 说话音量下限；实测本机归一化音量说话时约 2e-4 ~ 5e-3，阈值必须按这个量级设 */
+    private val VOICE_SPEAK_LEVEL = 4e-4f
+
+    /** 低于这个值算停顿 */
+    private val VOICE_QUIET_LEVEL = 3e-4f
+
     private val voiceTick = object : Runnable {
         override fun run() {
             if (recorder.isRecording) {
                 val now = System.currentTimeMillis()
                 val lv = recorder.level
-                if (lv > 0.04f) {
+                if (lv > VOICE_SPEAK_LEVEL) {
                     voiceSpoke = true
                     quietSince = 0L
                 }
@@ -298,7 +304,7 @@ class AiImeService : InputMethodService() {
                 while (levelHistory.size > 7) levelHistory.removeFirst()
 
                 // 说完停顿即自动结束，省掉再点一次麦克风
-                if (voiceSpoke && lv <= 0.02f) {
+                if (voiceSpoke && lv <= VOICE_QUIET_LEVEL) {
                     if (quietSince == 0L) quietSince = now
                     if (now - quietSince >= VOICE_END_SILENCE_MS) {
                         quietSince = 0L
@@ -308,8 +314,9 @@ class AiImeService : InputMethodService() {
                 }
 
                 val sec = (recorder.elapsedMs / 1000).toInt()
+                // 波形按 0~5e-3 映射到 8 档，适配本机的低音量量级
                 val wave = levelHistory.joinToString("") {
-                    VOICE_BARS[(it.coerceIn(0f, 0.2f) * 40f).toInt().coerceIn(0, 7)].toString()
+                    VOICE_BARS[(it / 5e-3f * 7f).toInt().coerceIn(0, 7)].toString()
                 }
                 voiceStatus = buildString {
                     append("%d:%02d ".format(sec / 60, sec % 60))
@@ -441,7 +448,7 @@ class AiImeService : InputMethodService() {
             while (recorder.isRecording) {
                 delay(150)
                 val waited = System.currentTimeMillis() - lastCutAt
-                val quiet = recorder.level < 0.02f
+                val quiet = recorder.level < VOICE_QUIET_LEVEL
                 // 有停顿就切（抄近自然断句）；一直不停顿则 4.5 秒硬切
                 val shouldCut = (waited >= 1800 && quiet) || waited >= 4500
                 if (shouldCut) {
