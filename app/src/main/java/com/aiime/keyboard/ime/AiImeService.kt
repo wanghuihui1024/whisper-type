@@ -2252,46 +2252,105 @@ class AiImeService : InputMethodService() {
         askAi(question, provider)
     }
 
+    /** 流式回答面板里两个会持续变长的文本：思考过程（灰）+ 正文 */
+    private var askThinkView: TextView? = null
+    private var askBodyView: TextView? = null
+
+    /**
+     * 问一下 AI：流式接收，边收边显示。
+     *
+     * 开思考时（[Prefs.askShowThinking]）先实时滚动模型的推理文字，再显示正文；
+     * 关思考时直接逐字吐答案。两种都有「在动」的观感，不会像点了没反应。
+     */
     private fun askAi(question: String, provider: com.aiime.keyboard.data.Provider) {
-        // 请求期间在编码行跑进度提示：没有反馈的话，几秒等待会被当成「点了没反应」
-        setAskBusy(true)
-        // 输入框里可能是整篇稿子，全发过去既慢又费额度，取前 500 字够表达问题了
+        val b = binding ?: return
+        openPanel(b, getString(R.string.ask_ai_title))
+
+        askThinkView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            visibility = View.GONE
+        }
+        askBodyView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            text = getString(R.string.ask_ai_connecting)
+        }
+        b.panelContent.addView(askThinkView)
+        b.panelContent.addView(askBodyView)
+
         val ask = question.take(500)
+        val showThinking = Prefs.askShowThinking
         scope.launch {
+            var lastUiAt = 0L
             val answer = withContext(Dispatchers.IO) {
                 runCatching {
-                    AiClient.chat(
+                    AiClient.streamChat(
                         provider,
                         "你是中文助手，回答简洁明确，不要客套话。",
                         ask,
                         maxTokens = 500,
-                        temperature = 0.6
-                    ).trim()
+                        temperature = 0.6,
+                        thinking = showThinking
+                    ) { think, content ->
+                        // token 级回调太密集，节流到 150ms 一次，避免 UI 抖动
+                        val now = android.os.SystemClock.uptimeMillis()
+                        if (now - lastUiAt >= 150) {
+                            lastUiAt = now
+                            handler.post { renderAskStream(think, content) }
+                        }
+                    }
                 }.getOrNull()
             }
-            setAskBusy(false)
             if (answer.isNullOrBlank()) {
-                toast(getString(R.string.voice_failed))
+                askBodyView?.text = getString(R.string.voice_failed)
+                addAskActionRow(question, null)
                 return@launch
             }
-            showPanelDialog(
-                getString(R.string.ask_ai_answer),
-                answer,
-                listOf(
-                    getString(R.string.ask_ai_insert) to {
-                        closePanel()
-                        handler.postDelayed({
-                            // 问题本来就在输入框里，能整段替换就替换，
-                            // 否则（用户中途改过）才退化成追加
-                            if (!replaceIfIntact(question, answer)) {
-                                currentInputConnection?.commitText(answer, 1)
-                            }
-                        }, 350)
-                    },
-                    getString(R.string.dialog_close) to { closePanel() }
-                )
-            )
+            renderAskStreamFinal(answer)
+            addAskActionRow(question, answer)
         }
+    }
+
+    /** 流式中间态：思考过程只留最后一段，正文全量 */
+    private fun renderAskStream(think: String, content: String) {
+        if (think.isNotBlank()) {
+            askThinkView?.visibility = View.VISIBLE
+            val tail = if (think.length > 320) "…" + think.takeLast(320) else think
+            askThinkView?.text = getString(R.string.ask_ai_thinking_label) + "\n" + tail
+        }
+        if (content.isNotBlank()) {
+            askBodyView?.text = content
+        }
+    }
+
+    /** 收尾：正文定格，思考区收起（避免占地方） */
+    private fun renderAskStreamFinal(answer: String) {
+        askThinkView?.visibility = View.GONE
+        askBodyView?.text = answer
+    }
+
+    private fun addAskActionRow(question: String, answer: String?) {
+        val b = binding ?: return
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
+        }
+        if (answer != null) {
+            row.addView(toolButton(getString(R.string.ask_ai_insert)) {
+                closePanel()
+                handler.postDelayed({
+                    if (!replaceIfIntact(question, answer)) {
+                        currentInputConnection?.commitText(answer, 1)
+                    }
+                }, 350)
+            })
+        }
+        row.addView(toolButton(getString(R.string.dialog_close)) { closePanel() })
+        b.panelContent.addView(row)
     }
 
     /**

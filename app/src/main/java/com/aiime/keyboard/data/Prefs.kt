@@ -184,6 +184,14 @@ object Prefs {
         get() = sp.getBoolean("voice_fix_suggest", true)
         set(v) = sp.edit().putBoolean("voice_fix_suggest", v).apply()
 
+    /**
+     * 问一下 AI 时是否展示模型思考过程。
+     * 开启后能看到推理文字实时滚动，但推理模型会慢很多（实测 1.2s vs 22s）。
+     */
+    var askShowThinking: Boolean
+        get() = sp.getBoolean("ask_show_thinking", true)
+        set(v) = sp.edit().putBoolean("ask_show_thinking", v).apply()
+
     /** 自定义短语的原始 JSON，具体结构由 PhraseStore 负责解析 */
     var phrasesRaw: String
         get() = sp.getString("phrases", "") ?: ""

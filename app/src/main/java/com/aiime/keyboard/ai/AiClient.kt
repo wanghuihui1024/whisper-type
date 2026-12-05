@@ -86,6 +86,105 @@ object AiClient {
         }
     }
 
+    /**
+     * 流式对话：边收边回调，让用户看到「正在写」而不是干等。
+     *
+     * @param thinking true 时保留模型思考模式（会先吐 reasoning_content，慢但过程可见）；
+     *                 false 时对推理模型关闭思考，直接出正文
+     * @param onDelta  (思考全文, 正文全文)，在 IO 线程回调，调用方自行切主线程
+     * @return 最终正文
+     */
+    fun streamChat(
+        provider: Provider,
+        system: String,
+        user: String,
+        maxTokens: Int = 500,
+        temperature: Double = 0.6,
+        thinking: Boolean = false,
+        onDelta: (thinkingSoFar: String, contentSoFar: String) -> Unit
+    ): String {
+        val body = JSONObject().apply {
+            put("model", provider.model)
+            put("messages", JSONArray().apply {
+                put(JSONObject().put("role", "system").put("content", system))
+                put(JSONObject().put("role", "user").put("content", user))
+            })
+            put("temperature", temperature)
+            put("max_tokens", maxTokens)
+            put("stream", true)
+            if (!thinking && isThinkingModel(provider.model)) {
+                noThinkingJson(provider).let { extra ->
+                    extra.keys().forEach { k -> put(k, extra.get(k)) }
+                }
+            }
+        }
+        val url = provider.baseUrl.trimEnd('/') + "/chat/completions"
+        Diag.d("chat stream: model=${provider.model} thinking=$thinking")
+        val conn = try {
+            URL(url).openConnection() as HttpURLConnection
+        } catch (e: Exception) {
+            throw AiException("接口地址无效：$url")
+        }
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = TIMEOUT_CONNECT
+            conn.readTimeout = TIMEOUT_READ
+            if (provider.apiKey.isNotBlank()) {
+                conn.setRequestProperty("Authorization", "Bearer " + provider.apiKey)
+            }
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("Accept", "text/event-stream")
+            conn.setRequestProperty("User-Agent", "AiIme/1.0 (Android)")
+            conn.doOutput = true
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val err = readAll(conn.errorStream)
+                throw AiException(friendly(code, err))
+            }
+
+            val think = StringBuilder()
+            val content = StringBuilder()
+            BufferedReader(conn.inputStream.reader(Charsets.UTF_8)).use { reader ->
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val payload = line.removePrefix("data:").trim()
+                    if (payload == "[DONE]") break
+                    val json = runCatching { JSONObject(payload) }.getOrNull() ?: continue
+                    val delta = json.optJSONArray("choices")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("delta") ?: continue
+                    val r = delta.optString("reasoning_content")
+                    val c = delta.optString("content")
+                    var changed = false
+                    if (r.isNotEmpty()) {
+                        think.append(r)
+                        changed = true
+                    }
+                    if (c.isNotEmpty()) {
+                        content.append(c)
+                        changed = true
+                    }
+                    if (changed) onDelta(think.toString(), content.toString())
+                }
+            }
+            val answer = content.toString().trim()
+            if (answer.isBlank()) throw AiException("模型返回为空")
+            UsageStats.record(provider.id)
+            return answer
+        } catch (e: AiException) {
+            throw e
+        } catch (e: SocketTimeoutException) {
+            throw AiException("请求超时，请检查网络或接口地址")
+        } catch (e: Exception) {
+            throw AiException(e.message ?: "网络请求失败")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     fun testConnection(provider: Provider): String {
         val reply = chat(provider, "只回复 pong", "ping", maxTokens = 12, temperature = 0.0)
         return reply.trim().take(40).ifBlank { "pong" }

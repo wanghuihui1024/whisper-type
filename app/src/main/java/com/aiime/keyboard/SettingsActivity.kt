@@ -412,6 +412,15 @@ class SettingsActivity : AppCompatActivity() {
                 Prefs.voiceFixSuggest
             ) { Prefs.voiceFixSuggest = it }
         )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_ask_thinking),
+                getString(R.string.pref_ask_thinking_sub),
+                Prefs.askShowThinking
+            ) { Prefs.askShowThinking = it }
+        )
         // 语音识别模型快捷切换：不同模型准确率差别明显，方便当场对比
         val ap = Prefs.activeProvider()
         val curAsr = ap?.asrModel?.ifBlank { ap.type.defaultAsrModel }.orEmpty()

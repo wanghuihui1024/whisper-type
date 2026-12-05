@@ -176,6 +176,10 @@
     <string name="ask_ai_empty">先输入想问的内容</string>
     <string name="ask_ai_need_text">先在输入框输入或说出你的问题，再点这里</string>
     <string name="ask_ai_howto">先正常输入问题（可以直接用语音说），写好后再点上面的按钮提问</string>
+    <string name="ask_ai_connecting">正在连接…</string>
+    <string name="ask_ai_thinking_label">思考中</string>
+    <string name="pref_ask_thinking">显示 AI 思考过程</string>
+    <string name="pref_ask_thinking_sub">开启后能看到推理文字实时滚动，但推理模型会明显变慢；关闭则直接出答案</string>
     <string name="ask_ai_thinking">正在想…</string>
     <string name="ask_ai_answer">回答</string>
     <string name="ask_ai_insert">插入</string>
