@@ -20,7 +20,7 @@ object RimeEngine {
     enum class State { IDLE, PREPARING, READY, FAILED }
 
     /** 15：高频品牌词权重提升（压过单字组句），随 assets 重新解压 */
-    private const val ASSET_VERSION = 17
+    private const val ASSET_VERSION = 19
     private const val SCHEMA_VERSION = "1.0.0"
 
     @Volatile

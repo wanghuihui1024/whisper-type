@@ -7,6 +7,30 @@ version: "2026-12-04"
 sort: by_weight
 use_preset_vocabulary: false
 ...
+喝奶茶	he nai cha	10000000
+喝可乐	he ke le	10000000
+喝雪碧	he xue bi	10000000
+喝白酒	he bai jiu	10000000
+涮火锅	shuan huo guo	10000000
+吃烧烤	chi shao kao	10000000
+吃夜宵	chi ye xiao	10000000
+点外卖	dian wai mai	10000000
+送外卖	song wai mai	10000000
+扫码付款	sao ma fu kuan	10000000
+取快递	qu kuai di	10000000
+寄快递	ji kuai di	10000000
+收快递	shou kuai di	10000000
+赶地铁	gan di tie	10000000
+坐公交	zuo gong jiao	10000000
+刷手机	shua shou ji	10000000
+刷抖音	shua dou yin	10000000
+看直播	kan zhi bo	10000000
+追番	zhui fan	10000000
+连wifi	lian wifi	10000000
+发朋友圈	fa peng you quan	10000000
+不咋地	bu za di	10000000
+马上到	ma shang dao	10000000
+快到了	kuai dao le	10000000
 最省事	zui sheng shi	1000000000
 最省钱	zui sheng qian	1000000000
 最省心	zui sheng xin	1000000000
