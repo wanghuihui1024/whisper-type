@@ -7,6 +7,9 @@ version: "2026-12-04"
 sort: by_weight
 use_preset_vocabulary: false
 ...
+最省事	zui sheng shi	1000000000
+最省钱	zui sheng qian	1000000000
+最省心	zui sheng xin	1000000000
 瑞幸	rui xing	1000000000
 蔚来	wei lai	1000000000
 无线充电	wu xian chong dian	1000000000
@@ -242592,7 +242595,7 @@ UP主	UP zhu	1000000000
 拳师	quan shi	2439
 全诗	quan shi	2222
 全试过了	quan shi guo le	560
-全世界	quan shi jie	284270
+全世界	quan shi jie	1000000000
 全世界的	quan shi jie de	61390
 全世界范围	quan shi jie fan wei	1500
 全世界人民	quan shi jie ren min	5530
@@ -374784,7 +374787,7 @@ UP主	UP zhu	1000000000
 最长回文	zui chang hui wen	460
 最长回文串	zui chang hui wen chuan	642
 最长回文子串	zui chang hui wen zi chuan	1148
-最常见	zui chang jian	99425
+最常见	zui chang jian	1000000000
 最长久	zui chang jiu	2280
 最长链	zui chang lian	498
 最长路	zui chang lu	1349
@@ -375013,7 +375016,7 @@ UP主	UP zhu	1000000000
 罪犯	zui fan	99090
 最烦	zui fan	4875
 最繁华	zui fan hua	19245
-最方便	zui fang bian	25225
+最方便	zui fang bian	1000000000
 最肥	zui fei	768
 最废	zui fei	349
 最丰富	zui feng fu	27740
@@ -375141,7 +375144,7 @@ UP主	UP zhu	1000000000
 最好是	zui hao shi	130355
 最好听	zui hao ting	1070
 最好玩	zui hao wan	1890
-最好用	zui hao yong	36045
+最好用	zui hao yong	1000000000
 最好有	zui hao you	20705
 最好在	zui hao zai	52115
 最好找	zui hao zhao	6000
@@ -375230,7 +375233,7 @@ UP主	UP zhu	1000000000
 最花	zui hua	1185
 醉话	zui hua	1025
 最滑	zui hua	115
-最划算	zui hua suan	3195
+最划算	zui hua suan	1000000000
 最坏	zui huai	25725
 最坏情况	zui huai qing kuang	1250
 最黄	zui huang	740
@@ -375311,7 +375314,7 @@ UP主	UP zhu	1000000000
 醉剑	zui jian	4275
 嘴尖	zui jian	1850
 最简便	zui jian bian	6660
-最简单	zui jian dan	32900
+最简单	zui jian dan	1000000000
 最简单的	zui jian dan de	82220
 最尖端	zui jian duan	1785
 最简分数	zui jian fen shu	355
@@ -375445,7 +375448,7 @@ UP主	UP zhu	1000000000
 最灵	zui ling	3605
 最令人	zui ling ren	36845
 最溜	zui liu	6666
-最流行	zui liu xing	10755
+最流行	zui liu xing	1000000000
 最乱	zui luan	384
 罪论	zui lun	999
 最绿	zui lv	468
@@ -375564,7 +375567,7 @@ UP主	UP zhu	1000000000
 最让	zui rang	36695
 最让人	zui rang ren	24240
 最热	zui re	90850
-最热门	zui re men	11665
+最热门	zui re men	1000000000
 最热闹	zui re nao	1840
 醉人	zui ren	29000
 罪人	zui ren	27355
@@ -375757,7 +375760,7 @@ UP主	UP zhu	1000000000
 最新	zui xin	501147
 醉心	zui xin	8315
 最心爱	zui xin ai	5950
-最新版	zui xin ban	118430
+最新版	zui xin ban	1000000000
 最新版本	zui xin ban ben	81180
 最新报道	zui xin bao dao	5310
 最新报价	zui xin bao jia	24895
@@ -375963,7 +375966,7 @@ UP主	UP zhu	1000000000
 最终协议	zui zhong xie yi	1270
 最终性	zui zhong xing	345
 最终需求	zui zhong xu qiu	1280
-最重要	zui zhong yao	214385
+最重要	zui zhong yao	1000000000
 最重要的是	zui zhong yao de shi	1000
 最终页	zui zhong ye	380
 最终以	zui zhong yi	713
@@ -942323,7 +942326,7 @@ UP主	UP zhu	1000000000
 最靓的妞	zui jing de niu	100
 最静的	zui jing de	100
 最靠后	zui kao hou	100
-最靠谱	zui kao pu	100
+最靠谱	zui kao pu	1000000000
 最顶尖的人才	zui ding jian de ren cai	100
 最顶峰	zui ding feng	100
 最顶点	zui ding dian	100
