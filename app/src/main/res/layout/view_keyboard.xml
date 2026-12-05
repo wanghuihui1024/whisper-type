@@ -101,7 +101,7 @@
                 android:id="@+id/btnKeyboard"
                 android:layout_width="wrap_content"
                 android:layout_height="24dp"
-                android:background="@drawable/bg_pill_soft"
+                android:background="@drawable/bg_pill_ripple"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:paddingStart="9dp"
