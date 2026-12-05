@@ -2047,21 +2047,7 @@ class AiImeService : InputMethodService() {
             })
         }
         b.panelContent.addView(aiRow)
-
-        // 剪贴板历史：这里只放入口，历史列表在独立面板里看
-        b.panelContent.addView(
-            panelText(
-                getString(R.string.tools_clip_history),
-                R.color.muted, 11f
-            ).apply { setPadding(0, dp(14), 0, dp(6)) }
-        )
-        val clipCount = ClipHistory.allItems().size
-        val clipLabel = if (clipCount > 0) {
-            getString(R.string.clip_title) + " · " + clipCount
-        } else {
-            getString(R.string.clip_title)
-        }
-        b.panelContent.addView(toolButton(clipLabel) { showClipPanel() })
+        // 剪贴板不在这里重复放：工具栏已有独立图标入口
     }
 
     /**
@@ -2204,8 +2190,15 @@ class AiImeService : InputMethodService() {
             .setNegativeButton(R.string.dialog_cancel, null)
             .setPositiveButton(R.string.ask_ai_send, null)
             .create()
+        // 对话框默认会抢走焦点、把键盘顶回去。这里强制声明要输入法，
+        // 让键盘留在这层：既能打字问，也能用工具行的麦克风说。
+        dialog.window?.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
         // 自己接管发送键：空输入时提示而不是直接把对话框关掉
         dialog.setOnShowListener {
+            input.requestFocus()
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val q = input.text.toString().trim()
                 if (q.isEmpty()) {
