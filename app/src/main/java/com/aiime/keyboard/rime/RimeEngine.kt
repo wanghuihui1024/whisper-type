@@ -170,10 +170,23 @@ object RimeEngine {
         val preedit = if (comp.length > 0) comp.preedit.orEmpty() else ""
         // 候选数组按页大小定长分配，末页剩余位置是空串。只滤 null 会留下这些空槽，
         // 网格里就是一排空白格；滤掉它们但要记住原始下标，上屏还得靠下标选字。
+        //
+        // 另外要滤掉「系统字体没有字形」的候选：Rime 会给出扩展区生僻字，
+        // 系统字体渲染不出，格子有底色却看不到字，观感就是一片空格。
         val list = raw.mapIndexedNotNull { idx, item ->
             val text = item?.text.orEmpty()
-            if (text.isBlank()) null
-            else Candidate(text, item.comment.orEmpty(), idx)
+            when {
+                text.isBlank() -> null
+                isVisiblyEmpty(text) -> {
+                    Diag.d("cand invisible at $idx: " + text.map { "U+%04X".format(it.code) })
+                    null
+                }
+                !canRender(text) -> {
+                    Diag.d("cand unrenderable at $idx: " + text.map { "U+%04X".format(it.code) })
+                    null
+                }
+                else -> Candidate(text, item.comment.orEmpty(), idx)
+            }
         }
         return Composition(preedit, list, pageNumber, isLastPage)
     }
@@ -190,6 +203,26 @@ object RimeEngine {
                 if (text.isBlank()) null else Candidate(text, item.comment.orEmpty(), idx)
             }
         }.getOrDefault(emptyList())
+    }
+
+    /** 用系统默认字体判断这段文字能不能画出字形；画不出就是空白格 */
+    private val glyphPaint = android.graphics.Paint()
+
+    private fun canRender(text: String): Boolean =
+        runCatching { glyphPaint.hasGlyph(text) }.getOrDefault(true)
+
+    /**
+     * 去掉控制符/零宽/变体选择符后还有没有可见内容。
+     * 有些候选槽里塞的是 \u200B、\uFE0F 这类，isBlank() 判不出来，
+     * 渲染出来就是一个有底色但看不见字的空格子。
+     */
+    private fun isVisiblyEmpty(text: String): Boolean {
+        val visible = text.filter { ch ->
+            ch.code >= 0x20 &&
+                ch != '\u200B' && ch != '\u200C' && ch != '\u200D' && ch != '\uFEFF' &&
+                ch !in '\uFE00'..'\uFE0F'
+        }
+        return visible.isBlank()
     }
 
     fun selectOnPage(index: Int): Boolean {
