@@ -2,6 +2,7 @@ package com.aiime.keyboard.ai
 
 import com.aiime.keyboard.Diag
 import com.aiime.keyboard.data.Provider
+import com.aiime.keyboard.data.ProviderType
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
@@ -12,23 +13,33 @@ import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
 /**
- * 语音转文字客户端（智谱 glm-asr-2512）。
+ * 语音转文字客户端。
  *
- * 接口：POST {base}/audio/transcriptions，multipart/form-data
- *   - model: glm-asr-2512
- *   - file: WAV 二进制（官方示例用 file；必须带 filename + Content-Type）
- *   - stream: false
- * 返回 {"id":..,"text":"识别的文字"}。
+ * 支持两类服务商，统一走 POST {base}/audio/transcriptions + multipart：
+ *  - 智谱 glm-asr-2512：额外接受 stream=false 与 hotwords；返回 {"text":..}
+ *  - OpenAI 兼容（硅基流动 FunAudioLLM/SenseVoiceSmall、TeleAI/TeleSpeechASR 等）：只需 file + model
  *
- * 复用当前 provider 的 baseUrl / apiKey；智谱官方是
- * https://open.bigmodel.cn/api/paas/v4。
+ * 格式差异按 provider.type 自动适配，模型名走 provider.asrModel（可在设置里改）。
  */
 object AsrClient {
 
     private const val ENDPOINT = "/audio/transcriptions"
-    private const val MODEL = "glm-asr-2512"
+
+    /** 无任何配置时的兜底模型（智谱） */
+    private const val FALLBACK_MODEL = "glm-asr-2512"
+
     private const val TIMEOUT_CONNECT = 12_000
     private const val TIMEOUT_READ = 60_000
+
+    private fun modelOf(provider: Provider): String =
+        provider.asrModel.ifBlank {
+            provider.type.defaultAsrModel.ifBlank { FALLBACK_MODEL }
+        }
+
+    /** 智谱专有字段（stream / hotwords）只发给智谱，避免第三方服务因未知字段报 400 */
+    private fun isZhipu(provider: Provider): Boolean =
+        provider.type == ProviderType.ZHIPU ||
+            provider.baseUrl.contains("bigmodel.cn", ignoreCase = true)
 
     fun transcribe(
         provider: Provider,
@@ -36,21 +47,27 @@ object AsrClient {
         hotwords: List<String> = emptyList()
     ): String {
         if (provider.baseUrl.isBlank()) throw AiException("没有配置服务地址")
-        if (provider.apiKey.isBlank()) throw AiException("没有配置 API Key")
+        if (provider.apiKey.isBlank() && !provider.type.keyOptional) {
+            throw AiException("没有配置 API Key")
+        }
 
+        val model = modelOf(provider)
+        val zhipu = isZhipu(provider)
         val boundary = "----aiime" + System.currentTimeMillis()
         val body = ByteArrayOutputStream(wav.size + 512).apply {
             write(("--" + boundary + "\r\n").toByteArray())
             write(("Content-Disposition: form-data; name=\"model\"\r\n\r\n").toByteArray())
-            write(MODEL.toByteArray())
+            write(model.toByteArray())
             write("\r\n".toByteArray())
 
-            write(("--" + boundary + "\r\n").toByteArray())
-            write(("Content-Disposition: form-data; name=\"stream\"\r\n\r\n").toByteArray())
-            write("false".toByteArray())
-            write("\r\n".toByteArray())
+            if (zhipu) {
+                write(("--" + boundary + "\r\n").toByteArray())
+                write(("Content-Disposition: form-data; name=\"stream\"\r\n\r\n").toByteArray())
+                write("false".toByteArray())
+                write("\r\n".toByteArray())
+            }
 
-            if (hotwords.isNotEmpty()) {
+            if (zhipu && hotwords.isNotEmpty()) {
                 val arr = org.json.JSONArray().apply { hotwords.take(100).forEach { put(it) } }
                 write(("--" + boundary + "\r\n").toByteArray())
                 write(("Content-Disposition: form-data; name=\"hotwords\"\r\n\r\n").toByteArray())
@@ -88,16 +105,23 @@ object AsrClient {
             val text = stream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
             if (code !in 200..299) {
                 Diag.d("asr http " + code + ": " + text.take(300))
-                val err = runCatching { JSONObject(text).optJSONObject("error") }.getOrNull()
-                val codeNum = err?.optInt("code") ?: 0
-                val msg = err?.optString("message").orEmpty()
-                // 余额不足（1113）要给出可操作的提示，而不是把服务端原文糊给用户
+                // 智谱是 {"error":{"code":1113,"message":".."}}，硅基流动是顶层 {"code":..,"message":".."}
+                val root = runCatching { JSONObject(text) }.getOrNull()
+                val err = root?.optJSONObject("error")
+                val codeNum = err?.optInt("code") ?: root?.optInt("code") ?: 0
+                val msg = (err?.optString("message").orEmpty().ifBlank { root?.optString("message").orEmpty() })
+                val vendor = provider.name.ifBlank { provider.type.label }
                 val friendly = when {
-                    codeNum == 1113 || msg.contains("余额不足") || msg.contains("资源包") ->
-                        "语音服务余额不足，请到智谱开放平台充值后重试"
-                    codeNum == 1001 || msg.contains("认证") || msg.contains("api key") ->
-                        "语音服务 API Key 无效，请到设置里重新填写"
+                    codeNum == 1113 || msg.contains("余额不足") || msg.contains("资源包") ||
+                        msg.contains("insufficient", true) || msg.contains("balance", true) ->
+                        "语音服务余额不足，请到 $vendor 充值后重试"
+                    code == 401 || code == 403 || codeNum == 1001 ||
+                        msg.contains("认证", true) || msg.contains("api key", true) ||
+                        msg.contains("unauthorized", true) || msg.contains("invalid token", true) ->
+                        "语音服务 Key 无效或未实名认证，请检查 $vendor 的配置"
                     code == 429 -> "请求太频繁，请稍后重试"
+                    code == 404 -> "该服务商不支持语音识别，请换一家（推荐硅基流动）"
+                    code == 400 && msg.isBlank() -> "语音格式被拒绝，请检查语音模型名"
                     else -> msg.takeIf { it.isNotBlank() } ?: ("语音识别失败（HTTP " + code + "）")
                 }
                 throw AiException(friendly)

@@ -31,7 +31,9 @@ enum class ProviderType(
     val group: VendorGroup,
     val free: Boolean = false,
     val price: String = "",
-    val keyOptional: Boolean = false
+    val keyOptional: Boolean = false,
+    /** 语音识别模型名；空表示这家不提供 ASR（走兜底默认） */
+    val defaultAsrModel: String = ""
 ) {
     BUILTIN(
         label = "默认模型（内置）",
@@ -65,7 +67,8 @@ enum class ProviderType(
         hint = "GLM-4 系列 Flash 档长期免费、并发 30，中文润色表现好。\nKey 在 bigmodel.cn 控制台获取。",
         group = VendorGroup.CN,
         free = true,
-        price = "Flash 档 0 元"
+        price = "Flash 档 0 元",
+        defaultAsrModel = "glm-asr-2512"
     ),
     DEEPSEEK(
         label = "DeepSeek",
@@ -166,10 +169,11 @@ enum class ProviderType(
         defaultBase = "https://api.siliconflow.cn/v1",
         defaultModel = "Qwen/Qwen3-8B",
         balancePath = null,
-        hint = "一个 Key 可调 Qwen / DeepSeek / GLM 等开源模型，部分小模型免费。",
+        hint = "一个 Key 可调 Qwen / DeepSeek / GLM 等开源模型，部分小模型免费。\n语音识别用 FunAudioLLM/SenseVoiceSmall，实名认证后免费。",
         group = VendorGroup.AGGREGATE,
         free = true,
-        price = "部分模型 0 元"
+        price = "部分模型 0 元",
+        defaultAsrModel = "FunAudioLLM/SenseVoiceSmall"
     ),
     MODELSCOPE(
         label = "魔搭 ModelScope",
@@ -274,7 +278,9 @@ data class Provider(
     val apiKey: String = "",
     val enabled: Boolean = true,
     /** 内置账号：可编辑、可停用，但不允许删除，避免用户把默认通道删没了 */
-    val builtin: Boolean = false
+    val builtin: Boolean = false,
+    /** 语音识别模型，空则用该服务商的默认值；两种都空时兜底 glm-asr-2512 */
+    val asrModel: String = type.defaultAsrModel
 ) {
     val ready: Boolean
         get() = enabled && baseUrl.isNotBlank() && model.isNotBlank() &&
@@ -292,6 +298,7 @@ data class Provider(
         put("apiKey", apiKey)
         put("enabled", enabled)
         put("builtin", builtin)
+        put("asrModel", asrModel)
     }
 
     companion object {
@@ -303,7 +310,9 @@ data class Provider(
             model = o.optString("model"),
             apiKey = o.optString("apiKey"),
             enabled = o.optBoolean("enabled", true),
-            builtin = o.optBoolean("builtin", false)
+            builtin = o.optBoolean("builtin", false),
+            asrModel = o.optString("asrModel")
+                .ifBlank { ProviderType.of(o.optString("type")).defaultAsrModel }
         )
     }
 }

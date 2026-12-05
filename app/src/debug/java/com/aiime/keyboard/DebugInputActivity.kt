@@ -50,13 +50,26 @@ class DebugInputActivity : AppCompatActivity() {
             RimeEngine.prepareAsync(this) { ok ->
                 if (!ok) return@prepareAsync
                 Thread {
-                    val provider = com.aiime.keyboard.data.Prefs.activeProvider()
+                    var provider = com.aiime.keyboard.data.Prefs.activeProvider()
                     if (provider == null) {
                         com.aiime.keyboard.Diag.d("asrprobe: no provider")
                         return@Thread
                     }
+                    // 可选临时覆盖，用于验证其他服务商而不用改用户配置
+                    val oBase = intent.getStringExtra("asrBase")
+                    val oKey = intent.getStringExtra("asrKey")
+                    val oModel = intent.getStringExtra("asrModel")
+                    if (oBase != null || oKey != null || oModel != null) {
+                        provider = provider.copy(
+                            name = "测试通道",
+                            baseUrl = oBase ?: provider.baseUrl,
+                            apiKey = oKey ?: provider.apiKey,
+                            asrModel = oModel ?: provider.asrModel
+                        )
+                    }
                     com.aiime.keyboard.Diag.d(
-                        "asrprobe: provider=${provider.name} base=${provider.baseUrl} keyLen=${provider.apiKey.length}"
+                        "asrprobe: provider=${provider.name} base=${provider.baseUrl} " +
+                            "asrModel={'${provider.asrModel}'} keyLen=${provider.apiKey.length}"
                     )
                     val pcm = ByteArray(32000) // 1s 静音，16kHz mono 16bit
                     runCatching {

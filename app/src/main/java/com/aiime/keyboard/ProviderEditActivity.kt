@@ -60,6 +60,7 @@ class ProviderEditActivity : AppCompatActivity() {
             binding.etName.setText(current.name)
             binding.etBase.setText(current.baseUrl)
             binding.etModel.setText(current.model)
+            binding.etAsrModel.setText(current.asrModel)
             binding.etKey.setText(current.apiKey)
             binding.swEnabled.isChecked = current.enabled
         } else {
@@ -68,6 +69,7 @@ class ProviderEditActivity : AppCompatActivity() {
             binding.etName.setText("")
             binding.etBase.setText(type.defaultBase)
             binding.etModel.setText(type.defaultModel)
+            binding.etAsrModel.setText(type.defaultAsrModel)
         }
 
         binding.btnBack.setOnClickListener { finish() }
@@ -98,6 +100,9 @@ class ProviderEditActivity : AppCompatActivity() {
         }
         binding.etBase.hint = type.defaultBase.ifBlank { "https://…" }
         binding.etModel.hint = type.defaultModel.ifBlank { "model-id" }
+        binding.etAsrModel.hint = type.defaultAsrModel.ifBlank {
+            "glm-asr-2512 / FunAudioLLM/SenseVoiceSmall"
+        }
         binding.etKey.hint = if (type.keyOptional) {
             getString(R.string.edit_key_optional)
         } else {
@@ -125,6 +130,11 @@ class ProviderEditActivity : AppCompatActivity() {
         val modelText = binding.etModel.text.toString().trim()
         if (modelText.isBlank() || modelText == prev.defaultModel) binding.etModel.setText(next.defaultModel)
 
+        val asrText = binding.etAsrModel.text.toString().trim()
+        if (asrText.isBlank() || asrText == prev.defaultAsrModel) {
+            binding.etAsrModel.setText(next.defaultAsrModel)
+        }
+
         val nameText = binding.etName.text.toString().trim()
         if (nameText.isBlank() || nameText == prev.defaultName) {
             binding.etName.setText(if (existing == null) "" else next.defaultName)
@@ -146,7 +156,8 @@ class ProviderEditActivity : AppCompatActivity() {
             baseUrl = base,
             model = model,
             apiKey = binding.etKey.text.toString().trim(),
-            enabled = binding.swEnabled.isChecked
+            enabled = binding.swEnabled.isChecked,
+            asrModel = binding.etAsrModel.text.toString().trim()
         )
     }
 

@@ -120,6 +120,7 @@
     <string name="edit_name">显示名称</string>
     <string name="edit_base">Base URL</string>
     <string name="edit_model">模型 / 接入点 ID</string>
+    <string name="edit_asr_model">语音识别模型（留空用默认）</string>
     <string name="edit_key">API Key</string>
     <string name="edit_key_hint">sk-…</string>
     <string name="edit_enabled">启用此账号</string>
