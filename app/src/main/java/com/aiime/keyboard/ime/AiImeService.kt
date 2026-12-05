@@ -2479,7 +2479,46 @@ class AiImeService : InputMethodService() {
      * 候选网格：把整块键盘区域铺满候选，一屏看全这一页（最多 30 个）。
      * 顶行那一条横向滚动的空间太小，字多一点就得滑半天。
      */
-    private fun showCandidateGrid() {
+    /** 候选网格入口（候选栏右侧的 ⌄） */
+    private fun showCandidateGrid() = buildCandidateGrid()
+
+    /**
+     * 翻页并重建网格。
+     *
+     * 先把加载动画铺上、让这一帧渲染出去，再调 JNI 翻页：
+     * 直接在点击回调里调 JNI 的话，词库大时会卡住当前帧，
+     * 用户看到的是按钮按下去没反应。
+     */
+    private fun turnPage(prev: Boolean) {
+        val b = binding ?: return
+        b.panelContent.removeAllViews()
+        b.panelContent.addView(loadingRow())
+        handler.postDelayed({
+            if (prev) RimeEngine.pagePrev() else RimeEngine.pageNext()
+            buildCandidateGrid()
+        }, 60)
+    }
+
+    /** 候选网格里的加载动画 */
+    private fun loadingRow(): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(28), 0, 0)
+        }
+        row.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(
+                ContextCompat.getColor(this@AiImeService, R.color.accent)
+            )
+            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
+                .apply { marginEnd = dp(8) }
+        })
+        row.addView(panelText(getString(R.string.cand_loading), R.color.muted, 12f))
+        return row
+    }
+
+    private fun buildCandidateGrid() {
         val b = binding ?: return
         val comp = RimeEngine.composition() ?: return
         val list = comp.candidates
@@ -2513,14 +2552,10 @@ class AiImeService : InputMethodService() {
                 setPadding(0, dp(8), 0, 0)
             }
             if (comp.pageNumber > 0) {
-                nav.addView(toolButton(getString(R.string.cand_prev_page)) {
-                    if (RimeEngine.pagePrev()) showCandidateGrid()
-                })
+                nav.addView(toolButton(getString(R.string.cand_prev_page)) { turnPage(prev = true) })
             }
             if (!comp.isLastPage) {
-                nav.addView(toolButton(getString(R.string.cand_next_page)) {
-                    if (RimeEngine.pageNext()) showCandidateGrid()
-                })
+                nav.addView(toolButton(getString(R.string.cand_next_page)) { turnPage(prev = false) })
             }
             b.panelContent.addView(nav)
         }

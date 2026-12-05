@@ -144,6 +144,8 @@
     <string name="cand_more">下一页候选</string>
     <string name="cand_prev_page">‹ 上一页</string>
     <string name="cand_next_page">下一页 ›</string>
+    <string name="cand_loading">加载中…</string>
+    <string name="cand_title">候选</string>
     <string name="ask_thinking_switch">思考过程</string>
     <string name="clip_title">剪贴板</string>
     <string name="clip_empty">复制过的文字会出现在这里</string>
