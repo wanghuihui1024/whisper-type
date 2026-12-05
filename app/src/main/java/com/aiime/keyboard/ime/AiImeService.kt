@@ -55,6 +55,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AiImeService : InputMethodService() {
 
@@ -431,17 +432,32 @@ class AiImeService : InputMethodService() {
         voiceDots = 0
         handler.post(voiceTick)
         scope.launch {
-            // 等分段循环把在途请求收完，再补最后一段，保证顺序
-            runCatching { voiceJob?.join() }
-            if (tail != null) transcribeChunk(tail)
-            // 全部段落上屏后收尾：开了翻译就译，否则只整理标点
-            if (Prefs.voiceTranslateEnabled) translateVoicePass() else applyPunctuationPass()
-            recognizing = false
-            updateVoiceIcon()
+            // 收最后一段：不论成功、失败还是卡住，界面状态必须在 finally 里复位，
+            // 否则用户会一直停在「正在识别」，图标也点不动。
+            try {
+                withTimeoutOrNull(25_000) {
+                    runCatching { voiceJob?.join() }
+                    if (tail != null) transcribeChunk(tail)
+                } ?: Diag.d("voice tail timeout")
+            } catch (e: Exception) {
+                Diag.d("voice tail fail: ${e.javaClass.simpleName}: ${e.message}")
+            } finally {
+                recognizing = false
+                updateVoiceIcon()
+                clearVoiceStatus()
+                refreshCandidates()
+                Diag.d("voice finish: chars=$voiceChars, status cleared")
+            }
             val produced = voiceChars
-            clearVoiceStatus()
-            refreshCandidates()
-            if (produced == 0) toast(getString(R.string.voice_no_result))
+            if (produced == 0) {
+                toast(getString(R.string.voice_no_result))
+                return@launch
+            }
+            // 标点/翻译是锦上添花，放到状态复位之后再做，且限时，
+            // 不能因为它慢就把键盘锁在「正在识别」。
+            withTimeoutOrNull(10_000) {
+                if (Prefs.voiceTranslateEnabled) translateVoicePass() else applyPunctuationPass()
+            }
         }
     }
 

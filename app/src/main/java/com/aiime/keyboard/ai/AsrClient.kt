@@ -29,7 +29,9 @@ object AsrClient {
     private const val FALLBACK_MODEL = "glm-asr-2512"
 
     private const val TIMEOUT_CONNECT = 12_000
-    private const val TIMEOUT_READ = 60_000
+
+    /** 1 秒音频通常 1~3 秒返回；25 秒足够，再长就是服务端卡了，不让键盘陪着等 */
+    private const val TIMEOUT_READ = 25_000
 
     private fun modelOf(provider: Provider): String =
         provider.asrModel.ifBlank {
