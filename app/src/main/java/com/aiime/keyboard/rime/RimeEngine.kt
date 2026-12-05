@@ -181,10 +181,6 @@ object RimeEngine {
                     Diag.d("cand invisible at $idx: " + text.map { "U+%04X".format(it.code) })
                     null
                 }
-                !canRender(text) -> {
-                    Diag.d("cand unrenderable at $idx: " + text.map { "U+%04X".format(it.code) })
-                    null
-                }
                 else -> Candidate(text, item.comment.orEmpty(), idx)
             }
         }
@@ -204,12 +200,6 @@ object RimeEngine {
             }
         }.getOrDefault(emptyList())
     }
-
-    /** 用系统默认字体判断这段文字能不能画出字形；画不出就是空白格 */
-    private val glyphPaint = android.graphics.Paint()
-
-    private fun canRender(text: String): Boolean =
-        runCatching { glyphPaint.hasGlyph(text) }.getOrDefault(true)
 
     /**
      * 去掉控制符/零宽/变体选择符后还有没有可见内容。

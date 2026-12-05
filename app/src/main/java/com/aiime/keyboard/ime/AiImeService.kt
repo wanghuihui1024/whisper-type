@@ -48,6 +48,7 @@ import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
 import com.aiime.keyboard.rime.RimeEngine
+import com.aiime.keyboard.ui.CjkFont
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -1965,6 +1966,8 @@ class AiImeService : InputMethodService() {
     private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        // 带扩展区回退的字体：生僻字不再显示成空白格
+        CjkFont.get(this@AiImeService)?.let { typeface = it }
         setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
         gravity = Gravity.CENTER
         maxLines = 1
@@ -2567,6 +2570,7 @@ class AiImeService : InputMethodService() {
     private fun gridCell(text: String, index: Int): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        CjkFont.get(this@AiImeService)?.let { typeface = it }
         setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
         gravity = Gravity.CENTER
         maxLines = 1
