@@ -136,7 +136,11 @@ object RimeEngine {
 
     fun isComposing(): Boolean = preedit().isNotEmpty()
 
-    data class Candidate(val text: String, val comment: String)
+    /**
+     * @param pageIndex 在「当前页」里的原始下标。候选数组是定长的，末页会留空槽，
+     *                  过滤空槽后这个下标才是 selectOnPage 要的值，不能用过滤后的序号。
+     */
+    data class Candidate(val text: String, val comment: String, val pageIndex: Int = 0)
 
     /** 当前组合态快照：preedit + 当前页候选 + 页码，一次取完，避免多次 JNI 调用状态不一致。 */
     data class Composition(
@@ -164,7 +168,13 @@ object RimeEngine {
             return Composition("", emptyList(), pageNumber, isLastPage)
         }
         val preedit = if (comp.length > 0) comp.preedit.orEmpty() else ""
-        val list = raw.filterNotNull().map { Candidate(it.text.orEmpty(), it.comment.orEmpty()) }
+        // 候选数组按页大小定长分配，末页剩余位置是空串。只滤 null 会留下这些空槽，
+        // 网格里就是一排空白格；滤掉它们但要记住原始下标，上屏还得靠下标选字。
+        val list = raw.mapIndexedNotNull { idx, item ->
+            val text = item?.text.orEmpty()
+            if (text.isBlank()) null
+            else Candidate(text, item.comment.orEmpty(), idx)
+        }
         return Composition(preedit, list, pageNumber, isLastPage)
     }
 
@@ -175,7 +185,10 @@ object RimeEngine {
         return runCatching {
             @Suppress("SENSELESS_COMPARISON")
             val arr = Rime.getRimeCandidates(0, limit) ?: return emptyList()
-            arr.filterNotNull().map { Candidate(it.text.orEmpty(), it.comment.orEmpty()) }
+            arr.mapIndexedNotNull { idx, item ->
+                val text = item?.text.orEmpty()
+                if (text.isBlank()) null else Candidate(text, item.comment.orEmpty(), idx)
+            }
         }.getOrDefault(emptyList())
     }
 

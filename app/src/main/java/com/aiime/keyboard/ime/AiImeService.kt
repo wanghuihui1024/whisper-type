@@ -1883,8 +1883,9 @@ class AiImeService : InputMethodService() {
             }
             // 顶行只放前 8 个：每页已放大到 30，全塞进来就变成一条无尽长条
             val head = list.take(8)
-            head.forEachIndexed { index, item ->
-                row.addView(candidateChip(item.text, index, isPredict = false))
+            head.forEach { item ->
+                // 用 pageIndex 而不是循环序号：候选已被过滤掉空槽，序号会对不上
+                row.addView(candidateChip(item.text, item.pageIndex, isPredict = false))
             }
             // 还有更多候选时露出「展开」，点开是铺满键盘的网格
             gridBtnRef?.visibility = if (list.size > head.size) View.VISIBLE else View.GONE
@@ -2532,7 +2533,8 @@ class AiImeService : InputMethodService() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             items.forEachIndexed { col, cand ->
-                rowView.addView(gridCell(cand.text, rowIdx * cols + col))
+                // cand.pageIndex 是页内原始下标，空槽已被过滤，网格自然左对齐
+                rowView.addView(gridCell(cand.text, cand.pageIndex))
             }
             // 末行补空位，保持每列等宽对齐
             while (rowView.childCount < cols) {
