@@ -1582,7 +1582,7 @@ class AiImeService : InputMethodService() {
             getString(R.string.reply_shorter),
             getString(R.string.reply_formal)
         )
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+        materialDialog()
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> {
@@ -2156,7 +2156,7 @@ class AiImeService : InputMethodService() {
                 getString(if (item.pinned) R.string.clip_unpin else R.string.clip_pin),
                 getString(R.string.clip_delete)
             )
-            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            materialDialog()
                 .setItems(labels) { _, which ->
                     if (which == 0) ClipHistory.togglePin(item.text)
                     else ClipHistory.remove(item.text)
@@ -2233,7 +2233,7 @@ class AiImeService : InputMethodService() {
                 toast(getString(R.string.voice_failed))
                 return@launch
             }
-            com.google.android.material.dialog.MaterialAlertDialogBuilder(this@AiImeService)
+            materialDialog()
                 .setTitle(R.string.ask_ai_answer)
                 .setMessage(answer)
                 .setNegativeButton(R.string.dialog_close, null)
@@ -2270,6 +2270,19 @@ class AiImeService : InputMethodService() {
             true
         }.getOrDefault(false)
     }
+
+    /**
+     * 在输入法里弹 Material 对话框的标准入口。
+     *
+     * InputMethodService 不是 AppCompatActivity，它拿到的主题不是 AppCompat 后代，
+     * 直接用 MaterialAlertDialogBuilder(this) 会抛
+     * 「The style on this component requires your app theme to be Theme.AppCompat」然后崩溃。
+     * 统一套一层应用主题的 ContextThemeWrapper 解决。
+     */
+    private fun materialDialog(): com.google.android.material.dialog.MaterialAlertDialogBuilder =
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(
+            android.view.ContextThemeWrapper(this, R.style.Theme_AiIme)
+        )
 
     private fun toolButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
@@ -2531,7 +2544,7 @@ class AiImeService : InputMethodService() {
      * @param onProceed 非空时额外给一个「仍然生成」选项（基于已有草稿硬生成）
      */
     private fun promptScreenAccess(onProceed: (() -> Unit)? = null) {
-        val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+        val builder = materialDialog()
             .setTitle(R.string.acc_guide_title)
             .setMessage(R.string.acc_guide_body)
             .setNegativeButton(R.string.dialog_cancel, null)
