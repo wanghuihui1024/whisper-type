@@ -15,6 +15,21 @@ object ScreenTextExtractor {
 
     private val timePattern = Regex("^\\d{1,2}:\\d{2}(:\\d{2})?$")
     private val shortDatePattern = Regex("^(昨天|前天|星期[一二三四五六日天]|周一|周二|周三|周四|周五|周六|周日)(\\s.*)?$")
+    /** 文件/图片大小：67.2 MB、1.5GB、512 KB —— 这类是附件元信息，不是聊天内容 */
+    private val fileSizePattern = Regex(
+        "^\\d+(\\.\\d+)?\\s*(B|K|KB|M|MB|G|GB|T|TB)$",
+        RegexOption.IGNORE_CASE
+    )
+    /** 完整日期：2024-12-05、2024/12/05、2024年12月5日（可带时间） */
+    private val datePattern = Regex(
+        "^\\d{4}[-/年]\\d{1,2}[-/月]\\d{1,2}日?(\\s+\\d{1,2}:\\d{2}(:\\d{2})?)?$"
+    )
+    /** 月日：12月5日、12/05（可带时间） */
+    private val monthDayPattern = Regex("^\\d{1,2}月\\d{1,2}日?(\\s+\\d{1,2}:\\d{2})?$")
+    /** 「昨天 22:30」这类带时间的相对日期 */
+    private val relativeDatePattern = Regex("^(昨天|前天|今天|上午|下午|晚上)\\s*\\d{1,2}:\\d{2}.*$")
+    /** 纯数字变体：67.2、1,234、99.5%、+86 138… 之外的各种数量值 */
+    private val numberLikePattern = Regex("^[\\d.,%:：\\s+\\-]+$")
     private val noise = setOf(
         "发送", "按住说话", "按住 说话", "表情", "更多", "返回", "取消", "确定", "完成", "搜索",
         "微信", "通讯录", "发现", "我", "消息", "朋友圈", "视频号", "小程序", "扫一扫", "听筒模式",
@@ -139,6 +154,11 @@ object ScreenTextExtractor {
             if (line in noise) continue
             if (timePattern.matches(line)) continue
             if (shortDatePattern.matches(line)) continue
+            if (fileSizePattern.matches(line)) continue
+            if (datePattern.matches(line)) continue
+            if (monthDayPattern.matches(line)) continue
+            if (relativeDatePattern.matches(line)) continue
+            if (numberLikePattern.matches(line)) continue
             if (line.matches(Regex("^\\d+$"))) continue
             if (line.matches(Regex("^[+\\-*/=,.!?…、。！？，]+$"))) continue
             // 「乌昂王头像」这类是 ImageView 的 contentDescription，不是对话内容

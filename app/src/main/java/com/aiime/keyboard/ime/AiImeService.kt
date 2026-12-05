@@ -2269,6 +2269,12 @@ class AiImeService : InputMethodService() {
     private var askThinkView: TextView? = null
     private var askBodyView: TextView? = null
 
+    /** 当前这次提问的协程；切换思考模式时要先取消旧的 */
+    private var askJob: kotlinx.coroutines.Job? = null
+
+    /** 底部 插入/关闭 那一行，重发前要清掉 */
+    private var askActionRow: LinearLayout? = null
+
     /**
      * 问一下 AI：流式接收，边收边显示。
      *
@@ -2278,6 +2284,27 @@ class AiImeService : InputMethodService() {
     private fun askAi(question: String, provider: com.aiime.keyboard.data.Provider) {
         val b = binding ?: return
         openPanel(b, getString(R.string.ask_ai_title))
+
+        // 顶部开关：随时切换思考模式，切换后立刻用新设置重发一次
+        val switchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(6))
+        }
+        switchRow.addView(
+            panelText(getString(R.string.ask_thinking_switch), R.color.on_surface, 12.5f),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        val thinkingSwitch = android.widget.Switch(this).apply {
+            isChecked = Prefs.askShowThinking
+            setOnCheckedChangeListener { _, checked ->
+                Prefs.askShowThinking = checked
+                // 设置变了就重新问一遍，不然用户会觉得开关没生效
+                startAsk(question, provider)
+            }
+        }
+        switchRow.addView(thinkingSwitch)
+        b.panelContent.addView(switchRow)
 
         askThinkView = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
@@ -2289,14 +2316,25 @@ class AiImeService : InputMethodService() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
             setLineSpacing(dp(2).toFloat(), 1f)
-            text = getString(R.string.ask_ai_connecting)
         }
         b.panelContent.addView(askThinkView)
         b.panelContent.addView(askBodyView)
 
+        startAsk(question, provider)
+    }
+
+    /** 发起（或按新设置重发）一次提问；旧请求先取消 */
+    private fun startAsk(question: String, provider: com.aiime.keyboard.data.Provider) {
+        askJob?.cancel()
+        askActionRow?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        askActionRow = null
+        askThinkView?.visibility = View.GONE
+        askThinkView?.text = ""
+        askBodyView?.text = getString(R.string.ask_ai_connecting)
+
         val ask = question.take(500)
         val showThinking = Prefs.askShowThinking
-        scope.launch {
+        askJob = scope.launch {
             var lastUiAt = 0L
             val answer = withContext(Dispatchers.IO) {
                 runCatching {
@@ -2364,6 +2402,7 @@ class AiImeService : InputMethodService() {
         }
         row.addView(toolButton(getString(R.string.dialog_close)) { closePanel() })
         b.panelContent.addView(row)
+        askActionRow = row
     }
 
     /**
@@ -2446,7 +2485,7 @@ class AiImeService : InputMethodService() {
         val list = comp.candidates
         if (list.isEmpty()) return
 
-        openPanel(b, "${comp.preedit} · ${list.size} 个候选")
+        openPanel(b, "${comp.preedit} · 第 ${comp.pageNumber + 1} 页 · ${list.size} 个")
         val cols = 6
         list.chunked(cols).forEachIndexed { rowIdx, items ->
             val rowView = LinearLayout(this).apply {
@@ -2466,17 +2505,24 @@ class AiImeService : InputMethodService() {
             b.panelContent.addView(rowView)
         }
 
-        // 一页之外还有候选时，底部给个「下一页」
-        if (!comp.isLastPage) {
-            val more = LinearLayout(this).apply {
+        // 翻页：上一页 / 下一页都按实际页情况给，翻完重新铺一遍网格
+        if (comp.pageNumber > 0 || !comp.isLastPage) {
+            val nav = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(0, dp(8), 0, 0)
             }
-            more.addView(toolButton(getString(R.string.cand_more)) {
-                if (RimeEngine.pageNext()) showCandidateGrid()
-            })
-            b.panelContent.addView(more)
+            if (comp.pageNumber > 0) {
+                nav.addView(toolButton(getString(R.string.cand_prev_page)) {
+                    if (RimeEngine.pagePrev()) showCandidateGrid()
+                })
+            }
+            if (!comp.isLastPage) {
+                nav.addView(toolButton(getString(R.string.cand_next_page)) {
+                    if (RimeEngine.pageNext()) showCandidateGrid()
+                })
+            }
+            b.panelContent.addView(nav)
         }
     }
 
