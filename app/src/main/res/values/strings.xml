@@ -25,6 +25,8 @@
     <string name="acc_guide_title">开启屏幕读取权限</string>
     <string name="acc_guide_body">系统里这个开关叫「无障碍」，不是「辅助功能」。\n\n小米 / 红米：设置 → 更多设置 → 无障碍 → 已下载的应用 → 轻语 · 屏幕内容读取\n华为 / 荣耀：设置 → 辅助功能 → 无障碍 → 已安装的服务\nOPPO / 一加：设置 → 系统设置 → 无障碍 → 已下载的应用\nvivo：设置 → 快捷与辅助 → 无障碍 → 已下载的服务\n三星：设置 → 辅助功能 → 已安装的服务\n\n打开后系统还会弹一次确认框，选「允许」。\n仍找不到就在设置顶部搜索「无障碍」。</string>
     <string name="acc_guide_go">去设置</string>
+    <string name="acc_still_generate">仍然生成</string>
+    <string name="ctx_need_access">点此开启读屏权限 · AI 建议需要它</string>
 
     <string name="account_section">AI 账号</string>
     <string name="account_add">+ 添加模型服务商</string>

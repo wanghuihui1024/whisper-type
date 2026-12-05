@@ -39,6 +39,7 @@ import com.aiime.keyboard.ai.ReplyEngine
 import com.aiime.keyboard.ai.VoiceRecorder
 import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
+import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.ClipHistory
 import com.aiime.keyboard.data.ClipItem
@@ -175,7 +176,10 @@ class AiImeService : InputMethodService() {
         binding = b
         chinese = Prefs.chineseMode
         b.btnRegenerate.setOnClickListener { generate(manual = true) }
-        b.ctxText.setOnClickListener { showContextPanel() }
+        // 点顶部上下文行：没开读屏就直接引导去开，而不是打开一个空面板
+        b.ctxText.setOnClickListener {
+            if (!ScreenReaderService.isEnabled(this)) promptScreenAccess() else showContextPanel()
+        }
         b.accText.setOnClickListener { showAccountPanel() }
         // 长按模型名直接进设置，给熟手一条捷径
         b.accText.setOnLongClickListener { openSettings(); true }
@@ -1452,7 +1456,7 @@ class AiImeService : InputMethodService() {
 
     // region 建议
 
-    private fun generate(manual: Boolean) {
+    private fun generate(manual: Boolean, skipAccessCheck: Boolean = false) {
         val b = binding ?: return
         if (generating) return
         val provider = Prefs.activeProvider()
@@ -1460,6 +1464,18 @@ class AiImeService : InputMethodService() {
             showSetupPrompt()
             if (manual) toast(getString(R.string.toast_need_key))
             return
+        }
+        // 手动点「重新生成」时检查可用性：没授权就引导，授权了但当前页没内容就提醒
+        if (manual && !skipAccessCheck) {
+            if (!ScreenReaderService.isEnabled(this)) {
+                promptScreenAccess(
+                    onProceed = { generate(manual = true, skipAccessCheck = true) }
+                )
+                return
+            }
+            if (ScreenContextStore.current == null) {
+                toast(getString(R.string.kb_need_context))
+            }
         }
         val ctx = ScreenContextStore.current
         if (ctx == null && !manual) {
@@ -2433,6 +2449,13 @@ class AiImeService : InputMethodService() {
 
     private fun updateContextBar() {
         val b = binding ?: return
+        // 没开读屏权限时，顶行直接说明「点这里开启」，比干等上下文有用
+        if (!ScreenReaderService.isEnabled(this)) {
+            b.ctxText.text = getString(R.string.ctx_need_access)
+            b.ctxDot.setBackgroundResource(R.drawable.bg_dot_off)
+            return
+        }
+        b.ctxDot.setBackgroundResource(R.drawable.bg_dot)
         val ctx = ScreenContextStore.current
         b.ctxText.text = when {
             ctx == null -> getString(R.string.kb_need_context)
@@ -2472,6 +2495,45 @@ class AiImeService : InputMethodService() {
             } ?: return@launch
             AccountCache.put(provider.id, info)
             updateAccountBar()
+        }
+    }
+
+    /**
+     * 引导用户开启「屏幕读取」无障碍权限。
+     *
+     * AI 建议要靠读屏拿聊天内容；没这个权限时模型只能看见输入框里那几个字，
+     * 生成结果基本没用。所以用户主动点「重新生成」时必须有明确提示，
+     * 而不是默默生成一个垃圾结果。
+     *
+     * @param onProceed 非空时额外给一个「仍然生成」选项（基于已有草稿硬生成）
+     */
+    private fun promptScreenAccess(onProceed: (() -> Unit)? = null) {
+        val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.acc_guide_title)
+            .setMessage(R.string.acc_guide_body)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.acc_guide_go) { _, _ -> openAccessibilitySettings() }
+        if (onProceed != null) {
+            builder.setNeutralButton(R.string.acc_still_generate) { _, _ -> onProceed() }
+        }
+        builder.show()
+    }
+
+    private fun openAccessibilitySettings() {
+        val component = android.content.ComponentName(this, ScreenReaderService::class.java)
+        // 与 SettingsActivity 里同一个私有 action（系统没有公开常量）
+        val detail = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra("android.provider.extra.COMPONENT_NAME", component.flattenToString())
+            putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
+        }
+        if (runCatching { startActivity(detail) }.isFailure) {
+            runCatching {
+                startActivity(
+                    Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.onFailure { toast(getString(R.string.acc_guide_title)) }
         }
     }
 
