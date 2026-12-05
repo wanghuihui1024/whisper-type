@@ -88,10 +88,19 @@ object AsrClient {
             val text = stream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
             if (code !in 200..299) {
                 Diag.d("asr http " + code + ": " + text.take(300))
-                val msg = runCatching {
-                    JSONObject(text).optJSONObject("error")?.optString("message")
-                }.getOrNull()
-                throw AiException(msg?.takeIf { it.isNotBlank() } ?: ("语音识别失败（HTTP " + code + "）"))
+                val err = runCatching { JSONObject(text).optJSONObject("error") }.getOrNull()
+                val codeNum = err?.optInt("code") ?: 0
+                val msg = err?.optString("message").orEmpty()
+                // 余额不足（1113）要给出可操作的提示，而不是把服务端原文糊给用户
+                val friendly = when {
+                    codeNum == 1113 || msg.contains("余额不足") || msg.contains("资源包") ->
+                        "语音服务余额不足，请到智谱开放平台充值后重试"
+                    codeNum == 1001 || msg.contains("认证") || msg.contains("api key") ->
+                        "语音服务 API Key 无效，请到设置里重新填写"
+                    code == 429 -> "请求太频繁，请稍后重试"
+                    else -> msg.takeIf { it.isNotBlank() } ?: ("语音识别失败（HTTP " + code + "）")
+                }
+                throw AiException(friendly)
             }
             text
         } catch (e: SocketTimeoutException) {

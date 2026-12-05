@@ -339,17 +339,43 @@ class AiImeService : InputMethodService() {
 
     /** 识别一小段 PCM 并追加上屏；用 Mutex 保证多段之间顺序不乱 */
     private suspend fun transcribeChunk(pcm: ByteArray) {
-        val provider = Prefs.activeProvider() ?: return
-        if (!provider.ready) return
+        val provider = Prefs.activeProvider()
+        if (provider == null) {
+            showVoiceError("没有可用的 AI 服务，请到设置里配置")
+            return
+        }
+        if (!provider.ready) {
+            showVoiceError("语音服务未配置，请到设置里填写 API Key")
+            return
+        }
         asrMutex.withLock {
-            val text = runCatching {
+            val result = runCatching {
                 AsrClient.transcribe(provider, VoiceRecorder.toWav(pcm), PredictMemory.hotWords(30))
-            }.getOrNull()
+            }
+            val text = result.getOrNull()
             if (!text.isNullOrBlank() && isMeaningful(text)) {
                 withContext(Dispatchers.Main) {
                     if (!tryVoiceCommand(text)) appendVoiceText(text)
                 }
+            } else if (result.isFailure) {
+                // 失败原因要显示出来，否则用户只看到「点了没反应」
+                showVoiceError(result.exceptionOrNull()?.message ?: "语音识别失败")
             }
+        }
+    }
+
+    /** 在候选栏编码行短暂显示语音失败原因（余额不足 / 网络 / 超时等） */
+    private fun showVoiceError(msg: String) {
+        handler.post {
+            voiceStatus = "⚠ " + msg
+            applyVoiceStatus()
+            handler.postDelayed({
+                // 只在没有新录音/新状态覆盖时清掉
+                if (voiceStatus?.startsWith("⚠") == true) {
+                    voiceStatus = null
+                    applyVoiceStatus()
+                }
+            }, 4000)
         }
     }
 

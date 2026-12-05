@@ -45,6 +45,30 @@ class DebugInputActivity : AppCompatActivity() {
             }
         }
 
+        // 语音识别探针：--es asrprobe 1，用 1 秒静音 WAV 直接打 ASR 接口，验证 Key/余额/网络
+        intent?.getStringExtra("asrprobe")?.let {
+            RimeEngine.prepareAsync(this) { ok ->
+                if (!ok) return@prepareAsync
+                Thread {
+                    val provider = com.aiime.keyboard.data.Prefs.activeProvider()
+                    if (provider == null) {
+                        com.aiime.keyboard.Diag.d("asrprobe: no provider")
+                        return@Thread
+                    }
+                    com.aiime.keyboard.Diag.d(
+                        "asrprobe: provider=${provider.name} base=${provider.baseUrl} keyLen=${provider.apiKey.length}"
+                    )
+                    val pcm = ByteArray(32000) // 1s 静音，16kHz mono 16bit
+                    runCatching {
+                        val wav = com.aiime.keyboard.ai.VoiceRecorder.toWav(pcm)
+                        val text = com.aiime.keyboard.ai.AsrClient.transcribe(provider, wav)
+                        com.aiime.keyboard.Diag.d("asrprobe OK: $text")
+                    }.onFailure {
+                        com.aiime.keyboard.Diag.e("asrprobe FAIL: ${it.message}", it)
+                    }
+                }.start()
+            }
+        }
         // 引擎级探针：--es probe "ybvi"，把并发到 logcat，用来验证候选与翻页
         intent?.getStringExtra("probe")?.let { keys ->
             RimeEngine.prepareAsync(this) { ok ->
