@@ -162,6 +162,7 @@
     <string name="ai_ask_expand">适当扩写，补充细节，但不编造事实</string>
     <string name="ai_ask_formal">改成正式书面的表达</string>
     <string name="reply_copy">复制</string>
+    <string name="reply_actions_title">这条回复</string>
     <string name="reply_rephrase">换个说法</string>
     <string name="reply_shorter">更简短</string>
     <string name="reply_formal">更正式</string>

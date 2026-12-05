@@ -1576,26 +1576,30 @@ class AiImeService : InputMethodService() {
 
     /** 回复候选的长按菜单：复制，或按不同方向重写这一条 */
     private fun showReplyActions(view: TextView) {
-        val items = arrayOf(
-            getString(R.string.reply_copy),
-            getString(R.string.reply_rephrase),
-            getString(R.string.reply_shorter),
-            getString(R.string.reply_formal)
-        )
-        materialDialog()
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> {
-                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("reply", view.text))
-                        toast(getString(R.string.toast_copied))
-                    }
-                    1 -> rewriteChip(view, getString(R.string.reply_ask_rephrase))
-                    2 -> rewriteChip(view, getString(R.string.reply_ask_shorter))
-                    3 -> rewriteChip(view, getString(R.string.reply_ask_formal))
+        showPanelDialog(
+            getString(R.string.reply_actions_title),
+            view.text.toString().take(50),
+            listOf(
+                getString(R.string.reply_copy) to {
+                    closePanel()
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("reply", view.text))
+                    toast(getString(R.string.toast_copied))
+                },
+                getString(R.string.reply_rephrase) to {
+                    closePanel()
+                    handler.postDelayed({ rewriteChip(view, getString(R.string.reply_ask_rephrase)) }, 350)
+                },
+                getString(R.string.reply_shorter) to {
+                    closePanel()
+                    handler.postDelayed({ rewriteChip(view, getString(R.string.reply_ask_shorter)) }, 350)
+                },
+                getString(R.string.reply_formal) to {
+                    closePanel()
+                    handler.postDelayed({ rewriteChip(view, getString(R.string.reply_ask_formal)) }, 350)
                 }
-            }
-            .show()
+            )
+        )
     }
 
     /** 就地把这一条回复替换成改写版；失败保持原样 */
@@ -2152,17 +2156,20 @@ class AiImeService : InputMethodService() {
         }
         card.setOnLongClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            val labels = arrayOf(
-                getString(if (item.pinned) R.string.clip_unpin else R.string.clip_pin),
-                getString(R.string.clip_delete)
+            showPanelDialog(
+                getString(R.string.clip_title),
+                item.text.replace("\n", " ").take(50),
+                listOf(
+                    getString(if (item.pinned) R.string.clip_unpin else R.string.clip_pin) to {
+                        ClipHistory.togglePin(item.text)
+                        showClipPanel()
+                    },
+                    getString(R.string.clip_delete) to {
+                        ClipHistory.remove(item.text)
+                        showClipPanel()
+                    }
+                )
             )
-            materialDialog()
-                .setItems(labels) { _, which ->
-                    if (which == 0) ClipHistory.togglePin(item.text)
-                    else ClipHistory.remove(item.text)
-                    showClipPanel()
-                }
-                .show()
             true
         }
         return card
@@ -2233,18 +2240,23 @@ class AiImeService : InputMethodService() {
                 toast(getString(R.string.voice_failed))
                 return@launch
             }
-            materialDialog()
-                .setTitle(R.string.ask_ai_answer)
-                .setMessage(answer)
-                .setNegativeButton(R.string.dialog_close, null)
-                .setPositiveButton(R.string.ask_ai_insert) { _, _ ->
-                    // 问题本来就在输入框里，能整段替换就替换，
-                    // 否则（用户中途改过）才退化成追加
-                    if (!replaceIfIntact(question, answer)) {
-                        currentInputConnection?.commitText(answer, 1)
-                    }
-                }
-                .show()
+            showPanelDialog(
+                getString(R.string.ask_ai_answer),
+                answer,
+                listOf(
+                    getString(R.string.ask_ai_insert) to {
+                        closePanel()
+                        handler.postDelayed({
+                            // 问题本来就在输入框里，能整段替换就替换，
+                            // 否则（用户中途改过）才退化成追加
+                            if (!replaceIfIntact(question, answer)) {
+                                currentInputConnection?.commitText(answer, 1)
+                            }
+                        }, 350)
+                    },
+                    getString(R.string.dialog_close) to { closePanel() }
+                )
+            )
         }
     }
 
@@ -2272,17 +2284,51 @@ class AiImeService : InputMethodService() {
     }
 
     /**
-     * 在输入法里弹 Material 对话框的标准入口。
+     * 键盘内面板版的「对话框」：标题 + 说明文字 + 一行操作按钮。
      *
-     * InputMethodService 不是 AppCompatActivity，它拿到的主题不是 AppCompat 后代，
-     * 直接用 MaterialAlertDialogBuilder(this) 会抛
-     * 「The style on this component requires your app theme to be Theme.AppCompat」然后崩溃。
-     * 统一套一层应用主题的 ContextThemeWrapper 解决。
+     * IME 里弹系统 Dialog 会连撞两堵墙——Material 的主题校验、对话框的 window token，
+     * 见 [materialDialog] 的历史注释。用键盘自己的面板承载提示和操作最稳，
+     * 视觉上也和键盘一致。
      */
-    private fun materialDialog(): com.google.android.material.dialog.MaterialAlertDialogBuilder =
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(
-            android.view.ContextThemeWrapper(this, R.style.Theme_AiIme)
-        )
+    private fun showPanelDialog(
+        title: String,
+        message: String?,
+        actions: List<Pair<String, () -> Unit>>
+    ) {
+        val b = binding ?: return
+        openPanel(b, title)
+        if (!message.isNullOrBlank()) {
+            b.panelContent.addView(
+                panelText(message, R.color.on_surface, 12.5f)
+                    .apply { setPadding(0, dp(6), 0, dp(10)) }
+            )
+        }
+        if (actions.isEmpty()) return
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        actions.forEach { (label, action) ->
+            row.addView(toolButton(label) { action() })
+        }
+        b.panelContent.addView(row)
+    }
+
+    /**
+     * 输入法里所有交互都走 [showPanelDialog] 面板，不再弹系统 Dialog。
+     *
+     * 历史教训（两连崩）：
+     * 1) MaterialAlertDialogBuilder(this) —— IME 不是 AppCompatActivity，主题不是
+     *    AppCompat 后代，构造时直接 IllegalArgument 崩溃。
+     * 2) MaterialAlertDialogBuilder(ContextThemeWrapper(this, 应用主题)) —— 主题过了，
+     *    但包装后的 context 没有 window token，show() 时 BadTokenException 崩溃。
+     *
+     * 保留这个入口只给「确实需要系统级弹窗」的极少数场景；
+     * 正常交互请用面板，视觉统一且不会踩 token 坑。
+     */
+    @Suppress("unused")
+    private fun materialDialog(): android.app.AlertDialog.Builder =
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
 
     private fun toolButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
@@ -2544,15 +2590,23 @@ class AiImeService : InputMethodService() {
      * @param onProceed 非空时额外给一个「仍然生成」选项（基于已有草稿硬生成）
      */
     private fun promptScreenAccess(onProceed: (() -> Unit)? = null) {
-        val builder = materialDialog()
-            .setTitle(R.string.acc_guide_title)
-            .setMessage(R.string.acc_guide_body)
-            .setNegativeButton(R.string.dialog_cancel, null)
-            .setPositiveButton(R.string.acc_guide_go) { _, _ -> openAccessibilitySettings() }
-        if (onProceed != null) {
-            builder.setNeutralButton(R.string.acc_still_generate) { _, _ -> onProceed() }
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        actions += getString(R.string.acc_guide_go) to {
+            closePanel()
+            handler.postDelayed({ openAccessibilitySettings() }, 200)
         }
-        builder.show()
+        if (onProceed != null) {
+            actions += getString(R.string.acc_still_generate) to {
+                closePanel()
+                onProceed()
+            }
+        }
+        actions += getString(R.string.dialog_cancel) to { closePanel() }
+        showPanelDialog(
+            getString(R.string.acc_guide_title),
+            getString(R.string.acc_guide_body),
+            actions
+        )
     }
 
     private fun openAccessibilitySettings() {
