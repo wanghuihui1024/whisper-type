@@ -483,8 +483,13 @@ class AiImeService : InputMethodService() {
                     }
                 }
             } else if (result.isFailure) {
-                // 失败原因要显示出来，否则用户只看到「点了没反应」
-                showVoiceError(result.exceptionOrNull()?.message ?: "语音识别失败")
+                // 失败原因要显示出来，否则用户只看到「点了没反应」。
+                // 但本轮已经识别出字了，末尾那段的失败就别再弹提示吓人。
+                if (voiceChars == 0) {
+                    showVoiceError(result.exceptionOrNull()?.message ?: "语音识别失败")
+                } else {
+                    Diag.d("voice chunk fail (ignored): ${result.exceptionOrNull()?.message}")
+                }
             }
         }
     }

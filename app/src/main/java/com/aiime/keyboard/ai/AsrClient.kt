@@ -152,9 +152,11 @@ object AsrClient {
         val json = runCatching { JSONObject(raw) }
             .getOrElse { throw AiException("返回内容不是 JSON") }
         val text = json.optString("text").trim()
+        // 静音段返回空串是正常结果（服务端 200 + text:""），不是错误：
+        // 用户说完话停顿那几秒都会产生这种包，当错误提示会一直弹「识别失败」。
         if (text.isBlank()) {
             Diag.d("asr empty: " + raw.take(200))
-            throw AiException("没有识别出内容")
+            return ""
         }
         return text
     }

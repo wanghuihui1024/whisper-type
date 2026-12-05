@@ -22,6 +22,9 @@ class VoiceRecorder {
         private const val SAMPLE_RATE = 16000
         private const val MAX_SECONDS = 30
 
+        /** 低于这个峰值就认为整段没人说话，不必送去识别（省接口调用也省钱） */
+        private const val SILENT_PEAK = 0.015f
+
         /** 给裸 PCM 加 44 字节 WAV 头 */
         fun toWav(pcmData: ByteArray): ByteArray {
             val channels = 1
@@ -58,6 +61,9 @@ class VoiceRecorder {
 
     /** 当前累计但还没被取走的音频（分段识别时按段取走） */
     private val lock = Any()
+
+    /** 当前这一段里的峰值音量；取走/丢弃后清零，用来识别「整段都是静音」 */
+    private var chunkPeak = 0f
 
     /** 最近一帧的音量（0f~1f），用于判断说话还是停顿 */
     @Volatile
@@ -114,6 +120,9 @@ class VoiceRecorder {
                 if (n > 0) {
                     pcm.write(buf, 0, n)
                     level = rms(buf, n)
+                    synchronized(lock) {
+                        if (level > chunkPeak) chunkPeak = level
+                    }
                 } else if (n < 0) {
                     break
                 }
@@ -136,8 +145,14 @@ class VoiceRecorder {
 
         val data = pcm.toByteArray()
         pcm.reset()
+        val peak = synchronized(lock) { chunkPeak.also { chunkPeak = 0f } }
         // 少于 0.3 秒基本是误触
         if (data.size < SAMPLE_RATE / 10 * 2) return null
+        // 整段都没人说话（说完后的空录）：不发识别，避免返回空结果又触发错误提示
+        if (peak < SILENT_PEAK) {
+            Diag.d("recorder: drop silent tail, peak=$peak")
+            return null
+        }
         return data
     }
 
@@ -147,7 +162,16 @@ class VoiceRecorder {
      */
     fun takeChunk(): ByteArray? {
         synchronized(lock) {
-            if (pcm.size() < SAMPLE_RATE / 4 * 2) return null
+            val peak = chunkPeak
+            chunkPeak = 0f
+            if (pcm.size() < SAMPLE_RATE / 4 * 2) {
+                pcm.reset()
+                return null
+            }
+            if (peak < SILENT_PEAK) {
+                pcm.reset()
+                return null
+            }
             val bytes = pcm.toByteArray()
             pcm.reset()
             return bytes
@@ -174,6 +198,7 @@ class VoiceRecorder {
         runCatching { record?.release() }
         record = null
         pcm.reset()
+        synchronized(lock) { chunkPeak = 0f }
         startedAt = 0
     }
 
