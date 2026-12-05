@@ -352,6 +352,38 @@ class AiImeService : InputMethodService() {
         preedit.text = text
     }
 
+    // region AI 请求期间的进度提示
+
+    /** 是否正在等 AI 回复 */
+    private var askBusy = false
+
+    /** 在编码行上跑「AI 正在想···」，让几秒的等待有可见反馈 */
+    private val askTick = object : Runnable {
+        override fun run() {
+            if (!askBusy) return
+            voiceDots = (voiceDots + 1) % 4
+            voiceStatus = "AI 正在想" + ".".repeat(voiceDots)
+            applyVoiceStatus()
+            handler.postDelayed(this, 350)
+        }
+    }
+
+    private fun setAskBusy(on: Boolean) {
+        if (on) {
+            askBusy = true
+            voiceDots = 0
+            handler.removeCallbacks(askTick)
+            handler.post(askTick)
+        } else {
+            askBusy = false
+            handler.removeCallbacks(askTick)
+            clearVoiceStatus()
+            refreshCandidates()
+        }
+    }
+
+    // endregion
+
     private fun clearVoiceStatus() {
         handler.removeCallbacks(voiceTick)
         voiceStatus = null
@@ -2221,7 +2253,8 @@ class AiImeService : InputMethodService() {
     }
 
     private fun askAi(question: String, provider: com.aiime.keyboard.data.Provider) {
-        toast(getString(R.string.ask_ai_thinking))
+        // 请求期间在编码行跑进度提示：没有反馈的话，几秒等待会被当成「点了没反应」
+        setAskBusy(true)
         // 输入框里可能是整篇稿子，全发过去既慢又费额度，取前 500 字够表达问题了
         val ask = question.take(500)
         scope.launch {
@@ -2236,6 +2269,7 @@ class AiImeService : InputMethodService() {
                     ).trim()
                 }.getOrNull()
             }
+            setAskBusy(false)
             if (answer.isNullOrBlank()) {
                 toast(getString(R.string.voice_failed))
                 return@launch

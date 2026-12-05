@@ -40,8 +40,15 @@ object AiClient {
             put("temperature", temperature)
             put("max_tokens", maxTokens)
             put("stream", false)
+            if (isThinkingModel(provider.model)) noThinkingJson(provider).let { extra ->
+                extra.keys().forEach { k -> put(k, extra.get(k)) }
+            }
         }
         val raw = post(provider.baseUrl.trimEnd('/') + "/chat/completions", provider.apiKey, body.toString())
+        Diag.d(
+            "chat: model=${provider.model} thinking=${if (isThinkingModel(provider.model)) "off" else "n/a"}" +
+                " bodyLen=${body.toString().length}"
+        )
         val json = runCatching { JSONObject(raw) }.getOrElse { throw AiException("返回内容不是 JSON") }
         val choices = json.optJSONArray("choices")
             ?: throw AiException(json.optJSONObject("error")?.optString("message") ?: "返回格式异常")
@@ -53,6 +60,30 @@ object AiClient {
         if (content.isBlank()) throw AiException("模型返回为空")
         UsageStats.record(provider.id)
         return content
+    }
+
+    /**
+     * 是否是会先输出「思考过程」的推理模型。
+     * Qwen3 / GLM-4.5+ / DeepSeek-R1 这类：默认会先吐几百字内心戏再给答案，
+     * 实测 Qwen3-8B 从 1.2 秒拖到 22 秒。输入法要的是秒回，必须关掉。
+     */
+    private fun isThinkingModel(model: String): Boolean {
+        val m = model.lowercase()
+        return m.contains("qwen3") || m.contains("glm-4.5") || m.contains("glm-4.6") ||
+            m.contains("deepseek-r1") || m.contains("thinking")
+    }
+
+    /** 不同服务商的关思考参数不一样，按 baseUrl 判断 */
+    private fun noThinkingJson(provider: Provider): JSONObject {
+        val host = provider.baseUrl.lowercase()
+        return when {
+            // 智谱：GLM-4.5 起用 thinking.type
+            host.contains("bigmodel") -> JSONObject().put(
+                "thinking", JSONObject().put("type", "disabled")
+            )
+            // 硅基流动等 OpenAI 兼容实现：enable_thinking
+            else -> JSONObject().put("enable_thinking", false)
+        }
     }
 
     fun testConnection(provider: Provider): String {
