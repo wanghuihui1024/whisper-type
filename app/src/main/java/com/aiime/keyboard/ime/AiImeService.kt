@@ -474,7 +474,7 @@ class AiImeService : InputMethodService() {
             }
             val text = result.getOrNull()
             if (!text.isNullOrBlank()) {
-                val cleaned = stripFillers(text)
+                val cleaned = stripFillers(stripEmoji(text))
                 withContext(Dispatchers.Main) {
                     // 先判整句指令（「换行」这类），再做标点词替换
                     if (!tryVoiceCommand(cleaned)) {
@@ -495,6 +495,18 @@ class AiImeService : InputMethodService() {
      * 只处理前后有停顿（标点或空格）的语气词，不动句中实义用法，
      * 免得把「啊」这种感叹词或者正常词误删。
      */
+    /**
+     * 去掉语音模型附带的表情/符号标记。
+     *
+     * SenseVoice 这类模型会在转写末尾追加情感标签（😊😡），直接上屏会变成乱码一样的存在，
+     * 用户还得手动删。中文都在 BMP 内，清掉代理对不会误伤正文。
+     */
+    private fun stripEmoji(s: String): String =
+        s.replace(
+            Regex("[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[\\u2600-\\u27BF\\uFE00-\\uFE0F\\u200D\\u20E3]"),
+            ""
+        ).replace(Regex("[ \\t]{2,}"), " ").trim()
+
     private fun stripFillers(s: String): String {
         var t = s.trim()
         t = t.replace(Regex("^(嗯+|啊+|呃+|唔+|哦+|诶+|唉+|呀+)[，,、\\s]*"), "")

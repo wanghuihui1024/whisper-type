@@ -169,11 +169,11 @@ enum class ProviderType(
         defaultBase = "https://api.siliconflow.cn/v1",
         defaultModel = "Qwen/Qwen3-8B",
         balancePath = null,
-        hint = "一个 Key 可调 Qwen / DeepSeek / GLM 等开源模型，部分小模型免费。\n语音识别用 FunAudioLLM/SenseVoiceSmall，实名认证后免费。",
+        hint = "一个 Key 可调 Qwen / DeepSeek / GLM 等开源模型，部分小模型免费。\n语音识别默认 TeleAI/TeleSpeechASR，实测比 SenseVoice 更准且不带表情符号。",
         group = VendorGroup.AGGREGATE,
         free = true,
         price = "部分模型 0 元",
-        defaultAsrModel = "FunAudioLLM/SenseVoiceSmall"
+        defaultAsrModel = "TeleAI/TeleSpeechASR"
     ),
     MODELSCOPE(
         label = "魔搭 ModelScope",
