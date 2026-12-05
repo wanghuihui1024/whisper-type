@@ -1973,14 +1973,26 @@ class AiImeService : InputMethodService() {
         }
     }
 
-    /** 编辑工具栏：全选 / 复制 / 粘贴 / 清空 */
+    /** 编辑工具栏：问 AI / 全选 / 复制 / 粘贴 / 清空 */
     private fun showEditTools() {
         val b = binding ?: return
         openPanel(b, getString(R.string.tools_title))
 
+        // 问一下 AI 放最上面：这是最常用的一项，不该让人往下翻
+        val askRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        askRow.addView(toolButton(getString(R.string.ask_ai_entry)) {
+            closePanel()
+            handler.postDelayed({ showAskAi() }, 350)
+        })
+        b.panelContent.addView(askRow)
+
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
         }
         val actions = listOf(
             getString(R.string.tools_select_all) to { selectAllText() },
@@ -2019,18 +2031,6 @@ class AiImeService : InputMethodService() {
             })
         }
         b.panelContent.addView(aiRow)
-
-        // 问一下 AI：直接把输入框当聊天用，不切应用
-        val askRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, 0)
-        }
-        askRow.addView(toolButton(getString(R.string.ask_ai_entry)) {
-            closePanel()
-            handler.postDelayed({ showAskAi() }, 350)
-        })
-        b.panelContent.addView(askRow)
 
         // 剪贴板历史：这里只放入口，历史列表在独立面板里看
         b.panelContent.addView(
@@ -2182,15 +2182,25 @@ class AiImeService : InputMethodService() {
         }
         wrap.addView(input)
 
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(R.string.ask_ai_title)
             .setView(wrap)
             .setNegativeButton(R.string.dialog_cancel, null)
-            .setPositiveButton(R.string.ask_ai_send) { _, _ ->
+            .setPositiveButton(R.string.ask_ai_send, null)
+            .create()
+        // 自己接管发送键：空输入时提示而不是直接把对话框关掉
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val q = input.text.toString().trim()
-                if (q.isNotEmpty()) askAi(q, provider)
+                if (q.isEmpty()) {
+                    toast(getString(R.string.ask_ai_empty))
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                askAi(q, provider)
             }
-            .show()
+        }
+        dialog.show()
     }
 
     private fun askAi(question: String, provider: com.aiime.keyboard.data.Provider) {
