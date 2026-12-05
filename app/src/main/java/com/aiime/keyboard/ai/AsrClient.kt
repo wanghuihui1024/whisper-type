@@ -46,7 +46,9 @@ object AsrClient {
     fun transcribe(
         provider: Provider,
         wav: ByteArray,
-        hotwords: List<String> = emptyList()
+        hotwords: List<String> = emptyList(),
+        /** ISO 语言码（zh/en/yue…）；空或 auto 表示不指定，交给模型自动判断 */
+        language: String = ""
     ): String {
         if (provider.baseUrl.isBlank()) throw AiException("没有配置服务地址")
         if (provider.apiKey.isBlank() && !provider.type.keyOptional) {
@@ -74,6 +76,14 @@ object AsrClient {
                 write(("--" + boundary + "\r\n").toByteArray())
                 write(("Content-Disposition: form-data; name=\"hotwords\"\r\n\r\n").toByteArray())
                 write(arr.toString().toByteArray())
+                write("\r\n".toByteArray())
+            }
+
+            // 语言/方言：OpenAI 兼容服务的标准字段，auto 时不发，避免不支持的实现报错
+            if (language.isNotBlank() && !language.equals("auto", ignoreCase = true)) {
+                write(("--" + boundary + "\r\n").toByteArray())
+                write(("Content-Disposition: form-data; name=\"language\"\r\n\r\n").toByteArray())
+                write(language.toByteArray())
                 write("\r\n".toByteArray())
             }
 

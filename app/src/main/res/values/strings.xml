@@ -170,6 +170,10 @@
     <string name="pref_voice_translate">语音翻译</string>
     <string name="pref_voice_translate_sub">说完自动译成目标语言</string>
     <string name="pref_voice_translate_target">翻译目标语言</string>
+    <string name="pref_voice_language">识别语言 / 方言</string>
+    <string name="pref_voice_fix">语音纠错候选</string>
+    <string name="pref_voice_fix_sub">识别后可点选修正版替换（同音错字、标点）</string>
+    <string name="pref_voice_model">语音识别模型</string>
     <string name="settings_phrases">自定义短语</string>
     <string name="settings_phrases_sub">输入编码后出现在候选最前面</string>
     <string name="phrases_hint">每行一条，编码和文本用空格隔开\n例如：\nnihao 你好\nqmd 请问您什么时候方便？</string>
@@ -201,6 +205,9 @@
     <string name="voice_too_short">说话时间太短</string>
     <string name="voice_failed">语音识别失败</string>
     <string name="voice_no_result">没听清，请再说一次</string>
+    <string name="voice_fix_hint">点选修正版可替换已上屏文字</string>
+    <string name="voice_fix_keep">保留原文</string>
+    <string name="voice_fix_skipped">文字已改动，未替换</string>
     <string name="hint_long_press_delete">提示：长按删除键可一次清空输入框</string>
     <string name="settings_predict">联想</string>
     <string name="settings_predict_hint">上屏后根据已输入的内容，联想下一步可能要打的词。会记住你的选择习惯。</string>

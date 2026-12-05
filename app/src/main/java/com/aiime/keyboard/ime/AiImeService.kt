@@ -79,6 +79,21 @@ class AiImeService : InputMethodService() {
             5. 不要添加引号、括号、书名号这类需要成对判断的符号
             6. 直接输出整理后的文字，不要任何解释、不要重复原文
         """.trimIndent()
+
+        /**
+         * 语音纠错候选的提示词：比标点修正多一步「同音错字」。
+         * 语音识别容易把字听错（说「逗号」识别成「导航」），让模型结合上下文判断。
+         */
+        private val VOICE_FIX_PROMPT = """
+            你是中文语音输入的校正器。输入是一段语音识别出来的文字，可能有同音错字、错别字和缺失的标点。
+            你要做三件事：
+            1. 补全标点，句末必须有句号、问号或感叹号
+            2. 结合上下文改正明显的同音错字/错别字（例如把「导航」改成「逗号」这类被听错的词）
+            3. 删掉「嗯、啊、呃」这类没有意义的口头禅
+            约束：
+            - 拿不准的地方原样保留，绝不为了通顺而改写句子、换同义词、增删信息
+            - 只输出校正后的文字本身：不要解释、不要引号、不要额外换行
+        """.trimIndent()
     }
 
     private var binding: ViewKeyboardBinding? = null
@@ -262,6 +277,9 @@ class AiImeService : InputMethodService() {
     /** 当前是否处于「按住说话」手势中（松手即结束） */
     private var holdActive = false
 
+    /** AI 纠错建议文本；非空时候选栏显示「用修正版 / 保留原文」供选择 */
+    private var voiceFix: String? = null
+
     /** 说完停顿这么久就自动收尾上屏 */
     private val VOICE_END_SILENCE_MS = 2_200L
 
@@ -360,6 +378,7 @@ class AiImeService : InputMethodService() {
         }
         updateVoiceIcon()
         voiceChars = 0
+        voiceFix = null
         voiceCommitted.setLength(0)
         voiceDots = 0
         voiceSpoke = false
@@ -446,7 +465,12 @@ class AiImeService : InputMethodService() {
         }
         asrMutex.withLock {
             val result = runCatching {
-                AsrClient.transcribe(provider, VoiceRecorder.toWav(pcm), PredictMemory.hotWords(30))
+                AsrClient.transcribe(
+                    provider,
+                    VoiceRecorder.toWav(pcm),
+                    PredictMemory.hotWords(30),
+                    Prefs.voiceLanguage
+                )
             }
             val text = result.getOrNull()
             if (!text.isNullOrBlank()) {
@@ -597,9 +621,81 @@ class AiImeService : InputMethodService() {
             // 标点/翻译是锦上添花，放到状态复位之后再做，且限时，
             // 不能因为它慢就把键盘锁在「正在识别」。
             withTimeoutOrNull(10_000) {
-                if (Prefs.voiceTranslateEnabled) translateVoicePass() else applyPunctuationPass()
+                if (Prefs.voiceTranslateEnabled) translateVoicePass() else proposeVoiceFix()
             }
         }
+    }
+
+    /**
+     * 语音纠错候选（对标微信输入法）：识别完不自动改写，而是算出修正版放进候选栏，
+     * 用户点一下才替换，避免模型自作主张改坏原文。
+     */
+    private suspend fun proposeVoiceFix() {
+        if (!Prefs.voiceFixSuggest) return
+        val raw = voiceCommitted.toString()
+        if (raw.length < 4) return
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) return
+
+        val fixed = withContext(Dispatchers.IO) {
+            runCatching {
+                AiClient.chat(
+                    provider = provider,
+                    system = VOICE_FIX_PROMPT,
+                    user = raw,
+                    maxTokens = (raw.length * 2 + 64).coerceAtMost(2000),
+                    temperature = 0.05
+                ).trim()
+            }.getOrNull()
+        } ?: return
+
+        if (fixed.isEmpty() || fixed == raw) return
+        // 长度突变说明模型在自由发挥，宁可不用
+        if (fixed.length > raw.length * 2 + 20 || fixed.length < raw.length / 3) {
+            Diag.d("voice fix skipped: raw=${raw.length} fixed=${fixed.length}")
+            return
+        }
+        voiceFix = fixed
+        Diag.d("voice fix ready: ${raw.length} -> ${fixed.length}")
+        refreshCandidates()
+    }
+
+    /** 应用纠错建议：只在原文没被用户改动过时才替换 */
+    private fun applyVoiceFix(fix: String) {
+        val raw = voiceCommitted.toString()
+        voiceFix = null
+        val ic = currentInputConnection
+        if (raw.isEmpty()) {
+            refreshCandidates()
+            return
+        }
+        val et = runCatching {
+            ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        }.getOrNull()
+        val cursor = et?.selectionEnd ?: -1
+        val full = et?.text?.toString().orEmpty()
+        if (cursor < raw.length || full.length < cursor) {
+            refreshCandidates()
+            return
+        }
+        if (full.substring(cursor - raw.length, cursor) != raw) {
+            toast(getString(R.string.voice_fix_skipped))
+            refreshCandidates()
+            return
+        }
+        runCatching {
+            ic?.beginBatchEdit()
+            ic?.deleteSurroundingText(raw.length, 0)
+            ic?.commitText(fix, 1)
+            ic?.endBatchEdit()
+        }.onFailure { Diag.e("voice fix apply failed", it) }
+            .onSuccess {
+                Diag.d("voice fix applied: ${raw.length} -> ${fix.length}")
+                voiceChars = fix.length
+                voiceCommitted.setLength(0)
+                voiceCommitted.append(fix)
+            }
+        refreshCandidates()
     }
 
     /**
@@ -1656,6 +1752,29 @@ class AiImeService : InputMethodService() {
             return
         }
 
+        // AI 纠错建议：不自动改写，把修正版和「保留原文」并排放，用户点一下才生效
+        val fix = voiceFix
+        if (fix != null && RimeEngine.composition()?.preedit.isNullOrEmpty()) {
+            bar.visibility = View.VISIBLE
+            updatePageButtons(0, true, hasCandidates = false)
+            preedit.text = getString(R.string.voice_fix_hint)
+            preedit.visibility = View.VISIBLE
+            row.removeAllViews()
+            row.addView(
+                voiceFixChip(
+                    fix.take(14) + if (fix.length > 14) "…" else "",
+                    true
+                ) { applyVoiceFix(fix) }
+            )
+            row.addView(
+                voiceFixChip(getString(R.string.voice_fix_keep), false) {
+                    voiceFix = null
+                    refreshCandidates()
+                }
+            )
+            return
+        }
+
         val comp = RimeEngine.composition()
         val composing = comp != null && comp.preedit.isNotEmpty()
         if (composing && comp != null) {
@@ -1732,6 +1851,24 @@ class AiImeService : InputMethodService() {
         // 撤销键只在上屏后 3 秒内露头，平时不占位
         undoBtn?.visibility = if (canUndoNow() && !hasCandidates) View.VISIBLE else View.GONE
     }
+
+    /** 纠错候选专用 chip：主选项用强调色，保留原文用次要色 */
+    private fun voiceFixChip(label: String, accent: Boolean, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, if (accent) R.color.accent else R.color.muted))
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(12), 0, dp(12), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ).apply { minimumWidth = dp(56) }
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
 
     private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {
         this.text = text

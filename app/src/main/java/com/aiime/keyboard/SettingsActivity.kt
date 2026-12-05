@@ -18,6 +18,7 @@ import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.data.Provider
+import com.aiime.keyboard.data.ProviderType
 import com.aiime.keyboard.databinding.ActivitySettingsBinding
 import com.aiime.keyboard.rime.RimeEngine
 import com.aiime.keyboard.ui.FormUi
@@ -373,6 +374,71 @@ class SettingsActivity : AppCompatActivity() {
                     .show()
             }
         )
+        c.addView(FormUi.divider(this))
+        // 识别语言/方言：auto 交给模型自动判断，指定后随请求带上 language
+        val langLabel = when (Prefs.voiceLanguage) {
+            "zh" -> "普通话"
+            "yue" -> "粤语"
+            "en" -> "英语"
+            "ja" -> "日语"
+            "ko" -> "韩语"
+            else -> "自动识别"
+        }
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.pref_voice_language),
+                langLabel
+            ) {
+                val labels = arrayOf("自动识别", "普通话", "粤语", "英语", "日语", "韩语")
+                val codes = arrayOf("auto", "zh", "yue", "en", "ja", "ko")
+                val checked = codes.indexOf(Prefs.voiceLanguage).coerceAtLeast(0)
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.pref_voice_language)
+                    .setSingleChoiceItems(labels, checked) { d, which ->
+                        Prefs.voiceLanguage = codes[which]
+                        renderAi()
+                        d.dismiss()
+                    }
+                    .show()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_voice_fix),
+                getString(R.string.pref_voice_fix_sub),
+                Prefs.voiceFixSuggest
+            ) { Prefs.voiceFixSuggest = it }
+        )
+        // 语音识别模型快捷切换：不同模型准确率差别明显，方便当场对比
+        val ap = Prefs.activeProvider()
+        val curAsr = ap?.asrModel?.ifBlank { ap.type.defaultAsrModel }.orEmpty()
+        if (curAsr.isNotBlank()) {
+            c.addView(FormUi.divider(this))
+            c.addView(
+                FormUi.linkRow(this, getString(R.string.pref_voice_model), curAsr) {
+                    val opts = when (ap?.type) {
+                        ProviderType.SILICON -> listOf(
+                            "FunAudioLLM/SenseVoiceSmall",
+                            "TeleAI/TeleSpeechASR"
+                        )
+                        ProviderType.ZHIPU -> listOf("glm-asr-2512")
+                        else -> listOf(curAsr)
+                    }
+                    val checked = opts.indexOf(curAsr).coerceAtLeast(0)
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.pref_voice_model)
+                        .setSingleChoiceItems(opts.toTypedArray(), checked) { d, which ->
+                            ap?.let { Prefs.upsertProvider(it.copy(asrModel = opts[which])) }
+                            renderAi()
+                            d.dismiss()
+                        }
+                        .show()
+                }
+            )
+        }
         c.addView(FormUi.divider(this))
         c.addView(
             FormUi.switchRow(

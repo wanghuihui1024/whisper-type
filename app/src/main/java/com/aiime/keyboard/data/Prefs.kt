@@ -174,6 +174,16 @@ object Prefs {
         get() = sp.getString("voice_translate_target", "英语") ?: "英语"
         set(v) = sp.edit().putString("voice_translate_target", v).apply()
 
+    /** 语音识别语言/方言；auto 表示交给模型自动判断，其它值为 ISO 码（zh/yue/en…） */
+    var voiceLanguage: String
+        get() = sp.getString("voice_language", "auto") ?: "auto"
+        set(v) = sp.edit().putString("voice_language", v).apply()
+
+    /** 语音识别后是否给出 AI 纠错候选（可点选替换） */
+    var voiceFixSuggest: Boolean
+        get() = sp.getBoolean("voice_fix_suggest", true)
+        set(v) = sp.edit().putBoolean("voice_fix_suggest", v).apply()
+
     /** 自定义短语的原始 JSON，具体结构由 PhraseStore 负责解析 */
     var phrasesRaw: String
         get() = sp.getString("phrases", "") ?: ""
