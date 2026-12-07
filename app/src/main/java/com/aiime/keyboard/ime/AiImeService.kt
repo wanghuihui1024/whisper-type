@@ -108,6 +108,14 @@ class AiImeService : InputMethodService() {
     private var hwView: HandwritingView? = null
     private var hwRecognizing = false
     private var hwButton: TextView? = null
+    private var askPane: android.widget.FrameLayout? = null
+    private var askQuestionView: TextView? = null
+    private var askAnswerView: TextView? = null
+    private var askInsertRow: LinearLayout? = null
+    private val askBuffer = StringBuilder()
+    private var askAnswerText: String = ""
+    private var askBusy = false
+    private var askMode = false
     private var candidateBar: LinearLayout? = null
     private var preeditView: TextView? = null
     private var candidateRow: LinearLayout? = null
@@ -190,6 +198,7 @@ class AiImeService : InputMethodService() {
         b.root.post { updateContextBar(); updateAccountBar() }
         setupCandidateBar(b)
         setupHandwritingPanel(b)
+        setupAskPanel(b)
         renderKeyboard()
         updateMode()
         showPlaceholder(getString(R.string.kb_need_context))
@@ -1079,6 +1088,14 @@ class AiImeService : InputMethodService() {
             }
             KeyAction.Delete -> deleteBackward()
             KeyAction.Enter -> {
+                if (askMode) {
+                    if (RimeEngine.isComposing()) {
+                        RimeEngine.commitComposition()
+                        RimeEngine.takeCommit()?.let { commit(it) }
+                    }
+                    sendAskQuestion()
+                    return
+                }
                 if (RimeEngine.isComposing()) {
                     RimeEngine.commitComposition()
                     RimeEngine.takeCommit()?.let { commit(it) }
@@ -1151,6 +1168,11 @@ class AiImeService : InputMethodService() {
     }
 
     private fun commit(text: String) {
+        if (askMode) {
+            askBuffer.append(text)
+            renderAskPanel()
+            return
+        }
         currentInputConnection?.commitText(text, 1)
         // 记录可撤销内容：太短的不值得记，长按删除也能删
         if (text.isNotEmpty() && !text.all { it.isWhitespace() }) {
@@ -1250,6 +1272,13 @@ class AiImeService : InputMethodService() {
 
     private fun deleteBackward() {
         countDeleteForHint()
+        if (askMode && !RimeEngine.isComposing()) {
+            if (askBuffer.isNotEmpty()) {
+                askBuffer.deleteCharAt(askBuffer.length - 1)
+                renderAskPanel()
+            }
+            return
+        }
         val ic = currentInputConnection ?: return
         if (chinese && RimeEngine.isReady && RimeEngine.isComposing()) {
             RimeEngine.input(RimeEngine.KEY_BACKSPACE)
@@ -1494,6 +1523,172 @@ class AiImeService : InputMethodService() {
     fun debugOpenTools() {
         showEditTools()
     }
+
+    /** 仅调试用：直接打开问 AI 面板。 */
+    fun debugOpenAsk() {
+        openAskPanel()
+    }
+
+    // region 问 AI 面板（输入框放在键盘里，不弹对话框）
+
+    private fun setupAskPanel(b: ViewKeyboardBinding) {
+        val pane = android.widget.FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            visibility = View.GONE
+            setBackgroundColor(ContextCompat.getColor(this@AiImeService, R.color.surface))
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+
+        column.addView(
+            panelText(getString(R.string.ask_ai_dialog_hint), R.color.muted, 11f).apply {
+                setPadding(0, 0, 0, dp(6))
+            }
+        )
+
+        val question = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            setBackgroundResource(R.drawable.bg_hw_area)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            minHeight = dp(40)
+            maxLines = 3
+        }
+        column.addView(question)
+
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        buttons.addView(hwButton(getString(R.string.hw_clear)) {
+            askBuffer.clear()
+            renderAskPanel()
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        buttons.addView(hwButton(getString(R.string.hw_close)) {
+            closeAskPanel()
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        buttons.addView(hwButton(getString(R.string.ask_ai_send), accent = true) {
+            sendAskQuestion()
+        }, LinearLayout.LayoutParams(0, dp(36), 1.6f))
+        column.addView(buttons)
+
+        val answer = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            setPadding(dp(2), dp(8), dp(2), dp(2))
+            visibility = View.GONE
+        }
+        column.addView(answer)
+
+        val insertRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+        }
+        insertRow.addView(hwButton(getString(R.string.ask_ai_insert), accent = true) {
+            val text = askAnswerText
+            if (text.isNotBlank()) {
+                val ic = currentInputConnection
+                closeAskPanel()
+                ic?.commitText(text, 1)
+            }
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        column.addView(insertRow)
+
+        pane.addView(column)
+        askPane = pane
+        askQuestionView = question
+        askAnswerView = answer
+        askInsertRow = insertRow
+
+        val idx = b.kbColumn.indexOfChild(b.keyboardPane)
+        b.kbColumn.addView(pane, if (idx >= 0) idx else b.kbColumn.childCount)
+    }
+
+    private fun openAskPanel() {
+        val b = binding ?: return
+        val pane = askPane ?: return
+        askMode = true
+        askBuffer.clear()
+        askAnswerText = ""
+        askBusy = false
+        renderAskPanel()
+        pane.visibility = View.VISIBLE
+        // 键盘要留着：面板自己不能打字，用户还得用下面的键盘输入问题
+        RimeEngine.clearComposition()
+        refreshCandidates()
+    }
+
+    private fun closeAskPanel() {
+        askMode = false
+        askBuffer.clear()
+        askPane?.visibility = View.GONE
+        // 面板里可能留下了未上屏的组合串，收起时一并清掉
+        RimeEngine.clearComposition()
+        refreshCandidates()
+    }
+
+    private fun renderAskPanel() {
+        askQuestionView?.text =
+            if (askBuffer.isEmpty()) getString(R.string.ask_ai_hint) else askBuffer.toString()
+        askQuestionView?.setTextColor(
+            ContextCompat.getColor(
+                this@AiImeService,
+                if (askBuffer.isEmpty()) R.color.muted else R.color.on_surface
+            )
+        )
+        val hasAnswer = askAnswerText.isNotBlank()
+        askAnswerView?.visibility = if (askBusy || hasAnswer) View.VISIBLE else View.GONE
+        askAnswerView?.text = when {
+            askBusy -> getString(R.string.ask_ai_thinking)
+            hasAnswer -> askAnswerText
+            else -> ""
+        }
+        askInsertRow?.visibility = if (hasAnswer) View.VISIBLE else View.GONE
+    }
+
+    private fun sendAskQuestion() {
+        if (askBusy) return
+        val q = askBuffer.toString().trim()
+        if (q.isEmpty()) {
+            toast(getString(R.string.hw_empty))
+            return
+        }
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) {
+            toast(getString(R.string.voice_need_provider))
+            return
+        }
+        askBusy = true
+        askAnswerText = ""
+        renderAskPanel()
+        scope.launch {
+            val answer = withContext(Dispatchers.IO) {
+                runCatching {
+                    AiClient.chat(
+                        provider,
+                        "你是中文助手，回答简洁明确，不要客套话。",
+                        q,
+                        maxTokens = 500,
+                        temperature = 0.6
+                    ).trim()
+                }.getOrNull()
+            }
+            askBusy = false
+            if (answer.isNullOrBlank()) {
+                toast(getString(R.string.voice_failed))
+            } else {
+                askAnswerText = answer
+            }
+            renderAskPanel()
+        }
+    }
+
+    // endregion
 
     // region 手写
 
@@ -1980,7 +2175,7 @@ class AiImeService : InputMethodService() {
         }
         askRow.addView(toolButton(getString(R.string.ask_ai_entry)) {
             closePanel()
-            handler.postDelayed({ showAskAi() }, 350)
+            handler.postDelayed({ openAskPanel() }, 350)
         })
         b.panelContent.addView(askRow)
         b.panelContent.addView(

@@ -13,6 +13,7 @@
             <intent-filter>
                 <action android:name="com.aiime.keyboard.DEBUG_HANDWRITING" />
                 <action android:name="com.aiime.keyboard.DEBUG_TOOLS" />
+                <action android:name="com.aiime.keyboard.DEBUG_ASK" />
             </intent-filter>
         </receiver>
     </application>

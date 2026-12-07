@@ -29,14 +29,23 @@ android {
         if (project.hasProperty("devSuffix")) applicationIdSuffix = ".dev"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        // 发版只改这两个数字：versionCode 必须递增，否则老版本收不到更新提示
+        versionCode = 2
+        versionName = "1.1.0"
         resourceConfigurations += listOf("zh", "en")
 
         // 默认 AI 通道：建议指向自建转发代理（Key 存代理侧），而不是把厂商 Key 打进 APK
         buildConfigField("String", "AI_BUILTIN_KEY", "\"${cfg("AI_BUILTIN_KEY")}\"")
         buildConfigField("String", "AI_BUILTIN_BASE", "\"${cfg("AI_BUILTIN_BASE")}\"")
         buildConfigField("String", "AI_BUILTIN_MODEL", "\"${cfg("AI_BUILTIN_MODEL")}\"")
+
+        // 版本清单地址（JSON）。留空则关闭自动检查；可在 local.properties 覆盖：
+        // UPDATE_MANIFEST_URL=https://your.host/aiime/update.json
+        buildConfigField(
+            "String",
+            "UPDATE_MANIFEST_URL",
+            "\"${cfg("UPDATE_MANIFEST_URL", "https://gitee.com/junjie2048/whisper-type/raw/master/update.json")}\""
+        )
     }
 
     buildTypes {

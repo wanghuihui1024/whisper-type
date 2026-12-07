@@ -250,4 +250,18 @@ object Prefs {
     var rimeSelfTestDone: Boolean
         get() = sp.getBoolean(KEY_SELFTEST, false)
         set(v) = sp.edit().putBoolean(KEY_SELFTEST, v).apply()
+
+    // region 版本更新
+
+    /** 上次检查更新的时间戳，用来做节流（默认 12 小时一次）。 */
+    var updateLastCheck: Long
+        get() = sp.getLong("update_last_check", 0L)
+        set(v) = sp.edit().putLong("update_last_check", v).apply()
+
+    /** 用户点了「稍后再说」的版本号，同一版本不再反复弹窗。 */
+    var updateSkippedVersion: String
+        get() = sp.getString("update_skipped_version", "") ?: ""
+        set(v) = sp.edit().putString("update_skipped_version", v).apply()
+
+    // endregion
 }

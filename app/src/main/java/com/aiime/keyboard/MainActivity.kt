@@ -39,11 +39,15 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
         const val REQ_MIC = 1001
+
+        /** 自动检查节流：12 小时内只查一次，避免每次回前台都发请求 */
+        const val UPDATE_CHECK_INTERVAL = 12 * 60 * 60 * 1000L
     }
 
     private lateinit var binding: ActivityMainBinding
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var refreshing = false
+    private var checkingUpdate = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,6 +116,8 @@ class MainActivity : AppCompatActivity() {
         renderPrefs()
         refreshAccounts()
         loadStatus()
+        UpdatePrompt.resumePendingInstall(this)
+        maybeCheckUpdate()
     }
 
     override fun onDestroy() {
@@ -173,6 +179,30 @@ class MainActivity : AppCompatActivity() {
         if (opened) return
         val list = runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }.isSuccess
         if (!list) runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
+
+    // endregion
+
+    // region 版本更新
+
+    /** 回前台时静默检查：12 小时一次，发现新版本才弹窗。 */
+    private fun maybeCheckUpdate() {
+        if (checkingUpdate) return
+        if (Updater.manifestUrl().isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (now - Prefs.updateLastCheck < UPDATE_CHECK_INTERVAL) return
+        Prefs.updateLastCheck = now
+        checkingUpdate = true
+        scope.launch {
+            val info = withContext(Dispatchers.IO) {
+                runCatching { Updater.checkForUpdate() }.onFailure { Diag.d("update check failed: ${it.message}") }.getOrNull()
+            }
+            checkingUpdate = false
+            if (info == null) return@launch
+            if (info.displayName == Prefs.updateSkippedVersion) return@launch
+            if (isFinishing || isDestroyed) return@launch
+            UpdatePrompt.show(this@MainActivity, info)
+        }
     }
 
     // endregion
