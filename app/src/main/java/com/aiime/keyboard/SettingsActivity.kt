@@ -53,7 +53,7 @@ class SettingsActivity : AppCompatActivity() {
         const val SCHEMA_GROUP_OTHER = "其他"
 
         val SCHEMA_HINT = mapOf(
-            "luna_pinyin" to "全拼，键位就是标准拼音",
+            "luna_pinyin" to "26 键全拼，键位就是标准拼音",
             "double_pinyin" to "自然码键位，和搜狗双拼只差 ing 与 ü 两个键",
             "double_pinyin_sogou" to "搜狗键位：ing 在分号键，ü 在 Y 键",
             "double_pinyin_ziguang" to "紫光（华宇）键位",
@@ -65,8 +65,8 @@ class SettingsActivity : AppCompatActivity() {
             "wubi86" to "五笔字型 86 版，按字形拆字",
             "wubi98" to "五笔字型 98 版，字根做了调整",
             "wubi_pinyin" to "五笔 86 打不出来时按 ` 转拼音",
-            "t9_pinyin" to "九宫格：2-9 一格多字母，候选区显示拼音",
-            "t9_wubi" to "九宫格：2-9 键对应五笔字母，按数字选字"
+            "t9_pinyin" to "9 键：2-9 每格一组字母，候选区显示拼音",
+            "t9_wubi" to "9 键：2-9 对应五笔字母，按数字选字"
         )
     }
 

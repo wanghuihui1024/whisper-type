@@ -1,6 +1,6 @@
 schema:
   schema_id: luna_pinyin
-  name: 明月拼音
+  name: "26键"
   version: '0.31'
   author:
   - 佛振 <chen.sst@gmail.com>
