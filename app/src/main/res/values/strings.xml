@@ -236,4 +236,24 @@
     <string name="trouble_body">1) 确认当前输入法是「轻语输入法」\n2) 允许后台运行：应用信息 → 耗电管理/权限 → 允许后台运行、自启动\n3) 最近任务里给轻语加锁，避免被系统冻结\n4) 重启输入法：切换一次系统输入法再切回来\n\n多数国产系统（Flyme/EMUI/MIUI）会把第三方输入法冻结，冻结时点输入框就不会弹出键盘，表现正是「没有任何反应」。</string>
     <string name="trouble_ime_settings">去输入法设置</string>
     <string name="trouble_app_info">去应用信息</string>
+    <string name="hw_entry">手写</string>
+    <string name="hw_undo">撤销</string>
+    <string name="hw_clear">清空</string>
+    <string name="hw_recognize">识别</string>
+    <string name="hw_close">收起</string>
+    <string name="hw_hint">在白色区域手写，写完点识别</string>
+    <string name="hw_need_key">请先在 设置 → 手写输入 里填百度 API Key / Secret</string>
+    <string name="hw_recognizing">识别中…</string>
+    <string name="hw_empty">先写点什么再识别</string>
+    <string name="hw_failed">识别失败：%1$s</string>
+    <string name="settings_layout">键盘布局</string>
+    <string name="settings_layout_hint">九宫格会自动切换到九宫格拼音 / 九宫格五笔方案；切回全键盘恢复原来的方案。</string>
+    <string name="layout_qwerty">全键盘</string>
+    <string name="layout_t9">九宫格拼音</string>
+    <string name="layout_t9_wubi">九宫格五笔</string>
+    <string name="settings_handwriting">手写输入</string>
+    <string name="settings_handwriting_hint">用百度「手写文字识别」接口，需在百度智能云创建应用后填 API Key / Secret Key。</string>
+    <string name="hw_ak">API Key</string>
+    <string name="hw_sk">Secret Key</string>
+    <string name="hw_key_hint">粘贴后点确定</string>
 </resources>

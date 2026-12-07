@@ -36,6 +36,8 @@ class DebugInputActivity : AppCompatActivity() {
         setContentView(root)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
 
+        intent?.getStringExtra("layout")?.let { l -> com.aiime.keyboard.data.Prefs.keyboardLayout = l }
+
         intent?.getStringExtra("schema")?.let { id ->
             RimeEngine.prepareAsync(this) { ok ->
                 if (ok) {

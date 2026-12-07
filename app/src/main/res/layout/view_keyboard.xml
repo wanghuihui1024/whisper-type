@@ -65,6 +65,18 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_mic" />
 
+            <TextView
+                android:id="@+id/btnHandwriting"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:layout_marginEnd="6dp"
+                android:gravity="center"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="@string/hw_entry"
+                android:textColor="@color/muted"
+                android:textSize="12sp" />
+
             <ImageView
                 android:id="@+id/btnSettings"
                 android:layout_width="28dp"

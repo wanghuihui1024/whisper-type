@@ -5,6 +5,8 @@ config_version: '0.50'
 
 schema_list:
   - schema: luna_pinyin
+  - schema: t9_pinyin
+  - schema: t9_wubi
   - schema: double_pinyin
   - schema: double_pinyin_flypy
   - schema: double_pinyin_mspy

@@ -34,6 +34,7 @@ import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.ai.AiException
 import com.aiime.keyboard.ai.PredictEngine
 import com.aiime.keyboard.ai.AsrClient
+import com.aiime.keyboard.ai.BaiduOcr
 import com.aiime.keyboard.ai.ReplyEngine
 import com.aiime.keyboard.ai.VoiceRecorder
 import com.aiime.keyboard.context.ScreenContext
@@ -44,6 +45,7 @@ import com.aiime.keyboard.data.Phrase
 import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
+import com.aiime.keyboard.ui.HandwritingView
 import com.aiime.keyboard.rime.RimeEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +86,7 @@ class AiImeService : InputMethodService() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var page: Page = Page.LETTERS
+    private var layout: String = Prefs.LAYOUT_QWERTY
     private var shift = false
     private var chinese = true
     private var keyboardVisible = false
@@ -97,6 +100,9 @@ class AiImeService : InputMethodService() {
     /** 左下角是否正显示分号（组合态）；用于避免每次都重建键盘 */
     private var semiSlotActive = false
 
+    private var hwPane: android.widget.FrameLayout? = null
+    private var hwView: HandwritingView? = null
+    private var hwRecognizing = false
     private var candidateBar: LinearLayout? = null
     private var preeditView: TextView? = null
     private var candidateRow: LinearLayout? = null
@@ -172,8 +178,10 @@ class AiImeService : InputMethodService() {
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
         b.btnVoice.setOnClickListener { toggleVoiceInput() }
+        b.btnHandwriting.setOnClickListener { toggleHandwriting() }
         b.root.post { updateContextBar(); updateAccountBar() }
         setupCandidateBar(b)
+        setupHandwritingPanel(b)
         renderKeyboard()
         updateMode()
         showPlaceholder(getString(R.string.kb_need_context))
@@ -210,6 +218,8 @@ class AiImeService : InputMethodService() {
         // 默认进字母键盘：打开输入框第一诉求是打字，AI 建议按需切换
         keyboardVisible = true
         chinese = Prefs.chineseMode
+        layout = Prefs.keyboardLayout
+        applyLayoutSchema()
         RimeEngine.prepareAsync(this) { refreshCandidates() }
         ScreenContextStore.listener = { ctx -> onContextChanged(ctx) }
         renderKeyboard()
@@ -590,14 +600,14 @@ class AiImeService : InputMethodService() {
         b.keyboardPane.removeAllViews()
         deleteKeyView = null
         val rows = when (page) {
-            Page.LETTERS -> letterRows()
+            Page.LETTERS -> if (layout == Prefs.LAYOUT_QWERTY) letterRows() else t9Rows()
             Page.SYMBOLS -> symbolRows()
             Page.SYMBOLS2 -> symbolRows2()
             Page.SYMBOLS3 -> symbolRows3()
             Page.SYMBOLS4 -> symbolRows4()
             Page.EMOJI -> emojiRows()
         }
-        val rowHeight = dp(keyRowHeightDp)
+        val rowHeight = dp(if (page == Page.LETTERS && layout != Prefs.LAYOUT_QWERTY) 52 else keyRowHeightDp)
         rows.forEach { spec ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -811,6 +821,64 @@ class AiImeService : InputMethodService() {
     private fun isMultiline(): Boolean {
         val type = currentInputEditorInfo?.inputType ?: return false
         return type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
+    }
+
+    /** 九宫格：2-9 每键对应一组字母，按键直接喂数字码给 Rime 的 t9_pinyin / t9_wubi 方案。 */
+    private fun t9Rows(): List<RowSpec> {
+        fun digitKey(digit: String, letters: String, size: Float = 15f): KeySpec {
+            val label = if (letters.isEmpty()) digit else "$digit\n$letters"
+            return KeySpec(label, 1f, KeyAction.Text(digit), textSize = size)
+        }
+        return listOf(
+            RowSpec(listOf(
+                KeySpec("，", 1f, KeyAction.Text(","), textSize = 18f),
+                digitKey("2", "ABC"),
+                digitKey("3", "DEF")
+            )),
+            RowSpec(listOf(
+                digitKey("4", "GHI"),
+                digitKey("5", "JKL"),
+                digitKey("6", "MNO")
+            )),
+            RowSpec(listOf(
+                digitKey("7", "PQRS"),
+                digitKey("8", "TUV"),
+                digitKey("9", "WXYZ")
+            )),
+            RowSpec(listOf(
+                KeySpec(
+                    if (chinese) getString(R.string.key_chinese) else getString(R.string.key_english),
+                    1f, KeyAction.ToggleChinese, highlight = chinese, textSize = 13f
+                ),
+                KeySpec("空格", 1f, KeyAction.Space, textSize = 13f),
+                KeySpec("⌫", 1f, KeyAction.Delete, textSize = 17f)
+            )),
+            RowSpec(listOf(
+                KeySpec("123", 1f, KeyAction.ToSymbols, textSize = 13f),
+                KeySpec(".", 1f, KeyAction.Text("."), textSize = 18f),
+                KeySpec(enterLabel(), 1f, KeyAction.Enter, accent = true, textSize = 13f)
+            ))
+        )
+    }
+
+    /** 九宫格对应的 Rime 方案；切回全键盘时恢复用户原来的方案。 */
+    private fun applyLayoutSchema() {
+        if (!RimeEngine.isReady) return
+        val current = RimeEngine.currentSchema()
+        when (layout) {
+            Prefs.LAYOUT_T9 -> if (current != "t9_pinyin") {
+                if (!current.startsWith("t9")) Prefs.schemaBeforeT9 = current
+                RimeEngine.selectSchema("t9_pinyin")
+            }
+            Prefs.LAYOUT_T9_WUBI -> if (current != "t9_wubi") {
+                if (!current.startsWith("t9")) Prefs.schemaBeforeT9 = current
+                RimeEngine.selectSchema("t9_wubi")
+            }
+            else -> if (current.startsWith("t9")) {
+                val back = Prefs.schemaBeforeT9
+                RimeEngine.selectSchema(if (back.startsWith("t9") || back.isEmpty()) Prefs.DEFAULT_SCHEMA else back)
+            }
+        }
     }
 
     private fun letterRows(): List<RowSpec> = listOf(
@@ -1388,6 +1456,136 @@ class AiImeService : InputMethodService() {
             setPadding(0, dp(9), 0, 0)
         })
         b.suggestList.addView(card)
+    }
+
+    // endregion
+
+    // region 手写
+
+    private fun setupHandwritingPanel(b: ViewKeyboardBinding) {
+        val pane = android.widget.FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            visibility = View.GONE
+            setBackgroundColor(ContextCompat.getColor(this@AiImeService, R.color.surface))
+        }
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        val hint = TextView(this).apply {
+            text = getString(R.string.hw_hint)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setPadding(dp(12), dp(6), dp(12), dp(2))
+        }
+        val canvas = HandwritingView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(190)
+            )
+            onStrokesChanged = { }
+        }
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(6), dp(8), 0)
+        }
+        buttons.addView(hwButton(getString(R.string.hw_undo)) {
+            canvas.undo()
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        buttons.addView(hwButton(getString(R.string.hw_clear)) {
+            canvas.clear()
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        buttons.addView(hwButton(getString(R.string.hw_close)) {
+            toggleHandwriting(false)
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        buttons.addView(hwButton(getString(R.string.hw_recognize), accent = true) {
+            recognizeHandwriting()
+        }, LinearLayout.LayoutParams(0, dp(36), 1.6f))
+
+        column.addView(hint)
+        column.addView(canvas)
+        column.addView(buttons)
+        pane.addView(column, android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        ))
+
+        hwPane = pane
+        hwView = canvas
+        val idx = b.kbColumn.indexOfChild(b.keyboardPane)
+        b.kbColumn.addView(pane, if (idx >= 0) idx else b.kbColumn.childCount)
+    }
+
+    private fun hwButton(label: String, accent: Boolean = false, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            gravity = Gravity.CENTER
+            setTextColor(
+                ContextCompat.getColor(
+                    this@AiImeService,
+                    if (accent) R.color.on_accent else R.color.on_surface
+                )
+            )
+            setBackgroundResource(if (accent) R.drawable.bg_key_accent else R.drawable.bg_key)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            }
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onClick()
+            }
+        }
+
+    private fun toggleHandwriting(show: Boolean = hwPane?.visibility != View.VISIBLE) {
+        val b = binding ?: return
+        val pane = hwPane ?: return
+        pane.visibility = if (show) View.VISIBLE else View.GONE
+        b.keyboardPane.visibility = if (show) View.GONE else View.VISIBLE
+        if (show) {
+            candidateBar?.visibility = View.GONE
+            hwView?.clear()
+        } else {
+            refreshCandidates()
+        }
+    }
+
+    private fun recognizeHandwriting() {
+        val canvas = hwView ?: return
+        if (hwRecognizing) return
+        if (canvas.isEmpty()) {
+            toast(getString(R.string.hw_empty))
+            return
+        }
+        val ak = Prefs.handwritingAk
+        val sk = Prefs.handwritingSk
+        if (ak.isBlank() || sk.isBlank()) {
+            toast(getString(R.string.hw_need_key))
+            return
+        }
+        hwRecognizing = true
+        toast(getString(R.string.hw_recognizing))
+        val bitmap = canvas.exportBitmap()
+        scope.launch {
+            val result = runCatching { BaiduOcr.recognize(ak, sk, bitmap) }
+            hwRecognizing = false
+            result.onSuccess { text ->
+                if (text.isBlank()) {
+                    toast(getString(R.string.hw_failed, "没识别出文字"))
+                    return@onSuccess
+                }
+                commit(text)
+                canvas.clear()
+                toggleHandwriting(false)
+            }.onFailure { e ->
+                Diag.e("handwriting failed", e)
+                toast(getString(R.string.hw_failed, e.message ?: "未知错误"))
+            }
+        }
     }
 
     // endregion

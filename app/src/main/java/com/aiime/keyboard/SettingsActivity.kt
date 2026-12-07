@@ -77,6 +77,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         renderModel()
         renderScheme()
+        renderHandwriting()
         renderAi()
         renderPredict()
         renderContext()
@@ -231,6 +232,30 @@ class SettingsActivity : AppCompatActivity() {
             }
         )
         c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.optionRow(
+                this,
+                getString(R.string.settings_layout),
+                listOf(
+                    getString(R.string.layout_qwerty),
+                    getString(R.string.layout_t9),
+                    getString(R.string.layout_t9_wubi)
+                ),
+                when (Prefs.keyboardLayout) {
+                    Prefs.LAYOUT_T9 -> 1
+                    Prefs.LAYOUT_T9_WUBI -> 2
+                    else -> 0
+                }
+            ) { index ->
+                Prefs.keyboardLayout = when (index) {
+                    1 -> Prefs.LAYOUT_T9
+                    2 -> Prefs.LAYOUT_T9_WUBI
+                    else -> Prefs.LAYOUT_QWERTY
+                }
+                renderScheme()
+            }
+        )
+        c.addView(FormUi.divider(this))
 
         val schemas = RimeEngine.schemas()
         if (schemas.isEmpty()) {
@@ -341,6 +366,20 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun renderHandwriting() {
+        val c = binding.hwCard
+        c.removeAllViews()
+        c.addView(FormUi.textRow(this, getString(R.string.hw_ak), Prefs.handwritingAk) {
+            Prefs.handwritingAk = it
+            renderHandwriting()
+        })
+        c.addView(FormUi.divider(this))
+        c.addView(FormUi.textRow(this, getString(R.string.hw_sk), Prefs.handwritingSk) {
+            Prefs.handwritingSk = it
+            renderHandwriting()
+        })
     }
 
     private fun renderAi() {

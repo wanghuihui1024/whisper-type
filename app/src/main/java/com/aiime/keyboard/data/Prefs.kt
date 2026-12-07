@@ -32,11 +32,18 @@ object Prefs {
     private const val KEY_RIME_SCHEMA = "rime_schema"
     private const val KEY_RIME_ASSETS = "rime_assets_version"
     private const val KEY_SELFTEST = "rime_selftest_done"
+    private const val KEY_LAYOUT = "keyboard_layout"
+    private const val KEY_OCR_AK = "handwriting_ak"
+    private const val KEY_OCR_SK = "handwriting_sk"
+    private const val KEY_SCHEMA_BEFORE_T9 = "schema_before_t9"
 
     val TONES = listOf("自然", "简洁", "热情", "幽默")
     val COUNTS = listOf(2, 3, 4)
 
     const val DEFAULT_SCHEMA = "luna_pinyin"
+    const val LAYOUT_QWERTY = "qwerty"
+    const val LAYOUT_T9 = "t9"
+    const val LAYOUT_T9_WUBI = "t9_wubi"
 
     private lateinit var sp: SharedPreferences
 
@@ -219,6 +226,25 @@ object Prefs {
     var rimeAssetVersion: Int
         get() = sp.getInt(KEY_RIME_ASSETS, 0)
         set(v) = sp.edit().putInt(KEY_RIME_ASSETS, v).apply()
+
+    /** 键盘布局：qwerty / t9（拼音九宫格）/ t9_wubi（五笔九宫格）。 */
+    var keyboardLayout: String
+        get() = sp.getString(KEY_LAYOUT, LAYOUT_QWERTY) ?: LAYOUT_QWERTY
+        set(v) = sp.edit().putString(KEY_LAYOUT, v).apply()
+
+    /** 切到九宫格前的全键盘方案，切回来时恢复。 */
+    var schemaBeforeT9: String
+        get() = sp.getString(KEY_SCHEMA_BEFORE_T9, DEFAULT_SCHEMA) ?: DEFAULT_SCHEMA
+        set(v) = sp.edit().putString(KEY_SCHEMA_BEFORE_T9, v).apply()
+
+    /** 百度手写识别 API Key / Secret Key。 */
+    var handwritingAk: String
+        get() = sp.getString(KEY_OCR_AK, "") ?: ""
+        set(v) = sp.edit().putString(KEY_OCR_AK, v).apply()
+
+    var handwritingSk: String
+        get() = sp.getString(KEY_OCR_SK, "") ?: ""
+        set(v) = sp.edit().putString(KEY_OCR_SK, v).apply()
 
     /** debug 自测只跑一次，避免每次启动都改动用户方案与词频。 */
     var rimeSelfTestDone: Boolean
