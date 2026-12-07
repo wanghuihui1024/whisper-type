@@ -866,10 +866,21 @@ class AiImeService : InputMethodService() {
         )
     }
 
+    /** 设置页改了布局/方案后，下一次刷新立刻跟上，不用等重新弹键盘。 */
+    private fun syncLayoutIfNeeded() {
+        val want = Prefs.keyboardLayout
+        if (want == layout) return
+        Diag.d("layout changed $layout -> $want")
+        layout = want
+        applyLayoutSchema()
+        renderKeyboard()
+    }
+
     /** 九宫格对应的 Rime 方案；切回全键盘时恢复用户原来的方案。 */
     private fun applyLayoutSchema() {
         if (!RimeEngine.isReady) return
         val current = RimeEngine.currentSchema()
+        Diag.d("applyLayoutSchema layout=$layout current=$current")
         when (layout) {
             Prefs.LAYOUT_T9 -> if (current != "t9_pinyin") {
                 if (!current.startsWith("t9")) Prefs.schemaBeforeT9 = current
@@ -2187,6 +2198,8 @@ class AiImeService : InputMethodService() {
                 isClickable = true
                 setOnClickListener {
                     RimeEngine.selectSchema(id)
+                    // 方案可能把布局带成全键盘（例如从九宫格切到双拼），立刻跟进
+                    layout = Prefs.keyboardLayout
                     closePanel()
                     renderKeyboard()
                     refreshCandidates()

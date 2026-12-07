@@ -217,8 +217,14 @@ object RimeEngine {
     fun selectSchema(id: String): Boolean {
         if (!isReady) return false
         val ok = runCatching { Rime.selectRimeSchema(id) }.getOrDefault(false)
+        Diag.d("selectSchema $id ok=$ok layout=${Prefs.keyboardLayout}")
         if (ok) {
             Prefs.rimeSchema = id
+            // 选了非九宫格方案，说明用户要的是全键盘能力（双拼等没有九键变体），
+            // 布局跟着退回全键盘，否则 onStartInputView 里的 applyLayoutSchema 会把他选的方案顶掉
+            if (!id.startsWith("t9") && Prefs.keyboardLayout != Prefs.LAYOUT_QWERTY) {
+                Prefs.keyboardLayout = Prefs.LAYOUT_QWERTY
+            }
             Rime.setRimeOption("ascii_mode", !Prefs.chineseMode)
         }
         return ok
