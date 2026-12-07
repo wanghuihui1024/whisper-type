@@ -32,6 +32,7 @@ class SettingsActivity : AppCompatActivity() {
         /** 展示顺序：全拼 → 双拼 → 五笔；不在表里的方案排在后面。 */
         val SCHEMA_ORDER = listOf(
             "luna_pinyin",
+            "t9_pinyin",
             "double_pinyin",
             "double_pinyin_ziguang",
             "double_pinyin_flypy",
@@ -41,7 +42,8 @@ class SettingsActivity : AppCompatActivity() {
             "double_pinyin_st",
             "wubi86",
             "wubi98",
-            "wubi_pinyin"
+            "wubi_pinyin",
+            "t9_wubi"
         )
 
         const val SCHEMA_GROUP_PINYIN = "全拼"
@@ -60,7 +62,9 @@ class SettingsActivity : AppCompatActivity() {
             "double_pinyin_st" to "四通键位",
             "wubi86" to "五笔字型 86 版，按字形拆字",
             "wubi98" to "五笔字型 98 版，字根做了调整",
-            "wubi_pinyin" to "五笔 86 打不出来时按 ` 转拼音"
+            "wubi_pinyin" to "五笔 86 打不出来时按 ` 转拼音",
+            "t9_pinyin" to "九宫格：2-9 一格多字母，候选区显示拼音",
+            "t9_wubi" to "九宫格：2-9 键对应五笔字母，按数字选字"
         )
     }
 
@@ -232,30 +236,6 @@ class SettingsActivity : AppCompatActivity() {
             }
         )
         c.addView(FormUi.divider(this))
-        c.addView(
-            FormUi.optionRow(
-                this,
-                getString(R.string.settings_layout),
-                listOf(
-                    getString(R.string.layout_qwerty),
-                    getString(R.string.layout_t9),
-                    getString(R.string.layout_t9_wubi)
-                ),
-                when (Prefs.keyboardLayout) {
-                    Prefs.LAYOUT_T9 -> 1
-                    Prefs.LAYOUT_T9_WUBI -> 2
-                    else -> 0
-                }
-            ) { index ->
-                Prefs.keyboardLayout = when (index) {
-                    1 -> Prefs.LAYOUT_T9
-                    2 -> Prefs.LAYOUT_T9_WUBI
-                    else -> Prefs.LAYOUT_QWERTY
-                }
-                renderScheme()
-            }
-        )
-        c.addView(FormUi.divider(this))
 
         val schemas = RimeEngine.schemas()
         if (schemas.isEmpty()) {
@@ -314,10 +294,15 @@ class SettingsActivity : AppCompatActivity() {
                         SCHEMA_HINT[id] ?: id,
                         id == current
                     ) {
+                        val previous = RimeEngine.currentSchema()
                         if (!RimeEngine.selectSchema(id)) {
                             toast(getString(R.string.scheme_loading))
                             return@choiceRow
                         }
+                        if (id.startsWith("t9") && !previous.startsWith("t9") && previous.isNotEmpty()) {
+                            Prefs.schemaBeforeT9 = previous
+                        }
+                        applyLayoutForSchema(id)
                         Prefs.rimeSchema = id
                         renderScheme()
                         toast(getString(R.string.scheme_switched_toast, name))
@@ -329,9 +314,20 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun groupOf(id: String): String = when {
         id.startsWith("double_pinyin") -> SCHEMA_GROUP_SHUANGPIN
+        id == "t9_pinyin" -> SCHEMA_GROUP_PINYIN
+        id == "t9_wubi" -> SCHEMA_GROUP_WUBI
         id.startsWith("wubi") -> SCHEMA_GROUP_WUBI
         id == "luna_pinyin" -> SCHEMA_GROUP_PINYIN
         else -> SCHEMA_GROUP_OTHER
+    }
+
+    /** 方案决定布局：九宫格家族用九键，其它一律全键盘，避免两处设置互相顶。 */
+    private fun applyLayoutForSchema(id: String) {
+        Prefs.keyboardLayout = when (id) {
+            "t9_pinyin" -> Prefs.LAYOUT_T9
+            "t9_wubi" -> Prefs.LAYOUT_T9_WUBI
+            else -> Prefs.LAYOUT_QWERTY
+        }
     }
 
     /** 组标题：小字 + 数量 + 展开箭头，整行可点。 */

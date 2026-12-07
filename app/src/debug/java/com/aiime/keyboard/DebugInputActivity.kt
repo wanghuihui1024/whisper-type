@@ -36,6 +36,16 @@ class DebugInputActivity : AppCompatActivity() {
         setContentView(root)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
 
+        intent?.getStringExtra("chinese")?.let { v ->
+            val on = v == "1" || v == "true"
+            com.aiime.keyboard.data.Prefs.chineseMode = on
+            RimeEngine.setAscii(!on)
+        }
+
+        if (intent?.getStringExtra("open") == "settings") {
+            startActivity(android.content.Intent(this, SettingsActivity::class.java))
+        }
+
         intent?.getStringExtra("layout")?.let { l -> com.aiime.keyboard.data.Prefs.keyboardLayout = l }
 
         intent?.getStringExtra("schema")?.let { id ->
