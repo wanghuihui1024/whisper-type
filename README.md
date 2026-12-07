@@ -18,6 +18,7 @@ Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 
 | 设置入口 | 键盘右上角 `⚙` 随时进设置（换模型、换输入方案、调条数）；长按顶部模型名也能进 |
 | 中文输入（全拼 / 双拼 / 五笔） | ✅ 内置 Rime 引擎，11 个方案：全拼（明月拼音）、双拼 7 种（自然码/兼容搜狗、紫光、小鹤、微软、智能ABC、拼音加加、四通）、五笔 3 种（86、98、五笔·拼音混输）；**设置页「输入方案」按类型分组，可折叠**，键盘顶部有候选栏，`中/英` 键切换中英，长按 `中/英` 也能换方案 |
 | 键盘布局 | ✅ 全键盘 / 九宫格拼音 / 九宫格五笔（设置 → 键盘布局，自动切到对应 Rime 方案） |
+| 皮肤 / 明暗 | ✅ 4 款皮肤（晴空、墨玉、青竹、暖沙），每款自带白天 + 夜间两套配色；明暗可选「跟随系统 / 白天 / 夜间」，切换即时生效 |
 | 手写输入 | ✅ 键盘右上角「手写」，画完点识别；走百度手写 OCR，需在 设置 → 手写输入 填 API Key / Secret Key |
 | 版本更新 | ✅ 打开应用自动检查（12 小时一次），有新版弹窗显示更新说明 + 「立即更新」，应用内下载并拉起系统安装器；设置页可看当前版本、手动检查 |
 
@@ -57,9 +58,20 @@ app/src/main/java/com/aiime/keyboard/
 ├── ai/ReplyEngine.kt            提示词构建 + JSON 解析
 ├── data/Prefs.kt                账号/偏好存储（SharedPreferences）
 ├── data/Updater.kt              版本检查 / 下载 / 拉起安装器
+├── theme/Skin.kt                皮肤取色表：4 款皮肤 × 白天/夜间
+├── theme/SkinManager.kt         皮肤 + 明暗模式解析、变更通知（AppCompat 夜间模式同步）
+├── theme/SkinDrawables.kt       按皮肤现画键盘背景（按键 / 胶囊 / 卡片 / 圆角底板）
 ├── ui/UpdatePrompt.kt           新版本弹窗 + 下载进度
 └── ui/FormUi.kt                 表单行组件
 ```
+
+## 皮肤与明暗
+
+设置 → 外观：
+
+- **明暗模式**：跟随系统 / 白天 / 夜间。选白天或夜间会覆盖系统深浅色（`AppCompatDelegate`），设置页、键盘一起变。
+- **皮肤**：晴空（白底 + 标准蓝）、墨玉（纸感暖白 + 琥珀）、青竹（淡青绿 + 墨绿）、暖沙（米色 + 陶土橙）。每款都有白天、夜间两套配色，选择器里能用当前模式的配色预览。
+- 键盘所有颜色都从 `SkinManager.palette()` 取，不再读 `R.color.*`；换肤时输入法整块重建，候选栏、回复卡片、各面板一起换色。
 
 ## 调试
 
@@ -76,11 +88,13 @@ app/src/main/java/com/aiime/keyboard/
 
 ### 发版要给老用户推更新
 
-改 `versionCode` / `versionName` → 打包 → 上传 APK → 更新仓库根的 `update.json`（或用自己的清单地址），装过旧版的用户打开应用就会看到更新弹窗。清单字段、托管方式和本地联调见 [docs/UPDATE.md](docs/UPDATE.md)。
+改 `versionCode` / `versionName` → 打包 → 在 Gitee 建 Release（tag 如 `v1.1.1`，把 apk 作为附件上传），装过旧版的用户打开应用就会看到更新弹窗。版本取自 tag、说明取自发行版正文、安装包取自附件，不用维护额外清单。完整流程与常见问题见 [docs/UPDATE.md](docs/UPDATE.md)。
+
+> 前提：仓库必须公开，私有仓库的发行版接口对 App 返回 403。
 
 ```properties
-# local.properties（可选，覆盖编译进包的清单地址）
-UPDATE_MANIFEST_URL=https://your.host/aiime/update.json
+# local.properties（可选，覆盖编译进包的版本源；多个源用 ; 分隔）
+UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/你的账号/你的仓库/releases/latest
 ```
 
 ## 已知边界

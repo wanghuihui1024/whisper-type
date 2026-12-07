@@ -132,6 +132,11 @@
     <string name="edit_name_required">请填写显示名称</string>
     <string name="edit_key_required">请填写 API Key</string>
     <string name="edit_saved">已保存</string>
+    <string name="edit_get_key_action">打开 %1$s 官网，去注册 / 买 Key ›</string>
+    <string name="edit_get_key_note">官网 %1$s · 注册后充值，在控制台创建 Key，复制粘贴到上面</string>
+    <string name="vendor_open_site">官网 %1$s ›</string>
+    <string name="vendor_site_note">不知道去哪拿 Key？点卡片里的「官网」链接，注册后就能买或领免费额度</string>
+    <string name="toast_no_browser">没有找到可用的浏览器，没法打开链接</string>
 
     <string name="settings_title">设置</string>
     <string name="settings_ai">回复生成</string>
@@ -212,8 +217,20 @@
     <string name="settings_about">关于</string>
     <string name="settings_about_text">轻语输入法 1.1.0\n本地优先的 AI 输入法：无障碍读屏 + 大模型生成回复。\n内置 21 家模型服务商，全部走 OpenAI 兼容接口；装好即有默认通道，也可以换成自己的 Key。</string>
 
-    <string name="settings_scheme">输入方案</string>
-    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘左下角「中/英」快速切换。</string>
+    <!-- 外观：皮肤 + 明暗模式 -->
+    <string name="settings_appearance">外观</string>
+    <string name="settings_appearance_hint">皮肤直接决定键盘配色，白天、夜间各一套；选「跟随系统」时按系统深浅色自动切换。</string>
+    <string name="settings_theme_mode">明暗模式</string>
+    <string name="theme_mode_auto">跟随系统</string>
+    <string name="theme_mode_light">白天</string>
+    <string name="theme_mode_dark">夜间</string>
+    <string name="settings_skin">皮肤</string>
+    <string name="settings_skin_sub">键盘配色，白天 / 夜间成对出现</string>
+    <string name="skin_picker_title">选择皮肤</string>
+    <string name="skin_picker_note">点一下即时生效：键盘、候选栏、建议卡片一起换色。切换明暗模式可以预览同一款皮肤的另一种配色。</string>
+    <string name="skin_applied">已换成「%1$s」</string>
+
+    <string name="settings_scheme">输入方案</string>    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘左下角「中/英」快速切换。</string>
     <string name="scheme_chinese_mode">中文输入</string>
     <string name="scheme_chinese_mode_sub">关闭后键盘只打英文，中文用上面的建议卡片</string>
     <string name="scheme_loading">词库准备中…</string>
@@ -280,5 +297,6 @@
     <string name="update_checking">正在检查更新…</string>
     <string name="update_latest">已是最新版本（%1$s）</string>
     <string name="update_check_failed">检查更新失败：%1$s</string>
+    <string name="update_no_release">还没有正式发布的版本</string>
     <string name="update_no_source">当前版本未配置更新地址</string>
 </resources>

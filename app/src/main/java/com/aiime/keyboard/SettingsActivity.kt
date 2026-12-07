@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.graphics.drawable.GradientDrawable
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -21,6 +22,11 @@ import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.databinding.ActivitySettingsBinding
 import com.aiime.keyboard.rime.RimeEngine
+import com.aiime.keyboard.theme.Skin
+import com.aiime.keyboard.theme.SkinManager
+import com.aiime.keyboard.theme.SkinPalette
+import com.aiime.keyboard.theme.SkinDrawables
+import com.aiime.keyboard.theme.Skins
 import com.aiime.keyboard.ui.FormUi
 import com.aiime.keyboard.ui.UpdatePrompt
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -92,6 +98,7 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         renderModel()
+        renderAppearance()
         renderScheme()
         renderHandwriting()
         renderAi()
@@ -236,6 +243,184 @@ class SettingsActivity : AppCompatActivity() {
         })
         return row
     }
+
+    // endregion
+
+
+    // region 外观（皮肤 + 明暗模式）
+
+    private fun renderAppearance() {
+        val c = binding.themeCard
+        c.removeAllViews()
+
+        val selected = when (SkinManager.mode()) {
+            SkinManager.MODE_LIGHT -> 1
+            SkinManager.MODE_DARK -> 2
+            else -> 0
+        }
+        c.addView(
+            FormUi.optionRow(
+                this,
+                getString(R.string.settings_theme_mode),
+                listOf(
+                    getString(R.string.theme_mode_auto),
+                    getString(R.string.theme_mode_light),
+                    getString(R.string.theme_mode_dark)
+                ),
+                selected
+            ) { index ->
+                SkinManager.setMode(
+                    when (index) {
+                        1 -> SkinManager.MODE_LIGHT
+                        2 -> SkinManager.MODE_DARK
+                        else -> SkinManager.MODE_AUTO
+                    }
+                )
+                // 夜间模式由 AppCompat 接管，Activity 会自行重建；这里先把选中态刷对
+                renderAppearance()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(skinRow())
+    }
+
+    /** 皮肤行：左边一块小样，右边名字 + 当前模式，点开选择器。 */
+    private fun skinRow(): View {
+        val skin = SkinManager.skin()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(14), dp(12))
+            isClickable = true
+            setOnClickListener { showSkinPicker() }
+        }
+        row.addView(
+            skinPreview(skin),
+            LinearLayout.LayoutParams(dp(84), dp(56)).apply { marginEnd = dp(12) }
+        )
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(
+            FormUi.label(this@SettingsActivity, getString(R.string.settings_skin), 14f, R.color.on_surface)
+        )
+        column.addView(
+            FormUi.label(
+                this@SettingsActivity,
+                "${skin.name} · ${SkinManager.modeLabel(this@SettingsActivity)}",
+                11f,
+                R.color.muted
+            ).apply { setPadding(0, dp(3), 0, 0) }
+        )
+        row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(FormUi.label(this, "›", 20f, R.color.muted))
+        return row
+    }
+
+    private fun showSkinPicker() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(2))
+        }
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+        val current = SkinManager.skin().id
+
+        Skins.ALL.forEach { skin ->
+            val active = skin.id == current
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                setBackgroundResource(if (active) R.drawable.bg_row_selected else R.drawable.bg_card_click)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(6) }
+                isClickable = true
+                setOnClickListener {
+                    SkinManager.setSkin(skin.id)
+                    dialog?.dismiss()
+                    renderAppearance()
+                    toast(getString(R.string.skin_applied, skin.name))
+                }
+            }
+            row.addView(
+                skinPreview(skin),
+                LinearLayout.LayoutParams(dp(72), dp(48)).apply { marginEnd = dp(12) }
+            )
+            val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            column.addView(
+                FormUi.label(
+                    this@SettingsActivity,
+                    skin.name,
+                    14f,
+                    if (active) R.color.accent else R.color.on_surface
+                ).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD }
+            )
+            column.addView(
+                FormUi.label(this@SettingsActivity, skin.tagline, 11f, R.color.muted).apply {
+                    setPadding(0, dp(3), 0, 0)
+                }
+            )
+            row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(FormUi.label(this, if (active) "✓" else "", 15f, R.color.accent))
+            container.addView(row)
+        }
+        container.addView(
+            FormUi.label(this, getString(R.string.skin_picker_note), 11f, R.color.muted).apply {
+                setPadding(dp(10), dp(6), dp(10), dp(4))
+                setLineSpacing(dp(2).toFloat(), 1f)
+            }
+        )
+
+        dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.skin_picker_title)
+            .setView(ScrollView(this).apply { addView(container) })
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    /** 小样：顶上一条候选栏 + 两排按键，最后一格用强调色，配色一眼能看出来。 */
+    private fun skinPreview(skin: Skin): View {
+        val p: SkinPalette = skin.palette(SkinManager.isDark())
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = roundBg(p.surface, 10f, p.stroke)
+        }
+        box.addView(View(this).apply {
+            background = roundBg(p.surfaceVariant, 3f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(7)
+            )
+        })
+        repeat(2) { rowIndex ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                ).apply { topMargin = dp(4) }
+            }
+            repeat(4) { i ->
+                val accent = rowIndex == 1 && i == 3
+                row.addView(View(this).apply {
+                    background = roundBg(if (accent) p.accent else p.keyBg, 3f)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                        .apply { marginEnd = if (i == 3) 0 else dp(3) }
+                })
+            }
+            box.addView(row)
+        }
+        return box
+    }
+
+    private fun roundBg(color: Int, radiusDp: Float, stroke: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = dp(radiusDp.toInt()).toFloat()
+            setColor(color)
+            if (stroke != null) setStroke(1, stroke)
+        }
 
     // endregion
 
@@ -684,8 +869,12 @@ class SettingsActivity : AppCompatActivity() {
                     Prefs.updateLastCheck = System.currentTimeMillis()
                     UpdatePrompt.show(this@SettingsActivity, info)
                 }
-            }.onFailure {
-                toast(getString(R.string.update_check_failed, it.message ?: ""))
+            }.onFailure { e ->
+                if (e is Updater.NoReleaseException) {
+                    toast(getString(R.string.update_no_release))
+                } else {
+                    toast(getString(R.string.update_check_failed, e.message ?: ""))
+                }
             }
         }
     }

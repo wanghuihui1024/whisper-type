@@ -36,6 +36,12 @@ object Prefs {
     private const val KEY_OCR_AK = "handwriting_ak"
     private const val KEY_OCR_SK = "handwriting_sk"
     private const val KEY_SCHEMA_BEFORE_T9 = "schema_before_t9"
+    private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_SKIN_ID = "skin_id"
+
+    const val THEME_AUTO = "auto"
+    const val THEME_LIGHT = "light"
+    const val THEME_DARK = "dark"
 
     val TONES = listOf("自然", "简洁", "热情", "幽默")
     val COUNTS = listOf(2, 3, 4)
@@ -226,6 +232,16 @@ object Prefs {
     var rimeAssetVersion: Int
         get() = sp.getInt(KEY_RIME_ASSETS, 0)
         set(v) = sp.edit().putInt(KEY_RIME_ASSETS, v).apply()
+
+    /** 明暗模式：auto（跟随系统）/ light / dark。 */
+    var themeMode: String
+        get() = sp.getString(KEY_THEME_MODE, THEME_AUTO) ?: THEME_AUTO
+        set(v) = sp.edit().putString(KEY_THEME_MODE, v).apply()
+
+    /** 键盘皮肤 id，见 Skins.ALL；老用户默认 default，视觉与升级前一致。 */
+    var skinId: String
+        get() = sp.getString(KEY_SKIN_ID, "default") ?: "default"
+        set(v) = sp.edit().putString(KEY_SKIN_ID, v).apply()
 
     /** 键盘布局：qwerty / t9（拼音九宫格）/ t9_wubi（五笔九宫格）。 */
     var keyboardLayout: String
