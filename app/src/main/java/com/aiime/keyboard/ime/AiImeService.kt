@@ -249,6 +249,14 @@ class AiImeService : InputMethodService() {
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
+    /**
+     * 默认实现会看设备配置：只要系统认为接了硬件键盘（config.keyboard != NOKEYS），
+     * 就返回 false，于是 IMMS 认为"不需要软键盘"，点输入框什么都不会弹。
+     * 魅族等机型常上报一个幽灵 QWERTY 设备，表现就是第三方输入法完全不出现。
+     * 我们是功能键盘（AI 建议、语音、候选栏），必须始终显示。
+     */
+    override fun onEvaluateInputViewShown(): Boolean = true
+
     // region 语音输入（录音 + 云端 ASR，边说边出字）
 
     private val recorder = VoiceRecorder()
@@ -578,7 +586,7 @@ class AiImeService : InputMethodService() {
     // region 键盘绘制
 
     private fun renderKeyboard() {
-        val b = binding ?: return
+        val b = binding ?: run { Diag.e("renderKeyboard: binding=null"); return }
         b.keyboardPane.removeAllViews()
         deleteKeyView = null
         val rows = when (page) {
@@ -1032,6 +1040,10 @@ class AiImeService : InputMethodService() {
             committed != null -> commit(committed)
             !handled -> commit(text)
         }
+        Diag.d(
+            "onText '$text' ready=${RimeEngine.isReady} chinese=$chinese handled=$handled " +
+                "preedit='${RimeEngine.preedit()}' cands=${RimeEngine.composition()?.candidates?.size ?: -1}"
+        )
         refreshCandidates()
     }
 
@@ -1504,7 +1516,11 @@ class AiImeService : InputMethodService() {
             val list = comp.candidates
             updatePageButtons(comp.pageNumber, comp.isLastPage, list.isNotEmpty())
             if (list.isEmpty()) {
-                bar.visibility = View.GONE
+                // 非法拼音（比如连打错键）也要把组合串显示出来，否则用户以为键盘没反应
+                bar.visibility = View.VISIBLE
+                preedit.text = comp.preedit
+                preedit.visibility = View.VISIBLE
+                row.removeAllViews()
                 return
             }
             bar.visibility = View.VISIBLE
@@ -1995,6 +2011,7 @@ class AiImeService : InputMethodService() {
         b.btnKeyboard.text = getString(
             if (keyboardVisible) R.string.kb_mode_suggest else R.string.kb_mode_keys
         )
+        Diag.d("updateMode keyboardVisible=$keyboardVisible page=$page h=${b.root.height}")
         if (keyboardVisible) renderKeyboard()
         refreshCandidates()
     }
