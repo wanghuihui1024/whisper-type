@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
@@ -46,6 +48,8 @@ import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
 import com.aiime.keyboard.ui.HandwritingView
+import com.aiime.keyboard.theme.SkinDrawables
+import com.aiime.keyboard.theme.SkinManager
 import com.aiime.keyboard.rime.PinyinGuess
 import com.aiime.keyboard.rime.RimeEngine
 import kotlinx.coroutines.CoroutineScope
@@ -94,6 +98,12 @@ class AiImeService : InputMethodService() {
     private var shift = false
     private var chinese = true
     private var keyboardVisible = false
+
+    /** 上次构建键盘时的明暗状态，用于判断系统切换深浅色后是否需要重绘 */
+    private var lastDark = SkinManager.isDark()
+
+    /** 上次构建键盘时用的皮肤签名；皮肤/模式变了就整块重建，避免残留旧配色 */
+    private var builtSkin = ""
     private var generating = false
     private var lastSuggestedSignature: String? = null
     private var suggestions: List<String> = emptyList()
@@ -164,11 +174,20 @@ class AiImeService : InputMethodService() {
     private val keyRowHeightDp = 42
     private val candidateRowHeightDp = 34
 
+    /** 当前皮肤取色表：每次都按「皮肤 + 明暗模式」实时解析，换肤后立即生效。 */
+    private val pal get() = SkinManager.palette()
+
+    /** 设置页里改完皮肤或明暗模式后，键盘当场重绘；没显示时不折腾。 */
+    private val skinListener: () -> Unit = {
+        if (isVisible) handler.post { runCatching { setInputView(onCreateInputView()) } }
+    }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
         Diag.d("svc onCreate")
         runCatching { window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)) }
+        SkinManager.addListener(skinListener)
         // 联想索引 2MB，读 assets 放到后台，避免阻塞输入法服务启动
         scope.launch(Dispatchers.IO) { PredictEngine.load(this@AiImeService) }
     }
@@ -179,6 +198,9 @@ class AiImeService : InputMethodService() {
             .onFailure { Diag.e("inflate keyboard failed", it) }
             .getOrElse { return fallbackInputView() }
         binding = b
+        lastDark = SkinManager.isDark()
+        builtSkin = skinSignature()
+        applyChromeSkin(b)
         chinese = Prefs.chineseMode
         b.btnRegenerate.setOnClickListener { generate(manual = true) }
         b.ctxText.setOnClickListener { showContextPanel() }
@@ -210,15 +232,45 @@ class AiImeService : InputMethodService() {
         return b.root
     }
 
-    /** 万一布局炸了，至少给一个能用的兜底键盘，而不是整块空白。 */
-    private fun fallbackInputView(): View {
+    /**
+     * 布局 XML 里写死的颜色，在这里统一换成当前皮肤。
+     * 动态创建的视图（按键、回复卡片、各面板）直接按 pal 现画，不走这一层。
+     */
+    private fun applyChromeSkin(b: ViewKeyboardBinding) {
+        b.root.background = SkinDrawables.keyboardBg(pal)
+        b.panel.setBackgroundColor(pal.surface)
+
+        b.ctxDot.background = SkinDrawables.dot(pal)
+        b.ctxText.setTextColor(pal.muted)
+        b.accText.setTextColor(pal.accent)
+        b.btnHandwriting.setTextColor(pal.muted)
+        b.btnTools.setTextColor(pal.muted)
+        b.btnKeyboard.setTextColor(pal.accent)
+        b.btnKeyboard.background = SkinDrawables.pillSoft(pal)
+        b.btnVoice.setColorFilter(pal.muted)
+        b.btnSettings.setColorFilter(pal.accent)
+        b.btnHide.setColorFilter(pal.muted)
+
+        b.panelTitle.setTextColor(pal.accent)
+        b.panelClose.setTextColor(pal.muted)
+
+        // 顶部的 1dp 分隔线（布局里 kbColumn 的第一个子 View）
+        b.kbColumn.getChildAt(0)?.setBackgroundColor(pal.stroke)
+
+        // 「回复建议」小标题 + 右侧「换一批」
+        (b.suggestHeader.getChildAt(0) as? TextView)?.setTextColor(pal.muted)
+        b.btnRegenerate.setTextColor(pal.accent)
+        b.progress.indeterminateTintList = ColorStateList.valueOf(pal.accent)
+    }
+
+    /** 万一布局炸了，至少给一个能用的兜底键盘，而不是整块空白。 */    private fun fallbackInputView(): View {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ContextCompat.getColor(this@AiImeService, R.color.surface))
+            setBackgroundColor(pal.surface)
             addView(TextView(this@AiImeService).apply {
                 text = "键盘加载失败，请重装应用"
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+                setTextColor(pal.muted)
                 setPadding(dp(16), dp(24), dp(16), dp(24))
             })
             layoutParams = LinearLayout.LayoutParams(
@@ -228,10 +280,18 @@ class AiImeService : InputMethodService() {
         }
     }
 
+    /** 皮肤 + 明暗模式的组合签名，用来判断缓存的键盘视图还能不能直接用。 */
+    private fun skinSignature(): String =
+        "${SkinManager.skin().id}/${SkinManager.mode()}/${if (SkinManager.isDark()) "dark" else "light"}"
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         isVisible = true
         Diag.d("onStartInputView viewShown=${isInputViewShown}")
+        // 皮肤或明暗模式在上次弹出之后变过：整块重建，别让旧配色残留
+        if (binding != null && builtSkin != skinSignature()) {
+            runCatching { setInputView(onCreateInputView()) }
+        }
         // 默认进字母键盘：打开输入框第一诉求是打字，AI 建议按需切换
         keyboardVisible = true
         chinese = Prefs.chineseMode
@@ -276,7 +336,20 @@ class AiImeService : InputMethodService() {
         handler.removeCallbacksAndMessages(null)
         isVisible = false
         ScreenContextStore.listener = null
+        SkinManager.removeListener(skinListener)
         super.onDestroy()
+    }
+
+    /**
+     * 「跟随系统」模式下系统切了深浅色，键盘要立刻跟上；
+     * 显式选了白天/夜间时不动，用户的选择优先。
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val changed = SkinManager.isDark() != lastDark
+        if (changed && SkinManager.mode() == SkinManager.MODE_AUTO && isVisible && binding != null) {
+            handler.post { runCatching { setInputView(onCreateInputView()) } }
+        }
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -598,7 +671,7 @@ class AiImeService : InputMethodService() {
         val icon = binding?.btnVoice ?: return
         val active = recorder.isRecording || recognizing
         icon.setColorFilter(
-            ContextCompat.getColor(this, if (active) R.color.accent else R.color.muted)
+            if (active) pal.accent else pal.muted
         )
     }
 
@@ -669,22 +742,17 @@ class AiImeService : InputMethodService() {
             includeFontPadding = false
             isClickable = true
             isFocusable = false
-            setBackgroundResource(
-                when {
-                    spec.accent -> R.drawable.bg_key_accent
-                    spec.highlight -> R.drawable.bg_pill_accent
-                    else -> R.drawable.bg_key
-                }
-            )
+            background = when {
+                spec.accent -> SkinDrawables.keyAccent(pal)
+                spec.highlight -> SkinDrawables.pillAccent(pal)
+                else -> SkinDrawables.key(pal)
+            }
             setTextColor(
-                ContextCompat.getColor(
-                    this@AiImeService,
-                    when {
-                        spec.accent -> R.color.on_accent
-                        spec.highlight -> R.color.accent
-                        else -> R.color.on_surface
+                when {
+                        spec.accent -> pal.onAccent
+                        spec.highlight -> pal.accent
+                        else -> pal.onSurface
                     }
-                )
             )
         }
         key.setOnClickListener {
@@ -1242,8 +1310,8 @@ class AiImeService : InputMethodService() {
         val key = deleteKeyView ?: return
         if (!key.isAttachedToWindow) return
         deletePulse?.cancel()
-        key.setBackgroundResource(R.drawable.bg_key_accent)
-        key.setTextColor(ContextCompat.getColor(this, R.color.on_accent))
+        key.background = SkinDrawables.keyAccent(pal)
+        key.setTextColor(pal.onAccent)
         // 透明度呼吸 + 轻微放大，比单纯闪一下更容易被捕捉到
         val alphaAnim = android.animation.ObjectAnimator.ofFloat(key, "alpha", 1f, 0.72f, 1f)
         val scaleX = android.animation.ObjectAnimator.ofFloat(key, "scaleX", 1f, 1.08f, 1f)
@@ -1261,8 +1329,8 @@ class AiImeService : InputMethodService() {
                 key.alpha = 1f
                 key.scaleX = 1f
                 key.scaleY = 1f
-                key.setBackgroundResource(R.drawable.bg_key)
-                key.setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+                key.background = SkinDrawables.key(pal)
+                key.setTextColor(pal.onSurface)
             }
         })
         deletePulse = null
@@ -1366,8 +1434,8 @@ class AiImeService : InputMethodService() {
     private fun phraseChip(phrase: Phrase): TextView = TextView(this).apply {
         text = phrase.text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
-        setBackgroundResource(R.drawable.bg_pill_soft)
+        setTextColor(pal.accent)
+        background = SkinDrawables.pillSoft(pal)
         gravity = Gravity.CENTER
         setPadding(dp(12), dp(6), dp(12), dp(6))
         layoutParams = LinearLayout.LayoutParams(
@@ -1387,8 +1455,8 @@ class AiImeService : InputMethodService() {
     private fun chipView(text: String): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-        setBackgroundResource(R.drawable.bg_chip)
+        setTextColor(pal.onSurface)
+        background = SkinDrawables.chip(pal)
         gravity = Gravity.CENTER_VERTICAL
         maxLines = 3
         ellipsize = TextUtils.TruncateAt.END
@@ -1457,7 +1525,7 @@ class AiImeService : InputMethodService() {
         b.suggestList.addView(TextView(this).apply {
             this.text = text
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.muted)
             setPadding(dp(4), dp(8), dp(8), dp(8))
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -1475,7 +1543,7 @@ class AiImeService : InputMethodService() {
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.bg_card_click)
+            background = SkinDrawables.cardClick(pal)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             isClickable = true
             setOnClickListener { openSettings() }
@@ -1483,26 +1551,26 @@ class AiImeService : InputMethodService() {
         card.addView(TextView(this).apply {
             text = getString(R.string.kb_setup_title)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            setTextColor(pal.onSurface)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         card.addView(TextView(this).apply {
             text = getString(R.string.kb_setup_body)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.muted)
             setLineSpacing(dp(2).toFloat(), 1f)
             setPadding(0, dp(5), 0, 0)
         })
         card.addView(TextView(this).apply {
             text = getString(R.string.kb_setup_also)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.muted)
             setPadding(0, dp(5), 0, 0)
         })
         card.addView(TextView(this).apply {
             text = getString(R.string.kb_setup_action)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
+            setTextColor(pal.accent)
             setPadding(0, dp(9), 0, 0)
         })
         b.suggestList.addView(card)
@@ -1534,7 +1602,7 @@ class AiImeService : InputMethodService() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
             visibility = View.GONE
-            setBackgroundColor(ContextCompat.getColor(this@AiImeService, R.color.surface))
+            setBackgroundColor(pal.surface)
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1542,7 +1610,7 @@ class AiImeService : InputMethodService() {
         }
 
         column.addView(
-            panelText(getString(R.string.ask_ai_dialog_hint), R.color.muted, 11f).apply {
+            panelText(getString(R.string.ask_ai_dialog_hint), pal.muted, 11f).apply {
                 setPadding(0, 0, 0, dp(6))
             }
         )
@@ -1550,10 +1618,10 @@ class AiImeService : InputMethodService() {
         // 真可编辑的输入框：点一下能放光标、能选中，键盘输入按光标位置插入
         val question = android.widget.EditText(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-            setHintTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.onSurface)
+            setHintTextColor(pal.muted)
             hint = getString(R.string.ask_ai_hint)
-            setBackgroundResource(R.drawable.bg_hw_area)
+            background = SkinDrawables.field(pal)
             setPadding(dp(10), dp(8), dp(10), dp(8))
             minHeight = dp(40)
             maxLines = 3
@@ -1574,18 +1642,19 @@ class AiImeService : InputMethodService() {
         buttons.addView(hwButton(getString(R.string.hw_clear)) {
             askInput?.setText("")
             renderAskPanel()
-        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        }, btnParams(1f))
         buttons.addView(hwButton(getString(R.string.hw_close)) {
             closeAskPanel()
-        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        }, btnParams(1f))
+        // 三个按钮同权重：都是同级操作，主次靠颜色区分（发送用强调色），不靠宽度
         buttons.addView(hwButton(getString(R.string.ask_ai_send), accent = true) {
             sendAskQuestion()
-        }, LinearLayout.LayoutParams(0, dp(36), 1.6f))
+        }, btnParams(1f))
         column.addView(buttons)
 
         val answer = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            setTextColor(pal.onSurface)
             setPadding(dp(2), dp(8), dp(2), dp(2))
             visibility = View.GONE
         }
@@ -1602,7 +1671,7 @@ class AiImeService : InputMethodService() {
                 closeAskPanel()
                 ic?.commitText(text, 1)
             }
-        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        }, btnParams(1f))
         column.addView(insertRow)
 
         pane.addView(column)
@@ -1731,14 +1800,14 @@ class AiImeService : InputMethodService() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
             visibility = View.GONE
-            setBackgroundColor(ContextCompat.getColor(this@AiImeService, R.color.surface))
+            setBackgroundColor(pal.surface)
         }
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         val hint = TextView(this).apply {
             text = getString(R.string.hw_hint)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.muted)
             setPadding(dp(12), dp(6), dp(12), dp(2))
         }
         val canvas = HandwritingView(this).apply {
@@ -1759,16 +1828,16 @@ class AiImeService : InputMethodService() {
         }
         buttons.addView(hwButton(getString(R.string.hw_undo)) {
             canvas.undo()
-        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        }, btnParams(1f))
         buttons.addView(hwButton(getString(R.string.hw_clear)) {
             canvas.clear()
-        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        }, btnParams(1f))
         buttons.addView(hwButton(getString(R.string.hw_close)) {
             toggleHandwriting(false)
-        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        }, btnParams(1f))
         buttons.addView(hwButton(getString(R.string.hw_recognize), accent = true) {
             recognizeHandwriting()
-        }, LinearLayout.LayoutParams(0, dp(36), 1.6f))
+        }, btnParams(1.6f))
 
         column.addView(hint)
         column.addView(canvas)
@@ -1785,21 +1854,26 @@ class AiImeService : InputMethodService() {
         b.kbColumn.addView(pane, if (idx >= 0) idx else b.kbColumn.childCount)
     }
 
+    /** 面板底部按钮的统一布局参数：等分宽度 + 左右 4dp 间距。 */
+    private fun btnParams(weight: Float = 1f) =
+        LinearLayout.LayoutParams(0, dp(36), weight).apply {
+            marginStart = dp(4)
+            marginEnd = dp(4)
+        }
+
     private fun hwButton(label: String, accent: Boolean = false, onClick: () -> Unit): TextView =
         TextView(this).apply {
             text = label
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             gravity = Gravity.CENTER
             setTextColor(
-                ContextCompat.getColor(
-                    this@AiImeService,
-                    if (accent) R.color.on_accent else R.color.on_surface
-                )
+                if (accent) pal.onAccent else pal.onSurface
             )
-            setBackgroundResource(if (accent) R.drawable.bg_key_accent else R.drawable.bg_key)
+            background = if (accent) SkinDrawables.keyAccent(pal) else SkinDrawables.key(pal)
             layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
-                marginStart = dp(3)
-                marginEnd = dp(3)
+                // 同色按钮靠太近会粘成一块，留 8dp 让边界清楚
+                marginStart = dp(4)
+                marginEnd = dp(4)
             }
             setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1812,12 +1886,9 @@ class AiImeService : InputMethodService() {
         val btn = hwButton ?: return
         btn.text = getString(if (active) R.string.hw_entry_active else R.string.hw_entry)
         btn.setTextColor(
-            ContextCompat.getColor(
-                this@AiImeService,
-                if (active) R.color.accent else R.color.muted
-            )
+            if (active) pal.accent else pal.muted
         )
-        btn.setBackgroundResource(if (active) R.drawable.bg_hw_active else 0)
+        btn.background = if (active) SkinDrawables.hwActive(pal) else null
     }
 
     private fun toggleHandwriting(show: Boolean = hwPane?.visibility != View.VISIBLE) {
@@ -1886,7 +1957,7 @@ class AiImeService : InputMethodService() {
         }
         preeditView = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.muted)
             maxLines = 1
             // 编码通常从左边开始敲，截断时保留右端更贴近当前输入
             ellipsize = TextUtils.TruncateAt.START
@@ -2078,7 +2149,7 @@ class AiImeService : InputMethodService() {
     private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+        setTextColor(pal.onSurface)
         gravity = Gravity.CENTER
         maxLines = 1
         setPadding(dp(10), 0, dp(10), 0)
@@ -2141,7 +2212,7 @@ class AiImeService : InputMethodService() {
     private fun pageButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+        setTextColor(pal.muted)
         gravity = Gravity.CENTER
         setPadding(dp(6), 0, dp(6), 0)
         layoutParams = LinearLayout.LayoutParams(dp(28), ViewGroup.LayoutParams.MATCH_PARENT)
@@ -2179,7 +2250,7 @@ class AiImeService : InputMethodService() {
 
         // AI 改写：作用于选中文字，没选中就作用于整段
         b.panelContent.addView(
-            panelText(getString(R.string.ai_rewrite_title), R.color.muted, 11f)
+            panelText(getString(R.string.ai_rewrite_title), pal.muted, 11f)
                 .apply { setPadding(0, dp(14), 0, dp(6)) }
         )
         val aiRow = LinearLayout(this).apply {
@@ -2211,7 +2282,7 @@ class AiImeService : InputMethodService() {
         })
         b.panelContent.addView(askRow)
         b.panelContent.addView(
-            panelText(getString(R.string.ask_ai_entry_hint), R.color.muted, 11f).apply {
+            panelText(getString(R.string.ask_ai_entry_hint), pal.muted, 11f).apply {
                 setPadding(dp(2), dp(6), dp(2), 0)
             }
         )
@@ -2221,11 +2292,11 @@ class AiImeService : InputMethodService() {
         b.panelContent.addView(
             panelText(
                 getString(R.string.tools_clip_history),
-                R.color.muted, 11f
+                pal.muted, 11f
             ).apply { setPadding(0, dp(14), 0, dp(6)) }
         )
         if (history.isEmpty()) {
-            b.panelContent.addView(panelText(getString(R.string.tools_empty_clip), R.color.muted, 12f))
+            b.panelContent.addView(panelText(getString(R.string.tools_empty_clip), pal.muted, 12f))
         } else {
             history.forEach { text ->
                 b.panelContent.addView(clipRow(text))
@@ -2238,8 +2309,8 @@ class AiImeService : InputMethodService() {
         val preview = text.replace("\n", " ").take(60)
         this.text = if (text.length > 60) "$preview…" else preview
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-        setBackgroundResource(R.drawable.bg_key)
+        setTextColor(pal.onSurface)
+        background = SkinDrawables.key(pal)
         setPadding(dp(10), dp(9), dp(10), dp(9))
         isClickable = true
         layoutParams = LinearLayout.LayoutParams(
@@ -2280,7 +2351,7 @@ class AiImeService : InputMethodService() {
             setPadding(dp(20), dp(8), dp(20), 0)
         }
         wrap.addView(
-            panelText(getString(R.string.ask_ai_dialog_hint), R.color.muted, 12f).apply {
+            panelText(getString(R.string.ask_ai_dialog_hint), pal.muted, 12f).apply {
                 setPadding(0, 0, 0, dp(8))
             }
         )
@@ -2330,8 +2401,8 @@ class AiImeService : InputMethodService() {
         text = label
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-        setBackgroundResource(R.drawable.bg_key)
+        setTextColor(pal.onSurface)
+        background = SkinDrawables.key(pal)
         isClickable = true
         layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
             marginStart = dp(4)
@@ -2450,7 +2521,7 @@ class AiImeService : InputMethodService() {
         openPanel(b, getString(R.string.schema_panel_title))
         val list = RimeEngine.schemas()
         if (list.isEmpty()) {
-            b.panelContent.addView(panelText(getString(R.string.schema_panel_empty), R.color.muted, 12f))
+            b.panelContent.addView(panelText(getString(R.string.schema_panel_empty), pal.muted, 12f))
             return
         }
         val current = RimeEngine.currentSchema()
@@ -2475,17 +2546,14 @@ class AiImeService : InputMethodService() {
                 text = name
                 textSize = 13.5f
                 setTextColor(
-                    ContextCompat.getColor(
-                        this@AiImeService,
-                        if (active) R.color.accent else R.color.on_surface
-                    )
+                    if (active) pal.accent else pal.onSurface
                 )
             })
             row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
             row.addView(TextView(this).apply {
                 text = if (active) "✓" else ""
                 textSize = 12f
-                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
+                setTextColor(pal.accent)
             })
             b.panelContent.addView(row)
         }
@@ -2577,21 +2645,21 @@ class AiImeService : InputMethodService() {
         val ctx = ScreenContextStore.current
         openPanel(b, getString(R.string.kb_context_title))
         if (ctx == null) {
-            b.panelContent.addView(panelText(getString(R.string.kb_context_empty), R.color.muted, 12f))
+            b.panelContent.addView(panelText(getString(R.string.kb_context_empty), pal.muted, 12f))
             return
         }
         b.panelContent.addView(
-            panelText("${ctx.appLabel} · ${ctx.lines.size} 行 · ${ctx.packageName}", R.color.muted, 11f)
+            panelText("${ctx.appLabel} · ${ctx.lines.size} 行 · ${ctx.packageName}", pal.muted, 11f)
                 .apply { setPadding(0, 0, 0, dp(6)) }
         )
         ctx.lines.forEach { line ->
             b.panelContent.addView(
-                panelText(line, R.color.on_surface, 12.5f)
+                panelText(line, pal.onSurface, 12.5f)
                     .apply { setPadding(0, dp(5), 0, dp(5)) }
             )
         }
         b.panelContent.addView(
-            panelText(getString(R.string.kb_context_note), R.color.muted, 11f)
+            panelText(getString(R.string.kb_context_note), pal.muted, 11f)
                 .apply { setPadding(0, dp(12), 0, 0) }
         )
     }
@@ -2601,7 +2669,7 @@ class AiImeService : InputMethodService() {
         openPanel(b, getString(R.string.account_section))
         val providers = Prefs.providers()
         if (providers.isEmpty()) {
-            b.panelContent.addView(panelText(getString(R.string.account_empty), R.color.muted, 12f))
+            b.panelContent.addView(panelText(getString(R.string.account_empty), pal.muted, 12f))
             return
         }
         providers.forEach { provider ->
@@ -2624,12 +2692,12 @@ class AiImeService : InputMethodService() {
             row.addView(TextView(this).apply {
                 text = provider.name
                 textSize = 13.5f
-                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+                setTextColor(pal.onSurface)
             })
             row.addView(TextView(this).apply {
                 text = provider.type.label
                 textSize = 10f
-                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+                setTextColor(pal.muted)
                 setPadding(dp(8), 0, 0, 0)
             })
             row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -2640,15 +2708,15 @@ class AiImeService : InputMethodService() {
                     else -> ""
                 }
                 textSize = 11f
-                setTextColor(ContextCompat.getColor(this@AiImeService, if (active) R.color.success else R.color.muted))
+                setTextColor(if (active) pal.success else pal.muted)
             })
             b.panelContent.addView(row)
             b.panelContent.addView(View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                setBackgroundColor(ContextCompat.getColor(this@AiImeService, R.color.stroke))
+                setBackgroundColor(pal.stroke)
             })
         }
-        b.panelContent.addView(panelText(getString(R.string.account_manage), R.color.accent, 12.5f).apply {
+        b.panelContent.addView(panelText(getString(R.string.account_manage), pal.accent, 12.5f).apply {
             setPadding(0, dp(14), 0, dp(10))
             isClickable = true
             setOnClickListener {
@@ -2668,10 +2736,10 @@ class AiImeService : InputMethodService() {
         binding?.panel?.visibility = View.GONE
     }
 
-    private fun panelText(text: String, colorRes: Int, size: Float): TextView = TextView(this).apply {
+    private fun panelText(text: String, color: Int, size: Float): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        setTextColor(ContextCompat.getColor(this@AiImeService, colorRes))
+        setTextColor(color)
         setLineSpacing(dp(2).toFloat(), 1f)
     }
 
