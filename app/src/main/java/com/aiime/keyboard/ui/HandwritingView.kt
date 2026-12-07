@@ -31,7 +31,8 @@ class HandwritingView(context: Context) : View(context) {
     var onStrokesChanged: (() -> Unit)? = null
 
     init {
-        setBackgroundColor(Color.WHITE)
+        setBackgroundResource(com.aiime.keyboard.R.drawable.bg_hw_area)
+        setPadding(24, 24, 24, 24)
     }
 
     fun isEmpty(): Boolean = strokes.isEmpty()

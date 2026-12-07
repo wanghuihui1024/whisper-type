@@ -62,6 +62,9 @@ class AiImeService : InputMethodService() {
 
     companion object {
         @Volatile
+        var instance: AiImeService? = null
+
+        @Volatile
         var isVisible: Boolean = false
             private set
 
@@ -153,6 +156,7 @@ class AiImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         Diag.d("svc onCreate")
         runCatching { window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)) }
         // 联想索引 2MB，读 assets 放到后台，避免阻塞输入法服务启动
@@ -1460,6 +1464,11 @@ class AiImeService : InputMethodService() {
 
     // endregion
 
+    /** 仅调试用：直接开/关手写面板。 */
+    fun debugToggleHandwriting() {
+        toggleHandwriting()
+    }
+
     // region 手写
 
     private fun setupHandwritingPanel(b: ViewKeyboardBinding) {
@@ -1483,7 +1492,11 @@ class AiImeService : InputMethodService() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(190)
-            )
+            ).apply {
+                marginStart = dp(12)
+                marginEnd = dp(12)
+                topMargin = dp(6)
+            }
             onStrokesChanged = { }
         }
         val buttons = LinearLayout(this).apply {
