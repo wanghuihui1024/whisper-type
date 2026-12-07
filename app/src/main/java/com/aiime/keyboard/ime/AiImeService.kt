@@ -223,6 +223,8 @@ class AiImeService : InputMethodService() {
         // 默认进字母键盘：打开输入框第一诉求是打字，AI 建议按需切换
         keyboardVisible = true
         chinese = Prefs.chineseMode
+        // 新的输入会话不继承上次的联想
+        predictList = emptyList()
         layout = Prefs.keyboardLayout
         applyLayoutSchema()
         RimeEngine.prepareAsync(this) { refreshCandidates() }
@@ -239,6 +241,9 @@ class AiImeService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         isVisible = false
+        // 离开输入框（例如退出聊天页）后联想必须失效，
+        // 否则下次进来会看到上一条消息末尾词的下文联想
+        predictList = emptyList()
         ScreenContextStore.listener = null
         handler.removeCallbacksAndMessages(null)
         RimeEngine.clearComposition()
