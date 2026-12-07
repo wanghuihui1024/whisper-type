@@ -1982,12 +1982,12 @@ class AiImeService : InputMethodService() {
             closePanel()
             handler.postDelayed({ showAskAi() }, 350)
         })
-        askRow.addView(
+        b.panelContent.addView(askRow)
+        b.panelContent.addView(
             panelText(getString(R.string.ask_ai_entry_hint), R.color.muted, 11f).apply {
-                setPadding(dp(8), 0, 0, 0)
+                setPadding(dp(2), dp(6), dp(2), 0)
             }
         )
-        b.panelContent.addView(askRow)
 
         // 剪贴板历史
         val history = ClipHistory.all()
@@ -2052,6 +2052,11 @@ class AiImeService : InputMethodService() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
         }
+        wrap.addView(
+            panelText(getString(R.string.ask_ai_dialog_hint), R.color.muted, 12f).apply {
+                setPadding(0, 0, 0, dp(8))
+            }
+        )
         wrap.addView(input)
 
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
