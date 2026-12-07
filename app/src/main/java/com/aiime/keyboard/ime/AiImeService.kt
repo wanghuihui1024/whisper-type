@@ -147,13 +147,17 @@ class AiImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        Diag.d("svc onCreate")
         runCatching { window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)) }
         // 联想索引 2MB，读 assets 放到后台，避免阻塞输入法服务启动
         scope.launch(Dispatchers.IO) { PredictEngine.load(this@AiImeService) }
     }
 
     override fun onCreateInputView(): View {
-        val b = ViewKeyboardBinding.inflate(layoutInflater)
+        Diag.d("onCreateInputView enter")
+        val b = runCatching { ViewKeyboardBinding.inflate(layoutInflater) }
+            .onFailure { Diag.e("inflate keyboard failed", it) }
+            .getOrElse { return fallbackInputView() }
         binding = b
         chinese = Prefs.chineseMode
         b.btnRegenerate.setOnClickListener { generate(manual = true) }
@@ -177,12 +181,32 @@ class AiImeService : InputMethodService() {
             Diag.d("rime prepare done ok=$ok")
             refreshCandidates()
         }
+        Diag.d("onCreateInputView done")
         return b.root
+    }
+
+    /** 万一布局炸了，至少给一个能用的兜底键盘，而不是整块空白。 */
+    private fun fallbackInputView(): View {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(ContextCompat.getColor(this@AiImeService, R.color.surface))
+            addView(TextView(this@AiImeService).apply {
+                text = "键盘加载失败，请重装应用"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+                setPadding(dp(16), dp(24), dp(16), dp(24))
+            })
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(160)
+            )
+        }
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         isVisible = true
+        Diag.d("onStartInputView viewShown=${isInputViewShown}")
         // 默认进字母键盘：打开输入框第一诉求是打字，AI 建议按需切换
         keyboardVisible = true
         chinese = Prefs.chineseMode

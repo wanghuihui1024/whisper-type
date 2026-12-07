@@ -25,6 +25,8 @@ android {
 
     defaultConfig {
         applicationId = "com.aiime.keyboard"
+        // 便于与手机上已安装的旧包共存排查：./gradlew assembleDebug -PdevSuffix=true
+        if (project.hasProperty("devSuffix")) applicationIdSuffix = ".dev"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

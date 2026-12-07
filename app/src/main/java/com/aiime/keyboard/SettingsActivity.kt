@@ -528,6 +528,14 @@ class SettingsActivity : AppCompatActivity() {
         c.addView(
             FormUi.linkRow(
                 this,
+                getString(R.string.settings_ime_trouble),
+                getString(R.string.settings_ime_trouble_sub)
+            ) { showTroubleDialog() }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
                 getString(R.string.settings_acc_settings),
                 getString(R.string.settings_acc_settings_sub)
             ) {
@@ -602,4 +610,22 @@ class SettingsActivity : AppCompatActivity() {
     private fun color(res: Int) = ContextCompat.getColor(this, res)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /** 国产 ROM 常把第三方输入法冻结，导致点输入框没反应；这里给出可执行的排查步骤。 */
+    private fun showTroubleDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.trouble_title)
+            .setMessage(R.string.trouble_body)
+            .setNegativeButton(R.string.trouble_app_info) { _, _ ->
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = android.net.Uri.parse("package:$packageName")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { startActivity(intent) }
+            }
+            .setPositiveButton(R.string.trouble_ime_settings) { _, _ ->
+                runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+            }
+            .show()
+    }
 }
