@@ -928,9 +928,10 @@ class AiImeService : InputMethodService() {
                     textSize = 15f
                 ),
                 KeySpec("123", 1.1f, KeyAction.ToSymbols, textSize = 16f),
-                KeySpec(",", 0.85f, KeyAction.Text(",")),
-                KeySpec("空格", 3.2f, KeyAction.Space, textSize = 15f),
-                KeySpec(".", 0.85f, KeyAction.Text(".")),
+                KeySpec(",", 0.8f, KeyAction.Text(",")),
+                KeySpec(";", 0.8f, KeyAction.Text(";")),
+                KeySpec("空格", 3.0f, KeyAction.Space, textSize = 15f),
+                KeySpec(".", 0.8f, KeyAction.Text(".")),
                 KeySpec(enterLabel(), 1.4f, KeyAction.Enter, accent = true, textSize = 15f)
             )
         )

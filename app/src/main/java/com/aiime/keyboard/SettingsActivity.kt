@@ -34,6 +34,7 @@ class SettingsActivity : AppCompatActivity() {
             "luna_pinyin",
             "t9_pinyin",
             "double_pinyin",
+            "double_pinyin_sogou",
             "double_pinyin_ziguang",
             "double_pinyin_flypy",
             "double_pinyin_mspy",
@@ -53,7 +54,8 @@ class SettingsActivity : AppCompatActivity() {
 
         val SCHEMA_HINT = mapOf(
             "luna_pinyin" to "全拼，键位就是标准拼音",
-            "double_pinyin" to "自然码键位，和搜狗双拼一致",
+            "double_pinyin" to "自然码键位，和搜狗双拼只差 ing 与 ü 两个键",
+            "double_pinyin_sogou" to "搜狗键位：ing 在分号键，ü 在 Y 键",
             "double_pinyin_ziguang" to "紫光（华宇）键位",
             "double_pinyin_flypy" to "小鹤键位，双拼用户最多",
             "double_pinyin_mspy" to "微软键位",
