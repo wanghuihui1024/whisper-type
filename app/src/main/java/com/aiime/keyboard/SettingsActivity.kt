@@ -16,13 +16,21 @@ import androidx.core.content.ContextCompat
 import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.PhraseStore
+import com.aiime.keyboard.data.Updater
 import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.databinding.ActivitySettingsBinding
 import com.aiime.keyboard.rime.RimeEngine
 import com.aiime.keyboard.ui.FormUi
+import com.aiime.keyboard.ui.UpdatePrompt
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.widget.Toast
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -72,6 +80,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     /** 展开的输入方案分组；默认只展开当前方案所在组 */
     private val expandedGroups = mutableSetOf<String>()
 
@@ -93,6 +103,12 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         renderModel()
+        UpdatePrompt.resumePendingInstall(this)
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
     }
 
     // region 模型选择
@@ -642,6 +658,36 @@ class SettingsActivity : AppCompatActivity() {
                 runCatching { imm?.showInputMethodPicker() }
             }
         )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.settings_version, BuildConfig.VERSION_NAME),
+                getString(R.string.settings_version_sub)
+            ) { checkUpdateManually() }
+        )
+    }
+
+    /** 手动检查更新：有新版直接弹更新窗，没有就提示已是最新。 */
+    private fun checkUpdateManually() {
+        if (Updater.manifestUrl().isEmpty()) {
+            toast(getString(R.string.update_no_source))
+            return
+        }
+        toast(getString(R.string.update_checking))
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { Updater.checkForUpdate() } }
+            result.onSuccess { info ->
+                if (info == null) {
+                    toast(getString(R.string.update_latest, BuildConfig.VERSION_NAME))
+                } else {
+                    Prefs.updateLastCheck = System.currentTimeMillis()
+                    UpdatePrompt.show(this@SettingsActivity, info)
+                }
+            }.onFailure {
+                toast(getString(R.string.update_check_failed, it.message ?: ""))
+            }
+        }
     }
 
     private fun color(res: Int) = ContextCompat.getColor(this, res)

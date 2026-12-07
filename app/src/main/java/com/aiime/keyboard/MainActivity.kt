@@ -22,11 +22,13 @@ import com.aiime.keyboard.data.AccountInfo
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.data.ProviderType
+import com.aiime.keyboard.data.Updater
 import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.databinding.ActivityMainBinding
 import com.aiime.keyboard.rime.RimeEngine
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.aiime.keyboard.ui.FormUi
+import com.aiime.keyboard.ui.UpdatePrompt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

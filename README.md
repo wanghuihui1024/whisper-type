@@ -19,6 +19,7 @@ Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 
 | 中文输入（全拼 / 双拼 / 五笔） | ✅ 内置 Rime 引擎，11 个方案：全拼（明月拼音）、双拼 7 种（自然码/兼容搜狗、紫光、小鹤、微软、智能ABC、拼音加加、四通）、五笔 3 种（86、98、五笔·拼音混输）；**设置页「输入方案」按类型分组，可折叠**，键盘顶部有候选栏，`中/英` 键切换中英，长按 `中/英` 也能换方案 |
 | 键盘布局 | ✅ 全键盘 / 九宫格拼音 / 九宫格五笔（设置 → 键盘布局，自动切到对应 Rime 方案） |
 | 手写输入 | ✅ 键盘右上角「手写」，画完点识别；走百度手写 OCR，需在 设置 → 手写输入 填 API Key / Secret Key |
+| 版本更新 | ✅ 打开应用自动检查（12 小时一次），有新版弹窗显示更新说明 + 「立即更新」，应用内下载并拉起系统安装器；设置页可看当前版本、手动检查 |
 
 ## 安装（Android 8.0+）
 
@@ -55,6 +56,8 @@ app/src/main/java/com/aiime/keyboard/
 ├── ai/AiClient.kt               OpenAI 兼容 HTTP 客户端 + 余额解析
 ├── ai/ReplyEngine.kt            提示词构建 + JSON 解析
 ├── data/Prefs.kt                账号/偏好存储（SharedPreferences）
+├── data/Updater.kt              版本检查 / 下载 / 拉起安装器
+├── ui/UpdatePrompt.kt           新版本弹窗 + 下载进度
 └── ui/FormUi.kt                 表单行组件
 ```
 
@@ -70,6 +73,15 @@ app/src/main/java/com/aiime/keyboard/
 ```
 
 环境：JDK 17、Android SDK 34、Gradle 8.9（wrapper 已带）。
+
+### 发版要给老用户推更新
+
+改 `versionCode` / `versionName` → 打包 → 上传 APK → 更新仓库根的 `update.json`（或用自己的清单地址），装过旧版的用户打开应用就会看到更新弹窗。清单字段、托管方式和本地联调见 [docs/UPDATE.md](docs/UPDATE.md)。
+
+```properties
+# local.properties（可选，覆盖编译进包的清单地址）
+UPDATE_MANIFEST_URL=https://your.host/aiime/update.json
+```
 
 ## 已知边界
 

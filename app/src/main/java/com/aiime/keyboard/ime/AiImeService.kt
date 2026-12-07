@@ -109,7 +109,7 @@ class AiImeService : InputMethodService() {
     private var hwRecognizing = false
     private var hwButton: TextView? = null
     private var askPane: android.widget.FrameLayout? = null
-    private var askQuestionView: TextView? = null
+    private var askInput: android.widget.EditText? = null
     private var askAnswerView: TextView? = null
     private var askInsertRow: LinearLayout? = null
     private val askBuffer = StringBuilder()
@@ -1169,8 +1169,7 @@ class AiImeService : InputMethodService() {
 
     private fun commit(text: String) {
         if (askMode) {
-            askBuffer.append(text)
-            renderAskPanel()
+            insertIntoAskInput(text)
             return
         }
         currentInputConnection?.commitText(text, 1)
@@ -1273,10 +1272,7 @@ class AiImeService : InputMethodService() {
     private fun deleteBackward() {
         countDeleteForHint()
         if (askMode && !RimeEngine.isComposing()) {
-            if (askBuffer.isNotEmpty()) {
-                askBuffer.deleteCharAt(askBuffer.length - 1)
-                renderAskPanel()
-            }
+            deleteFromAskInput()
             return
         }
         val ic = currentInputConnection ?: return
@@ -1551,13 +1547,23 @@ class AiImeService : InputMethodService() {
             }
         )
 
-        val question = TextView(this).apply {
+        // 真可编辑的输入框：点一下能放光标、能选中，键盘输入按光标位置插入
+        val question = android.widget.EditText(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            setHintTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            hint = getString(R.string.ask_ai_hint)
             setBackgroundResource(R.drawable.bg_hw_area)
             setPadding(dp(10), dp(8), dp(10), dp(8))
             minHeight = dp(40)
             maxLines = 3
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            isSingleLine = false
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setShowSoftInputOnFocus(false)
+            setSelectAllOnFocus(false)
         }
         column.addView(question)
 
@@ -1566,7 +1572,7 @@ class AiImeService : InputMethodService() {
             setPadding(0, dp(6), 0, 0)
         }
         buttons.addView(hwButton(getString(R.string.hw_clear)) {
-            askBuffer.clear()
+            askInput?.setText("")
             renderAskPanel()
         }, LinearLayout.LayoutParams(0, dp(36), 1f))
         buttons.addView(hwButton(getString(R.string.hw_close)) {
@@ -1601,7 +1607,7 @@ class AiImeService : InputMethodService() {
 
         pane.addView(column)
         askPane = pane
-        askQuestionView = question
+        askInput = question
         askAnswerView = answer
         askInsertRow = insertRow
 
@@ -1613,10 +1619,12 @@ class AiImeService : InputMethodService() {
         val b = binding ?: return
         val pane = askPane ?: return
         askMode = true
-        askBuffer.clear()
+        askInput?.setText("")
         askAnswerText = ""
         askBusy = false
         renderAskPanel()
+        askInput?.requestFocus()
+        askInput?.setSelection(askInput?.text?.length ?: 0)
         pane.visibility = View.VISIBLE
         // 键盘要留着：面板自己不能打字，用户还得用下面的键盘输入问题
         RimeEngine.clearComposition()
@@ -1625,7 +1633,7 @@ class AiImeService : InputMethodService() {
 
     private fun closeAskPanel() {
         askMode = false
-        askBuffer.clear()
+        askInput?.setText("")
         askPane?.visibility = View.GONE
         // 面板里可能留下了未上屏的组合串，收起时一并清掉
         RimeEngine.clearComposition()
@@ -1633,14 +1641,7 @@ class AiImeService : InputMethodService() {
     }
 
     private fun renderAskPanel() {
-        askQuestionView?.text =
-            if (askBuffer.isEmpty()) getString(R.string.ask_ai_hint) else askBuffer.toString()
-        askQuestionView?.setTextColor(
-            ContextCompat.getColor(
-                this@AiImeService,
-                if (askBuffer.isEmpty()) R.color.muted else R.color.on_surface
-            )
-        )
+        askInput?.hint = getString(R.string.ask_ai_hint)
         val hasAnswer = askAnswerText.isNotBlank()
         askAnswerView?.visibility = if (askBusy || hasAnswer) View.VISIBLE else View.GONE
         askAnswerView?.text = when {
@@ -1651,9 +1652,40 @@ class AiImeService : InputMethodService() {
         askInsertRow?.visibility = if (hasAnswer) View.VISIBLE else View.GONE
     }
 
+    /** 往面板输入框的光标处插入文字（支持替换选中内容）。 */
+    private fun insertIntoAskInput(text: String) {
+        val edit = askInput ?: return
+        val editable = edit.text ?: return
+        val start = edit.selectionStart.coerceAtLeast(0)
+        val end = edit.selectionEnd.coerceAtLeast(0)
+        val from = minOf(start, end)
+        val to = maxOf(start, end)
+        editable.replace(from, to, text)
+        edit.setSelection(from + text.length)
+        renderAskPanel()
+    }
+
+    /** 退格：有选区删选区，否则删光标前一个字符。 */
+    private fun deleteFromAskInput() {
+        val edit = askInput ?: return
+        val editable = edit.text ?: return
+        val start = edit.selectionStart.coerceAtLeast(0)
+        val end = edit.selectionEnd.coerceAtLeast(0)
+        val from = minOf(start, end)
+        val to = maxOf(start, end)
+        if (from != to) {
+            editable.delete(from, to)
+            edit.setSelection(from)
+        } else if (from > 0) {
+            editable.delete(from - 1, from)
+            edit.setSelection(from - 1)
+        }
+        renderAskPanel()
+    }
+
     private fun sendAskQuestion() {
         if (askBusy) return
-        val q = askBuffer.toString().trim()
+        val q = askInput?.text?.toString()?.trim().orEmpty()
         if (q.isEmpty()) {
             toast(getString(R.string.hw_empty))
             return
