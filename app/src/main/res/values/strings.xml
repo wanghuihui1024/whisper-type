@@ -237,6 +237,7 @@
     <string name="trouble_ime_settings">去输入法设置</string>
     <string name="trouble_app_info">去应用信息</string>
     <string name="hw_entry">手写</string>
+    <string name="hw_entry_active">手写中</string>
     <string name="hw_undo">撤销</string>
     <string name="hw_clear">清空</string>
     <string name="hw_recognize">识别</string>

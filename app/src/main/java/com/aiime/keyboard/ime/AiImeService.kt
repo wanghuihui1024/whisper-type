@@ -107,6 +107,7 @@ class AiImeService : InputMethodService() {
     private var hwPane: android.widget.FrameLayout? = null
     private var hwView: HandwritingView? = null
     private var hwRecognizing = false
+    private var hwButton: TextView? = null
     private var candidateBar: LinearLayout? = null
     private var preeditView: TextView? = null
     private var candidateRow: LinearLayout? = null
@@ -183,7 +184,9 @@ class AiImeService : InputMethodService() {
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
         b.btnVoice.setOnClickListener { toggleVoiceInput() }
+        hwButton = b.btnHandwriting
         b.btnHandwriting.setOnClickListener { toggleHandwriting() }
+        updateHandwritingButton(false)
         b.root.post { updateContextBar(); updateAccountBar() }
         setupCandidateBar(b)
         setupHandwritingPanel(b)
@@ -1571,10 +1574,24 @@ class AiImeService : InputMethodService() {
             }
         }
 
+    /** 手写按钮要能一眼看出当前在不在手写模式：选中态用强调色胶囊 + 文本「手写中」。 */
+    private fun updateHandwritingButton(active: Boolean) {
+        val btn = hwButton ?: return
+        btn.text = getString(if (active) R.string.hw_entry_active else R.string.hw_entry)
+        btn.setTextColor(
+            ContextCompat.getColor(
+                this@AiImeService,
+                if (active) R.color.accent else R.color.muted
+            )
+        )
+        btn.setBackgroundResource(if (active) R.drawable.bg_hw_active else 0)
+    }
+
     private fun toggleHandwriting(show: Boolean = hwPane?.visibility != View.VISIBLE) {
         val b = binding ?: return
         val pane = hwPane ?: return
         pane.visibility = if (show) View.VISIBLE else View.GONE
+        updateHandwritingButton(show)
         b.keyboardPane.visibility = if (show) View.GONE else View.VISIBLE
         if (show) {
             candidateBar?.visibility = View.GONE
