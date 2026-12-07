@@ -46,6 +46,7 @@ import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
 import com.aiime.keyboard.ui.HandwritingView
+import com.aiime.keyboard.rime.PinyinGuess
 import com.aiime.keyboard.rime.RimeEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1729,13 +1730,20 @@ class AiImeService : InputMethodService() {
             if (list.isEmpty()) {
                 // 非法拼音（比如连打错键）也要把组合串显示出来，否则用户以为键盘没反应
                 bar.visibility = View.VISIBLE
-                preedit.text = comp.preedit
+                preedit.text = if (layout == Prefs.LAYOUT_QWERTY) comp.preedit else ""
                 preedit.visibility = View.VISIBLE
                 row.removeAllViews()
                 return
             }
             bar.visibility = View.VISIBLE
-            preedit.text = comp.preedit
+            // 九宫格输入的是数字码，显示 6464 对用户没意义；
+            // 用首个候选反推拼音（数字码吻合才显示），推不出来就留空
+            val code = if (layout != Prefs.LAYOUT_QWERTY) {
+                list.firstOrNull()?.let { PinyinGuess.guess(this, it.text, comp.preedit) }.orEmpty()
+            } else {
+                comp.preedit
+            }
+            preedit.text = code
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
             // 自定义短语优先占位：命中编码就排在最前面，一点即上屏

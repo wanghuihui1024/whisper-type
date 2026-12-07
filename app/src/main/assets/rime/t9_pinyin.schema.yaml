@@ -73,6 +73,8 @@ speller:
 translator:
   dictionary: luna_pinyin
   prism: t9_pinyin
+  # 让候选带拼音注释，九宫格里用来显示"最可能的拼音"而不是数字码
+  spelling_hints: true
   enable_sentence: true
   preedit_format:
   - xform/([nl])v/$1ü/

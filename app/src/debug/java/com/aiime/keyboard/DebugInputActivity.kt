@@ -55,12 +55,12 @@ class DebugInputActivity : AppCompatActivity() {
                 RimeEngine.clearComposition()
                 keys.forEach { RimeEngine.input(RimeEngine.keyCodeOf(it)) }
                 var comp = RimeEngine.composition()
-                com.aiime.keyboard.Diag.d("probe [$keys] schema=${RimeEngine.currentSchema()} page=${comp?.pageNumber} last=${comp?.isLastPage} cands=${comp?.candidates?.map { it.text }}")
+                com.aiime.keyboard.Diag.d("probe [$keys] schema=${RimeEngine.currentSchema()} page=${comp?.pageNumber} last=${comp?.isLastPage} cands=${comp?.candidates?.map { it.text + "/" + it.comment }}")
                 var guard = 0
                 while (comp != null && !comp.isLastPage && guard < 12) {
                     RimeEngine.pageNext()
                     comp = RimeEngine.composition()
-                    com.aiime.keyboard.Diag.d("probe page=${comp?.pageNumber} cands=${comp?.candidates?.map { it.text }}")
+                    com.aiime.keyboard.Diag.d("probe page=${comp?.pageNumber} cands=${comp?.candidates?.map { it.text + "/" + it.comment }}")
                     guard++
                 }
                 RimeEngine.clearComposition()
