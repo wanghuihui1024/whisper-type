@@ -17,3 +17,7 @@ captures/
 
 # 本机调试产物（含 prefs 导出，切勿入库）
 .debug/
+
+# 截图与本地 mock 数据，仅本机调试用
+/screenshots/
+/mock/
