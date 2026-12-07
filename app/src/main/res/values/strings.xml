@@ -154,6 +154,7 @@
     <string name="reply_ask_shorter">更简短，不超过原长的一半</string>
     <string name="reply_ask_formal">更正式、更礼貌</string>
     <string name="ask_ai_entry">问一下 AI</string>
+    <string name="ask_ai_entry_hint">不切出应用就能问；回答可点「插入」上屏</string>
     <string name="ask_ai_title">问一下 AI</string>
     <string name="ask_ai_hint">想问什么？比如：帮我列个购物清单</string>
     <string name="ask_ai_send">发送</string>

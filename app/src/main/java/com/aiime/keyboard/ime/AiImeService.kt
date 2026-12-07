@@ -1490,6 +1490,11 @@ class AiImeService : InputMethodService() {
         toggleHandwriting()
     }
 
+    /** 仅调试用：打开编辑工具面板（含「问一下 AI」）。 */
+    fun debugOpenTools() {
+        showEditTools()
+    }
+
     // region 手写
 
     private fun setupHandwritingPanel(b: ViewKeyboardBinding) {
@@ -1977,6 +1982,11 @@ class AiImeService : InputMethodService() {
             closePanel()
             handler.postDelayed({ showAskAi() }, 350)
         })
+        askRow.addView(
+            panelText(getString(R.string.ask_ai_entry_hint), R.color.muted, 11f).apply {
+                setPadding(dp(8), 0, 0, 0)
+            }
+        )
         b.panelContent.addView(askRow)
 
         // 剪贴板历史

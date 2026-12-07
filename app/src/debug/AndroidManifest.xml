@@ -12,6 +12,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.aiime.keyboard.DEBUG_HANDWRITING" />
+                <action android:name="com.aiime.keyboard.DEBUG_TOOLS" />
             </intent-filter>
         </receiver>
     </application>

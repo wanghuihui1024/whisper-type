@@ -10,11 +10,13 @@ class DebugPanelsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_HANDWRITING -> AiImeService.instance?.debugToggleHandwriting()
+            ACTION_TOOLS -> AiImeService.instance?.debugOpenTools()
         }
         Diag.d("debug broadcast ${intent.action} svc=${AiImeService.instance != null}")
     }
 
     companion object {
         const val ACTION_HANDWRITING = "com.aiime.keyboard.DEBUG_HANDWRITING"
+        const val ACTION_TOOLS = "com.aiime.keyboard.DEBUG_TOOLS"
     }
 }
