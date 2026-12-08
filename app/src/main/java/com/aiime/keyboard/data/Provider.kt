@@ -43,7 +43,7 @@ enum class ProviderType(
     val keyPage: String = ""
 ) {
     BUILTIN(
-        label = "默认模型（内置）",
+        label = "内置通道",
         defaultName = "默认 AI",
         defaultBase = BuildConfig.AI_BUILTIN_BASE.ifBlank { "https://open.bigmodel.cn/api/paas/v4" },
         defaultModel = BuildConfig.AI_BUILTIN_MODEL.ifBlank { "glm-4-flash" },
@@ -57,7 +57,7 @@ enum class ProviderType(
     ),
     TRIAL(
         label = "公共试用通道",
-        defaultName = "试用通道",
+        defaultName = "试用 AI",
         defaultBase = "https://text.pollinations.ai/openai",
         defaultModel = "openai",
         balancePath = null,

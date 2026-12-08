@@ -97,16 +97,28 @@
     <string name="kb_generate">✨ 生成回复</string>
     <string name="kb_generating">正在生成…</string>
     <string name="kb_setup_model">去配置 ›</string>
+    <!-- 前缀要够短：这一行右侧已经排了 5 个按钮，留给账号的只有 ~126dp，7 个字的前缀会把模型名挤成省略号 -->
+    <string name="kb_model_prefix">模型：</string>
+    <string name="kb_model_unset">未配置 ›</string>
     <string name="kb_need_provider">还没有可用的模型，点右上角 ⚙ 或「去配置」</string>
     <string name="kb_setup_title">还没有可用的模型</string>
     <string name="kb_setup_body">点这里填一个 API Key 就能生成回复。智谱 GLM 的 Flash 档免费，注册就有额度。</string>
     <string name="kb_setup_action">打开设置 ›</string>
     <string name="kb_setup_also">顺便还能在这里换输入方案、调建议条数和语气</string>
-    <string name="kb_need_context">打开聊天界面后会自动读取</string>
+    <!-- 状态栏：无障碍已开、还没读到内容（说清读什么 + 读完做什么） -->
+    <string name="kb_need_context">读聊天内容后自动生成回复</string>
+    <!-- 状态栏：无障碍没开（这是读不到的真正原因） -->
+    <string name="kb_need_accessibility">未开无障碍，读不到聊天 ›</string>
+    <!-- 候选区占位：无障碍已开的解释 -->
+    <string name="kb_need_context_body">输入法会读取当前界面的对话文字，据此生成回复建议。切到微信、QQ 等聊天页即可生效。</string>
+    <!-- 候选区占位：无障碍没开时的解释 -->
+    <string name="kb_need_accessibility_body">无障碍服务没开启，输入法读不到聊天内容。点上方状态栏文字去系统设置里打开「轻语输入法」。</string>
     <string name="kb_context">上下文</string>
     <string name="kb_context_title">已读取的屏幕内容</string>
     <string name="kb_context_note">以下内容来自无障碍服务，仅保存在内存中；点击「生成回复」时会上传给你配置的 AI 服务。</string>
     <string name="kb_context_empty">暂无内容</string>
+    <string name="kb_context_idle">还没读到内容，切到聊天界面后会自动读取</string>
+    <string name="kb_context_no_acc">无障碍服务未开启，读不到屏幕内容。点这里去开启 ›</string>
     <string name="kb_settings">设置</string>
     <string name="kb_mode_keys">键盘</string>
     <string name="kb_mode_suggest">建议</string>
@@ -142,6 +154,11 @@
     <string name="settings_ai">回复生成</string>
     <string name="kb_voice">语音输入</string>
     <string name="kb_tools">编辑工具</string>
+    <!-- 入口文字：面板标题是「编辑工具」。不用「编辑」是因为右边紧邻的模式按钮显示「建议」，
+         编辑/建议只差一个字、字形也像，挨着排更容易认错；「工具」字形区分度高 -->
+    <string name="kb_tools_entry">工具</string>
+    <!-- 首次弹键盘的引导气泡：一次性的，一句话说完，气泡窄一点少吃几个键 -->
+    <string name="kb_tools_hint">「工具」里有全选、复制、粘贴</string>
     <string name="ai_rewrite_title">AI 改写（选中部分，未选中则整段）</string>
     <string name="ai_polish">润色</string>
     <string name="ai_shorten">缩短</string>

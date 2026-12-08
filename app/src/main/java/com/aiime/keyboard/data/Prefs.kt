@@ -20,8 +20,9 @@ object Prefs {
     // AI 服务商迁移版本。与 Rime 的 schema 键分开，避免语义串台。
     private const val KEY_AI_SCHEMA = "ai_schema_version"
 
-    /** 2：引入「默认 AI + 试用通道」，服务商从 3 家扩到全量目录 */
-    private const val AI_SCHEMA = 2
+    /** 2：引入「默认 AI + 试用通道」，服务商从 3 家扩到全量目录
+     *  3：术语表统一，账号默认名「试用通道」→「试用 AI」 */
+    private const val AI_SCHEMA = 3
 
     const val ID_BUILTIN = "builtin"
     const val ID_TRIAL = "trial"
@@ -69,10 +70,17 @@ object Prefs {
 
         // 早期版本给 WorkBuddy 预置了一个不存在的接口地址，清掉避免误导
         val fixed = list.map { p ->
-            if (p.type == ProviderType.WORKBUDDY && p.baseUrl.contains("api.workbuddy.ai")) {
+            var np = p
+            if (np.type == ProviderType.WORKBUDDY && np.baseUrl.contains("api.workbuddy.ai")) {
                 changed = true
-                p.copy(baseUrl = "", model = "")
-            } else p
+                np = np.copy(baseUrl = "", model = "")
+            }
+            // 旧默认名跟着术语表改名；用户自己改过的名字不动
+            if (np.type == ProviderType.TRIAL && np.name == "试用通道") {
+                changed = true
+                np = np.copy(name = ProviderType.TRIAL.defaultName)
+            }
+            np
         }
         list.clear()
         list.addAll(fixed)
@@ -273,6 +281,11 @@ object Prefs {
     var updateLastCheck: Long
         get() = sp.getLong("update_last_check", 0L)
         set(v) = sp.edit().putLong("update_last_check", v).apply()
+
+    /** 「工具」入口的引导气泡只弹一次；弹过就置 true，之后不再打扰。 */
+    var toolsHintSeen: Boolean
+        get() = sp.getBoolean("tools_hint_seen", false)
+        set(v) = sp.edit().putBoolean("tools_hint_seen", v).apply()
 
     /** 用户点了「稍后再说」的版本号，同一版本不再反复弹窗。 */
     var updateSkippedVersion: String

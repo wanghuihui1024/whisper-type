@@ -74,5 +74,8 @@ object SkinDrawables {
 
     fun tag(p: SkinPalette): Drawable = body(p.accentSoft, 6f)
 
+    /** 引导气泡（含上方小三角）：「工具」入口一次性的提示，压在键位上要有边界感 */
+    fun hintBubble(p: SkinPalette): Drawable = body(p.accentSoft, 10f, p.stroke)
+
     fun primaryButton(p: SkinPalette): Drawable = ripple(p, body(p.accent, 14f))
 }

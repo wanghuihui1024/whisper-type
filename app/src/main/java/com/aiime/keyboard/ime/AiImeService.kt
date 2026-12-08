@@ -41,6 +41,7 @@ import com.aiime.keyboard.ai.ReplyEngine
 import com.aiime.keyboard.ai.VoiceRecorder
 import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
+import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.ClipHistory
 import com.aiime.keyboard.data.Phrase
@@ -150,6 +151,9 @@ class AiImeService : InputMethodService() {
     private var undoText: String? = null
     private var undoAt = 0L
 
+    /** 引导气泡等布局宽度的重试次数，见 showToolsHintOnce */
+    private var toolsHintTries = 0
+
     private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4, EMOJI }
 
     private sealed interface KeyAction {
@@ -211,12 +215,15 @@ class AiImeService : InputMethodService() {
         applyChromeSkin(b)
         chinese = Prefs.chineseMode
         b.btnRegenerate.setOnClickListener { generate(manual = true) }
-        b.ctxText.setOnClickListener { showContextPanel() }
+        b.ctxText.setOnClickListener { openContextOrAccessibility() }
         b.accText.setOnClickListener { showAccountPanel() }
         // 长按模型名直接进设置，给熟手一条捷径
         b.accText.setOnLongClickListener { openSettings(); true }
         b.btnSettings.setOnClickListener { openSettings() }
-        b.btnTools.setOnClickListener { showEditTools() }
+        b.btnTools.setOnClickListener {
+            hideToolsHint(b)
+            showEditTools()
+        }
         ClipHistory.attach(this)
         b.panelClose.setOnClickListener { closePanel() }
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
@@ -226,12 +233,15 @@ class AiImeService : InputMethodService() {
         b.btnHandwriting.setOnClickListener { toggleHandwriting() }
         updateHandwritingButton(false)
         b.root.post { updateContextBar(); updateAccountBar() }
+        b.toolsHint.setOnClickListener { hideToolsHint(b) }
+        // 气泡要等 btnTools 量完宽高才摆得准，所以放到下一帧
+        b.root.post { showToolsHintOnce(b) }
         setupCandidateBar(b)
         setupHandwritingPanel(b)
         setupAskPanel(b)
         renderKeyboard()
         updateMode()
-        showPlaceholder(getString(R.string.kb_need_context))
+        showPlaceholder(contextPlaceholderHint())
         RimeEngine.prepareAsync(this) { ok ->
             Diag.d("rime prepare done ok=$ok")
             refreshCandidates()
@@ -253,10 +263,15 @@ class AiImeService : InputMethodService() {
         b.accText.setTextColor(pal.accent)
         b.btnHandwriting.setTextColor(pal.muted)
         b.btnTools.setTextColor(pal.muted)
+        // 铅笔图标跟着皮肤走，TextColor 管不到 compound drawable
+        b.btnTools.setCompoundDrawableTintList(ColorStateList.valueOf(pal.muted))
+        b.toolsHintText.setTextColor(pal.accent)
+        b.toolsHintText.background = SkinDrawables.hintBubble(pal)
+        b.toolsHintCaret.setColorFilter(pal.accentSoft)
         b.btnKeyboard.setTextColor(pal.accent)
-        b.btnKeyboard.background = SkinDrawables.pillSoft(pal)
+        b.btnKeyboard.background = null
         b.btnVoice.setColorFilter(pal.muted)
-        b.btnSettings.setColorFilter(pal.accent)
+        b.btnSettings.setColorFilter(pal.muted)
         b.btnHide.setColorFilter(pal.muted)
 
         b.panelTitle.setTextColor(pal.accent)
@@ -1156,6 +1171,8 @@ class AiImeService : InputMethodService() {
 
 
     private fun onKey(action: KeyAction) {
+        // 一开始打字就把引导气泡收走：它压在键位上，别挡着敲字
+        binding?.let { hideToolsHint(it) }
         when (action) {
             is KeyAction.Text -> onText(action.value)
             KeyAction.Space -> onSpace()
@@ -1214,6 +1231,7 @@ class AiImeService : InputMethodService() {
 
     /** 字母/标点：中文模式先喂给 Rime，未被吞掉才原样上屏。 */
     private fun onText(text: String) {
+        binding?.let { hideToolsHint(it) }
         if (!chinese || !RimeEngine.isReady || shift) {
             commit(text)
             return
@@ -1389,7 +1407,7 @@ class AiImeService : InputMethodService() {
         }
         val ctx = ScreenContextStore.current
         if (ctx == null && !manual) {
-            showPlaceholder(getString(R.string.kb_need_context))
+            showPlaceholder(contextPlaceholderHint())
             return
         }
         val draft = currentInputConnection?.getTextBeforeCursor(120, 0)?.toString()?.trim().orEmpty()
@@ -1420,7 +1438,7 @@ class AiImeService : InputMethodService() {
                 val hint = if (provider.id == Prefs.ID_TRIAL && msg != null &&
                     (msg.contains("503") || msg.contains("429") || msg.contains("limit"))
                 ) {
-                    "\n\n试用通道正在限流。去「设置 → 模型服务商」配一个自己的模型，" +
+                    "\n\n试用 AI 正在限流。去「设置 → 模型服务商」配一个自己的模型，" +
                         "智谱 GLM 的 Flash 档免费，填个 Key 就能用。"
                 } else {
                     ""
@@ -2442,6 +2460,50 @@ class AiImeService : InputMethodService() {
         }
     }
 
+    /**
+     * 「工具」按钮的一次性引导：第一行按钮太小，光看文字还是猜不到里面有什么，
+     * 所以第一次弹键盘时在按钮下方浮一个气泡点名里面装的东西。
+     * 出现即写标记（不等用户点掉），避免被当成每次都弹的广告。
+     */
+    private fun showToolsHintOnce(b: ViewKeyboardBinding) {
+        if (Prefs.toolsHintSeen) return
+        if (b.toolsHint.visibility == View.VISIBLE) return
+        val anchor = b.btnTools
+        val hostW = b.root.width
+        // 尺寸还没量完就等下一帧：输入法窗口第一次 traversal 比 onCreateInputView 晚，
+        // 直接读 width 常常是 0。最多等 20 帧，之后放弃——不能为了一个气泡拖住打字。
+        if (hostW == 0 || anchor.width == 0) {
+            if (toolsHintTries++ < 20) b.root.post { showToolsHintOnce(b) } else toolsHintTries = 0
+            return
+        }
+        toolsHintTries = 0
+        val hint = b.toolsHint
+        hint.visibility = View.VISIBLE
+        hint.measure(
+            View.MeasureSpec.makeMeasureSpec(hostW, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val w = hint.measuredWidth
+        val margin = dp(8)
+        // 气泡居中在按钮下方；贴边时夹回来，别让圆角被裁
+        val anchorCenter = anchor.left + anchor.width / 2
+        val x = (anchorCenter - w / 2).coerceIn(margin, (hostW - w - margin).coerceAtLeast(margin))
+        hint.translationX = x.toFloat()
+        hint.translationY = (b.actionRow.bottom + dp(2)).toFloat()
+        // 小三角始终指向按钮中心；气泡被挤到边上时三角跟着平移
+        val caretW = dp(10)
+        b.toolsHintCaret.translationX =
+            (anchorCenter - x - caretW / 2 - (w - caretW) / 2).toFloat()
+        Prefs.toolsHintSeen = true
+        Diag.d("tools hint x=$x y=${b.actionRow.bottom} w=$w h=${hint.measuredHeight}")
+        handler.postDelayed({ hideToolsHint(b) }, 6000)
+    }
+
+    private fun hideToolsHint(b: ViewKeyboardBinding) {
+        if (b.toolsHint.visibility != View.VISIBLE) return
+        b.toolsHint.visibility = View.GONE
+    }
+
     /** 编辑工具栏：全选 / 复制 / 粘贴 / 清空 */
     private fun showEditTools() {
         val b = binding ?: return
@@ -2819,11 +2881,33 @@ class AiImeService : InputMethodService() {
         }, 450)
     }
 
+    private fun accessibilityOn(): Boolean = ScreenReaderService.isConnected()
+
+    /** 状态栏一行短提示：读什么 + 读完做什么，读不到时直说缺无障碍 */
+    private fun contextBarHint(): String = getString(
+        if (accessibilityOn()) R.string.kb_need_context else R.string.kb_need_accessibility
+    )
+
+    /** 候选区占位：给完整解释 */
+    private fun contextPlaceholderHint(): String = getString(
+        if (accessibilityOn()) R.string.kb_need_context_body else R.string.kb_need_accessibility_body
+    )
+
+    private fun openAccessibilitySettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { toast(getString(R.string.kb_need_accessibility_body)) }
+    }
+
+    /** 没开无障碍时，点状态栏先去开权限；开了才展开已读内容 */
+    private fun openContextOrAccessibility() {
+        if (!accessibilityOn() && ScreenContextStore.current == null) openAccessibilitySettings() else showContextPanel()
+    }
+
     private fun updateContextBar() {
         val b = binding ?: return
         val ctx = ScreenContextStore.current
         b.ctxText.text = when {
-            ctx == null -> getString(R.string.kb_need_context)
+            ctx == null -> contextBarHint()
             ctx.lines.isEmpty() -> ctx.appLabel
             else -> "${ctx.appLabel} · ${ctx.lastLine.take(18)}"
         }
@@ -2832,13 +2916,24 @@ class AiImeService : InputMethodService() {
     private fun updateAccountBar() {
         val b = binding ?: return
         val provider = Prefs.activeProvider()
-        b.accText.text = when {
-            provider == null -> getString(R.string.kb_setup_model)
-            !provider.ready -> getString(R.string.kb_setup_model)
+        val body = when {
+            provider == null -> getString(R.string.kb_model_unset)
+            !provider.ready -> getString(R.string.kb_model_unset)
             else -> {
                 val balance = AccountCache.get(provider.id)?.balanceText
                 if (balance.isNullOrBlank()) provider.name else "${provider.name} $balance"
             }
+        }
+        // 前缀只淡化颜色，字号与模型名一致
+        val prefix = getString(R.string.kb_model_prefix)
+        b.accText.text = android.text.SpannableStringBuilder().apply {
+            append(prefix)
+            val end = length
+            append(body)
+            setSpan(
+                android.text.style.ForegroundColorSpan(pal.muted), 0, end,
+                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
         }
         b.accText.typeface = if (provider == null || !provider.ready) {
             android.graphics.Typeface.DEFAULT_BOLD
@@ -2868,7 +2963,20 @@ class AiImeService : InputMethodService() {
         val ctx = ScreenContextStore.current
         openPanel(b, getString(R.string.kb_context_title))
         if (ctx == null) {
-            b.panelContent.addView(panelText(getString(R.string.kb_context_empty), pal.muted, 12f))
+            if (!accessibilityOn()) {
+                b.panelContent.addView(
+                    panelText(getString(R.string.kb_context_no_acc), pal.accent, 12.5f).apply {
+                        setPadding(0, dp(4), 0, dp(8))
+                        setOnClickListener { openAccessibilitySettings() }
+                    }
+                )
+            } else {
+                b.panelContent.addView(panelText(getString(R.string.kb_context_idle), pal.muted, 12f))
+            }
+            b.panelContent.addView(
+                panelText(getString(R.string.kb_context_note), pal.muted, 11f)
+                    .apply { setPadding(0, dp(12), 0, 0) }
+            )
             return
         }
         b.panelContent.addView(
