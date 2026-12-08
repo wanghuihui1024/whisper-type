@@ -102,22 +102,21 @@ class DebugInputActivity : AppCompatActivity() {
             }
         }
         // 引擎级探针：--es probe "ybvi"，把并发到 logcat，用来验证候选与翻页
+        // 传逗号分隔可一次跑多组：--es probe "n,ni,nh,nih"
         intent?.getStringExtra("probe")?.let { keys ->
             RimeEngine.prepareAsync(this) { ok ->
                 if (!ok) return@prepareAsync
                 intent.getStringExtra("schema")?.let { RimeEngine.selectSchema(it) }
-                RimeEngine.clearComposition()
-                keys.forEach { RimeEngine.input(RimeEngine.keyCodeOf(it)) }
-                var comp = RimeEngine.composition()
-                com.aiime.keyboard.Diag.d("probe [$keys] schema=${RimeEngine.currentSchema()} page=${comp?.pageNumber} last=${comp?.isLastPage} cands=${comp?.candidates?.map { it.text + "/" + it.comment }}")
-                var guard = 0
-                while (comp != null && !comp.isLastPage && guard < 12) {
-                    RimeEngine.pageNext()
-                    comp = RimeEngine.composition()
-                    com.aiime.keyboard.Diag.d("probe page=${comp?.pageNumber} cands=${comp?.candidates?.map { it.text + "/" + it.comment }}")
-                    guard++
+                keys.split(',').forEach { code ->
+                    RimeEngine.clearComposition()
+                    code.forEach { RimeEngine.input(RimeEngine.keyCodeOf(it)) }
+                    val comp = RimeEngine.composition()
+                    com.aiime.keyboard.Diag.d(
+                        "probe [$code] cands=${comp?.candidates?.size ?: -1} " +
+                            "${comp?.candidates?.take(6)?.map { it.text + "@" + it.pageIndex }}"
+                    )
+                    RimeEngine.clearComposition()
                 }
-                RimeEngine.clearComposition()
             }
         }
     }

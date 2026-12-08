@@ -22,8 +22,10 @@ object RimeEngine {
     /**
      * 22：本地换 rime-ice 大词库（page_size 6 -> 30、生僻字表、9键/双拼 schema），
      * 合并远程补的儿化词后一并触发已安装设备重新拷贝 assets。
+     * 23：清掉词库里 17 条带单字母音节（n/b）的脏词条，并在拼写规则里 erase 掉单字母音节，
+     * 修「只打一个字母没有候选」（n/b 被当成完整音节，简拼全失效）。
      */
-    private const val ASSET_VERSION = 22
+    private const val ASSET_VERSION = 23
     private const val SCHEMA_VERSION = "1.0.0"
 
     @Volatile
