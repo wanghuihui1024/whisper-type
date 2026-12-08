@@ -136,7 +136,15 @@ class AiImeService : InputMethodService() {
     private var cursorLeftBtn: TextView? = null
     private var cursorRightBtn: TextView? = null
     private var cursorRepeat: Runnable? = null
-    private var undoBtn: TextView? = null
+    private var expandBtn: TextView? = null
+    private var expandPanel: android.widget.ScrollView? = null
+    private var expandRows: LinearLayout? = null
+
+    /** 候选栏展开成多行：一屏看十几个候选，省掉左右翻页 */
+    private var candidatesExpanded = false
+
+    /** 展开时最多铺几行候选 */
+    private val expandRowsMax = 3
 
     /** 最近一次上屏内容与时间，用于撤销 */
     private var undoText: String? = null
@@ -346,6 +354,8 @@ class AiImeService : InputMethodService() {
      */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // Application 的回调偶尔会晚于输入法，这里再主动对一次系统深浅色
+        SkinManager.refreshSystem()
         val changed = SkinManager.isDark() != lastDark
         if (changed && SkinManager.mode() == SkinManager.MODE_AUTO && isVisible && binding != null) {
             handler.post { runCatching { setInputView(onCreateInputView()) } }
@@ -852,7 +862,6 @@ class AiImeService : InputMethodService() {
                 return
             }
             undoText = null
-            undoBtn?.visibility = View.GONE
             ic.beginBatchEdit()
             ic.deleteSurroundingText(text.length, 0)
             ic.endBatchEdit()
@@ -1593,6 +1602,57 @@ class AiImeService : InputMethodService() {
         openAskPanel()
     }
 
+    /** 仅调试用：切换多行候选展开。 */
+    fun debugToggleExpand() {
+        toggleExpand()
+    }
+
+    /** 仅调试用：绕开触摸注入限制，直接喂按键（等同依次点按字母键）。 */
+    fun debugType(text: String) {
+        text.forEach { onText(it.toString()) }
+    }
+
+    /** 仅调试用：选中当前页第 index 个候选上屏，等同点候选。 */
+    fun debugPick(index: Int) {
+        if (!RimeEngine.isComposing()) {
+            Diag.d("debugPick skipped: not composing")
+            return
+        }
+        RimeEngine.selectOnPage(index)
+        RimeEngine.takeCommit()?.let { commit(it) }
+        refreshCandidates()
+        Diag.d(
+            "debugPick $index committed='$undoText' predict=${predictList.size} " +
+                "composing=${RimeEngine.isComposing()}"
+        )
+    }
+
+    /** 仅调试用：把候选栏的显隐与各行高度打到 logcat，免截图判断有没有残留空行。 */
+    fun debugDumpBar() {
+        val bar = candidateBar ?: return
+        val kids = (0 until bar.childCount).joinToString(" | ") { i ->
+            val c = bar.getChildAt(i)
+            "#$i ${c.javaClass.simpleName} vis=${c.visibility} h=${c.height}"
+        }
+        Diag.d(
+            "BAR vis=${bar.visibility} h=${bar.height} [$kids] " +
+                "rowKids=${candidateRow?.childCount} pageRowVis=${pageRow?.visibility} " +
+                "preeditVis=${preeditView?.visibility} preedit='${preeditView?.text}' " +
+                "scrollVis=${candidateScroll?.visibility}"
+        )
+        // 顶部两行状态栏：确认提示行拿到的宽度够、没被省略号吃掉
+        val sb = binding
+        if (sb != null) {
+            val ctx = sb.ctxText
+            val cut = ctx.layout?.let { if (it.lineCount > 0) it.getEllipsisCount(0) else 0 } ?: -1
+            Diag.d(
+                "STATUS h=${sb.statusBar.height} hintH=${sb.hintRow.height} " +
+                    "actionH=${sb.actionRow.height} ctxW=${ctx.width} " +
+                    "ctxLen=${ctx.text.length} ellipsis=$cut accW=${sb.accText.width}"
+            )
+        }
+    }
+
     // region 问 AI 面板（输入框放在键盘里，不弹对话框）
 
     private fun setupAskPanel(b: ViewKeyboardBinding) {
@@ -1944,6 +2004,8 @@ class AiImeService : InputMethodService() {
     // region 候选栏
 
     private fun setupCandidateBar(b: ViewKeyboardBinding) {
+        // 键盘重建后是新的一套 view，展开状态跟着归零
+        candidatesExpanded = false
         // 上下两行：上行是正在输入的编码，下行是候选字。
         // 放同一行时，编码一长候选字就没地方了（双拼打整句尤其明显）。
         val bar = LinearLayout(this).apply {
@@ -1983,9 +2045,25 @@ class AiImeService : InputMethodService() {
         // 等分 6 份会把整句候选裁成两个字，看着是「今天」，点下去上屏一整句。
         val scroll = android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(candidateRowHeightDp), 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(candidateRowHeightDp)
+            )
         }
         scroll.addView(candidateRow)
+        candidateScroll = scroll
+        // 展开态：候选铺成多行网格（最多 expandRowsMax 行），一屏看十几个，不用翻页
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        expandRows = grid
+        expandPanel = android.widget.ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            visibility = View.GONE
+            addView(grid)
+        }
         val rowWrap = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1994,17 +2072,14 @@ class AiImeService : InputMethodService() {
                 dp(candidateRowHeightDp)
             )
         }
-        rowWrap.addView(scroll)
-        candidateScroll = scroll
         val leftBtn = cursorButton("←", -1)
         val rightBtn = cursorButton("→", 1)
         rowWrap.addView(leftBtn)
         rowWrap.addView(rightBtn)
         cursorLeftBtn = leftBtn
         cursorRightBtn = rightBtn
-        val undo = pageButton("↺") { undoLastCommit() }.apply { visibility = View.GONE }
-        rowWrap.addView(undo)
-        undoBtn = undo
+        // 撤销不再挂在候选栏：上屏后没有候选时它会独占一行，
+        // 让候选区看起来「留了一行空白」，改到编辑工具面板里
         prevPageBtn = pageButton("‹") {
             if (RimeEngine.pagePrev()) refreshCandidates(pageTurn = true, forward = false)
         }
@@ -2013,11 +2088,119 @@ class AiImeService : InputMethodService() {
         }
         rowWrap.addView(prevPageBtn)
         rowWrap.addView(nextPageBtn)
+        expandBtn = pageButton("⌄") { toggleExpand() }.apply { visibility = View.GONE }
+        rowWrap.addView(expandBtn)
         pageRow = rowWrap
+        bar.addView(scroll)
+        bar.addView(expandPanel)
         bar.addView(rowWrap)
         candidateBar = bar
         val idx = b.kbColumn.indexOfChild(b.keyboardPane)
         b.kbColumn.addView(bar, if (idx >= 0) idx else b.kbColumn.childCount)
+    }
+
+    /** 展开/收起多行候选；只在有候选时有效。 */
+    private fun toggleExpand() {
+        if (!RimeEngine.isComposing()) return
+        candidatesExpanded = !candidatesExpanded
+        refreshCandidates()
+    }
+
+    /** 收起多行候选，回到单行横向滑动 */
+    private fun hideExpand() {
+        candidatesExpanded = false
+        expandPanel?.visibility = View.GONE
+        expandRows?.removeAllViews()
+        candidateScroll?.visibility = View.VISIBLE
+        expandBtn?.text = "⌄"
+    }
+
+    /**
+     * 铺展开态的多行候选。
+     * 一次取到跨页的候选，点任何一个都能直接上屏——所以要按绝对下标换算出
+     * 「第几页第几个」，先翻到那页再选，不能直接把格内下标丢给 Rime。
+     */
+    private fun renderExpanded(comp: RimeEngine.Composition) {
+        val panel = expandPanel ?: return
+        val rows = expandRows ?: return
+        val pageSize = comp.pageSize.coerceIn(1, 9)
+        val want = pageSize * expandRowsMax
+        var base = comp.pageNumber * pageSize
+        var list = RimeEngine.candidatesFrom(base, want)
+        if (list.isEmpty() && base > 0) {
+            // 兜底：万一 JNI 把 startIndex 当页内下标，退回头部再取一次
+            base = 0
+            list = RimeEngine.candidatesFrom(0, want)
+        }
+        rows.removeAllViews()
+        if (list.isEmpty()) {
+            hideExpand()
+            return
+        }
+        list.chunked(pageSize).forEachIndexed { rowIdx, chunk ->
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(candidateRowHeightDp)
+                )
+            }
+            chunk.forEachIndexed { i, c ->
+                line.addView(gridChip(c.text, base + rowIdx * pageSize + i))
+            }
+            // 末行不足一页时补空位，保证各列等宽对齐
+            repeat(pageSize - chunk.size) {
+                line.addView(
+                    android.view.View(this),
+                    LinearLayout.LayoutParams(0, dp(candidateRowHeightDp), 1f)
+                )
+            }
+            rows.addView(line)
+        }
+        val lineCount = (list.size + pageSize - 1) / pageSize
+        panel.layoutParams = (panel.layoutParams as LinearLayout.LayoutParams).apply {
+            height = dp(candidateRowHeightDp) * lineCount.coerceAtMost(expandRowsMax)
+        }
+        panel.visibility = View.VISIBLE
+    }
+
+    /** 点展开区的候选：先翻到它所在的页，再按页内下标选 */
+    private fun selectCandidateAt(absIndex: Int) {
+        val comp = RimeEngine.composition() ?: return
+        val pageSize = comp.pageSize.coerceIn(1, 9)
+        val targetPage = absIndex / pageSize
+        val inPage = absIndex % pageSize
+        var guard = 0
+        while (guard++ < 64) {
+            val cur = RimeEngine.currentPage()
+            if (cur == targetPage) break
+            val moved = if (cur < targetPage) RimeEngine.pageNext() else RimeEngine.pagePrev()
+            if (!moved) break
+        }
+        // 页码没翻到位就别选，否则会把别的候选顶上去
+        if (RimeEngine.currentPage() == targetPage && RimeEngine.selectOnPage(inPage)) {
+            RimeEngine.takeCommit()?.let { commit(it) }
+        }
+        hideExpand()
+        refreshCandidates()
+    }
+
+    /** 展开区的一格：等宽等分，长候选末尾截断 */
+    private fun gridChip(text: String, absIndex: Int): TextView = TextView(this).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+        setTextColor(pal.onSurface)
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        setPadding(dp(4), 0, dp(4), 0)
+        layoutParams = LinearLayout.LayoutParams(0, dp(candidateRowHeightDp), 1f)
+        isClickable = true
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            selectCandidateAt(absIndex)
+        }
     }
 
     private fun refreshCandidates(pageTurn: Boolean = false, forward: Boolean = true) {
@@ -2039,22 +2222,24 @@ class AiImeService : InputMethodService() {
 
         // 长按删除提示：短暂占用编码行，优先级最高
         if (clearHintPending) {
-            bar.visibility = View.VISIBLE
+            hideExpand()
             updatePageButtons(0, true, hasCandidates = false)
             preedit.text = getString(R.string.hint_long_press_delete)
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
+            layoutCandidateBar(bar, preedit, row)
             return
         }
 
         // 录音 / 识别中：编码行让给语音状态提示
         val vs = voiceStatus
         if (vs != null) {
-            bar.visibility = View.VISIBLE
+            hideExpand()
             updatePageButtons(0, true, hasCandidates = false)
             preedit.text = vs
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
+            layoutCandidateBar(bar, preedit, row)
             return
         }
 
@@ -2066,13 +2251,13 @@ class AiImeService : InputMethodService() {
             updatePageButtons(comp.pageNumber, comp.isLastPage, list.isNotEmpty())
             if (list.isEmpty()) {
                 // 非法拼音（比如连打错键）也要把组合串显示出来，否则用户以为键盘没反应
-                bar.visibility = View.VISIBLE
+                hideExpand()
                 preedit.text = if (layout == Prefs.LAYOUT_QWERTY) comp.preedit else ""
                 preedit.visibility = View.VISIBLE
                 row.removeAllViews()
+                layoutCandidateBar(bar, preedit, row)
                 return
             }
-            bar.visibility = View.VISIBLE
             // 九宫格输入的是数字码，显示 6464 对用户没意义；
             // 用首个候选反推拼音（数字码吻合才显示），推不出来就留空
             val code = if (layout != Prefs.LAYOUT_QWERTY) {
@@ -2091,29 +2276,60 @@ class AiImeService : InputMethodService() {
             list.forEachIndexed { index, item ->
                 row.addView(candidateChip(item.text, index, isPredict = false))
             }
+            if (candidatesExpanded) {
+                candidateScroll?.visibility = View.GONE
+                renderExpanded(comp)
+            } else {
+                expandPanel?.visibility = View.GONE
+                candidateScroll?.visibility = View.VISIBLE
+            }
             if (pageTurn) {
                 // 新一页从头看，再按翻页方向给一点位移，避免硬切
                 candidateScroll?.scrollTo(0, 0)
                 animatePageTurn(row, forward)
             }
+            layoutCandidateBar(bar, preedit, row)
         } else if (predictList.isNotEmpty()) {
+            hideExpand()
             updatePageButtons(0, true, false)
             // 上屏后：显示下文联想
-            bar.visibility = View.VISIBLE
             preedit.visibility = View.GONE
             row.removeAllViews()
             predictList.forEachIndexed { index, word ->
                 row.addView(candidateChip(word, index, isPredict = true))
             }
-        } else if (canUndoNow()) {
-            // 没有候选也没有联想，但有可撤销内容：只留一个撤销键
+            layoutCandidateBar(bar, preedit, row)
+        } else {
+            hideExpand()
             updatePageButtons(0, true, false)
-            bar.visibility = View.VISIBLE
+            // 没有候选、没有联想就没东西可显示：整条收起，
+            // 不能只隐藏候选文字，否则会留下空白行
             preedit.visibility = View.GONE
             row.removeAllViews()
+            layoutCandidateBar(bar, preedit, row)
+        }
+    }
+
+    /**
+     * 统一决定候选栏的占位：只让真有内容的行参与布局。
+     * 之前只切候选栏整体的显隐，编码行 / 候选行 / 按键行各自为空时仍按固定
+     * 行高占位，上屏后就会看到候选区「空出一行，第二行左侧孤零零一个按钮」。
+     */
+    private fun layoutCandidateBar(bar: LinearLayout, preedit: TextView, row: LinearLayout) {
+        val hasPreedit = preedit.visibility == View.VISIBLE && preedit.text.isNotBlank()
+        val hasCandidates = row.childCount > 0 && !candidatesExpanded
+        val buttons = pageRow
+        val hasButtons = buttons != null && (0 until buttons.childCount)
+            .any { buttons.getChildAt(it).visibility == View.VISIBLE }
+        val hasExpand = candidatesExpanded && expandPanel?.visibility == View.VISIBLE
+
+        preedit.visibility = if (hasPreedit) View.VISIBLE else View.GONE
+        candidateScroll?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
+        buttons?.visibility = if (hasButtons) View.VISIBLE else View.GONE
+        bar.visibility = if (hasPreedit || hasCandidates || hasButtons || hasExpand) {
+            View.VISIBLE
         } else {
-            updatePageButtons(0, true, false)
-            bar.visibility = View.GONE
+            View.GONE
         }
     }
 
@@ -2137,13 +2353,16 @@ class AiImeService : InputMethodService() {
     }
 
     private fun updatePageButtons(page: Int, isLastPage: Boolean, hasCandidates: Boolean) {
-        prevPageBtn?.visibility = if (hasCandidates && page > 0) View.VISIBLE else View.GONE
-        nextPageBtn?.visibility = if (hasCandidates && !isLastPage) View.VISIBLE else View.GONE
-        // 光标键在组合输入时才有意义，和翻页键同进同退
-        cursorLeftBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
-        cursorRightBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
-        // 撤销键只在上屏后 3 秒内露头，平时不占位
-        undoBtn?.visibility = if (canUndoNow() && !hasCandidates) View.VISIBLE else View.GONE
+        // 展开成多行时不用翻页，箭头反而占地方
+        val expanded = candidatesExpanded && hasCandidates
+        prevPageBtn?.visibility = if (hasCandidates && page > 0 && !expanded) View.VISIBLE else View.GONE
+        nextPageBtn?.visibility = if (hasCandidates && !isLastPage && !expanded) View.VISIBLE else View.GONE
+        // 光标键在组合输入时才有意义；展开态要让位给网格，先把光标键收起来
+        cursorLeftBtn?.visibility = if (hasCandidates && !expanded) View.VISIBLE else View.GONE
+        cursorRightBtn?.visibility = if (hasCandidates && !expanded) View.VISIBLE else View.GONE
+        // 展开键：只有一页时展开也没多出东西，所以第二页出现才给
+        expandBtn?.visibility = if (hasCandidates && (!isLastPage || expanded)) View.VISIBLE else View.GONE
+        expandBtn?.text = if (expanded) "⌃" else "⌄"
     }
 
     private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {
@@ -2232,12 +2451,16 @@ class AiImeService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        val actions = listOf(
+        val actions = mutableListOf<Pair<String, () -> Unit>>(
             getString(R.string.tools_select_all) to { selectAllText() },
             getString(R.string.tools_copy) to { copySelection() },
             getString(R.string.tools_paste) to { pasteFromClipboard() },
             getString(R.string.tools_clear) to { clearAllText() }
         )
+        // 撤销上屏：3 秒内有效，过期就不列出来，免得点了没反应
+        if (canUndoNow()) {
+            actions.add(getString(R.string.tools_undo) to { undoLastCommit() })
+        }
         actions.forEach { (label, action) ->
             row.addView(toolButton(label) {
                 // 先关面板再执行：面板显示期间输入法被视为失焦，

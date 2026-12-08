@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.aiime.keyboard.BuildConfig
 import com.aiime.keyboard.Diag
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -16,21 +17,15 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * 版本自动更新。
+ * 版本自动更新，数据源是 Gitee / GitHub 的发行版（Release）。
  *
- * 清单是服务端一个静态 JSON，发版时改这个文件即可让所有在线用户看到提示：
- * {
- *   "versionCode": 2,
- *   "versionName": "1.1.0",
- *   "apkUrl": "https://your.host/aiime/AiIme-1.1.0.apk",
- *   "size": 28123456,
- *   "sha256": "...",            // 可选，填了就校验
- *   "force": false,             // true = 不提示「稍后」
- *   "changelog": "1. 新增…\n2. 修复…"
- * }
+ * 发版流程（不需要额外维护 JSON）：
+ *   1. 改 versionCode / versionName，打包
+ *   2. 打 tag（v1.1.1）→ 建发行版 → 把 apk 作为附件上传 → 发布
+ *   3. 用户打开应用 → 自动读到最新发行版 → 弹窗 → 下载附件 → 安装
  *
- * 也兼容 Gitee / GitHub 的 releases/latest 返回（tag_name + assets[].browser_download_url），
- * 那时没有 versionCode，就用 tag 号做语义化比较。
+ * 版本比较：发行版接口拿不到 versionCode，用 tag 号做语义化比较（v1.1.1 > v1.1.0）；
+ * 若想用整数比较，在发行版说明里写一行 `versionCode: 3` 即可优先采用。
  */
 object Updater {
 
@@ -46,6 +41,9 @@ object Updater {
         val displayName: String get() = versionName.ifBlank { "新版本" }
     }
 
+    /** 仓库还没有发行版 / 发行版没挂 apk：既不是错误，也不该弹窗。 */
+    class NoReleaseException(message: String) : IOException(message)
+
     private const val TIMEOUT_CONNECT = 10_000
     private const val TIMEOUT_READ = 20_000
 
@@ -53,16 +51,42 @@ object Updater {
     @Volatile
     var pendingApk: File? = null
 
-    fun manifestUrl(): String = BuildConfig.UPDATE_MANIFEST_URL.trim()
+    /** 支持多个源，用 ; 或 , 分隔，按顺序尝试。 */
+    fun manifestUrls(): List<String> =
+        BuildConfig.UPDATE_MANIFEST_URL
+            .split(';', ',', ' ', '\n')
+            .map { it.trim() }
+            .filter { it.startsWith("http://") || it.startsWith("https://") }
 
-    /** 有新版本返回 Info，已是最新返回 null；网络/格式异常会抛出。 */
+    /** 兼容旧调用方：只关心「有没有配置源」时用这个。 */
+    fun manifestUrl(): String = manifestUrls().firstOrNull() ?: ""
+
+    /** 有新版本返回 Info，已是最新返回 null；全部源都失败才抛异常。 */
     fun checkForUpdate(): Info? {
-        val url = manifestUrl()
-        if (url.isEmpty()) return null
-        val body = httpGet(url)
-        val info = parse(body, url) ?: throw IOException("版本清单格式无法识别")
-        Diag.d("update: remote=${info.versionName}(${info.versionCode}) local=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})")
-        return if (isNewer(info)) info else null
+        val urls = manifestUrls()
+        if (urls.isEmpty()) return null
+        var seenNoRelease: NoReleaseException? = null
+        var lastError: Exception? = null
+
+        for (url in urls) {
+            try {
+                val info = parse(httpGet(url), url)
+                Diag.d(
+                    "update: ${info.versionName}(${info.versionCode}) via ${hostOf(url)} " +
+                        "local=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})"
+                )
+                return if (isNewer(info)) info else null
+            } catch (e: NoReleaseException) {
+                Diag.d("update: no release at ${hostOf(url)} (${e.message})")
+                seenNoRelease = e
+            } catch (e: Exception) {
+                Diag.d("update: source failed ${hostOf(url)} ${e.message}")
+                lastError = e
+            }
+        }
+        // 所有源都只是「没发布」→ 当作已是最新，别打扰用户
+        if (lastError == null) throw seenNoRelease ?: IOException("没有可用的版本源")
+        throw lastError
     }
 
     fun isNewer(info: Info): Boolean {
@@ -72,69 +96,92 @@ object Updater {
 
     // region 解析
 
-    private fun parse(body: String, baseUrl: String): Info? {
-        val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
+    private fun parse(body: String, baseUrl: String): Info {
+        val trimmed = body.trimStart()
+        if (trimmed.startsWith("[")) {
+            // /releases 列表：优先稳定版，其次最新一条
+            val arr = JSONArray(body)
+            val candidates = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            val picked = candidates.firstOrNull { !it.optBoolean("prerelease") && !it.optBoolean("draft") }
+                ?: candidates.firstOrNull()
+                ?: throw NoReleaseException("发行版列表为空")
+            return parseRelease(picked, baseUrl)
+        }
+
+        val root = runCatching { JSONObject(body) }.getOrElse { throw IOException("版本接口返回的不是 JSON") }
         val json = root.optJSONObject("latest") ?: root.optJSONObject("update") ?: root
 
-        // Gitee / GitHub releases/latest 形状
         if (json.optString("tag_name").isNotBlank()) return parseRelease(json, baseUrl)
 
-        val name = normalize(
-            json.optString("versionName")
-                .ifBlank { json.optString("version_name") }
-                .ifBlank { json.optString("version") }
-        )
-        val code = json.optInt("versionCode", json.optInt("version_code", json.optInt("code", 0)))
+        // 自定义清单（保留兼容）：{ versionCode, versionName, apkUrl, changelog, force }
         val apk = json.optString("apkUrl")
             .ifBlank { json.optString("apk_url") }
             .ifBlank { json.optString("url") }
-        if (apk.isBlank()) return null
+        if (apk.isBlank()) throw NoReleaseException("没有找到 apk 地址")
         return Info(
-            versionCode = code,
-            versionName = name,
+            versionCode = json.optInt("versionCode", json.optInt("version_code", json.optInt("code", 0))),
+            versionName = normalize(
+                json.optString("versionName")
+                    .ifBlank { json.optString("version_name") }
+                    .ifBlank { json.optString("version") }
+                    .ifBlank { json.optString("tag_name") }
+            ),
             apkUrl = absolute(apk, baseUrl),
-            changelog = json.optString("changelog").ifBlank { json.optString("body") },
+            changelog = plainText(json.optString("changelog").ifBlank { json.optString("body") }),
             force = json.optBoolean("force", false),
             sizeBytes = json.optLong("size", json.optLong("sizeBytes", 0L)),
             sha256 = json.optString("sha256")
         )
     }
 
-    private fun parseRelease(json: JSONObject, baseUrl: String): Info? {
-        val assets = json.optJSONArray("assets") ?: return null
+    /** Gitee / GitHub 发行版对象：tag_name + body + assets[]。 */
+    private fun parseRelease(json: JSONObject, baseUrl: String): Info {
+        val tag = normalize(json.optString("tag_name"))
+        if (tag.isBlank()) throw NoReleaseException("发行版缺少 tag")
+
+        val assets = json.optJSONArray("assets") ?: JSONArray()
         var apkUrl = ""
         var size = 0L
         for (i in 0 until assets.length()) {
             val a = assets.optJSONObject(i) ?: continue
-            val n = a.optString("name")
-            if (!n.endsWith(".apk", ignoreCase = true)) continue
-            apkUrl = a.optString("browser_download_url")
+            if (!a.optString("name").endsWith(".apk", ignoreCase = true)) continue
+            apkUrl = a.optString("browser_download_url").ifBlank { a.optString("download_url") }
             size = a.optLong("size", 0L)
             if (apkUrl.isNotBlank()) break
         }
-        if (apkUrl.isBlank()) return null
+        if (apkUrl.isBlank()) throw NoReleaseException("发行版没有挂 apk 附件")
+
+        val body = plainText(json.optString("body"))
         return Info(
-            versionCode = 0,
-            versionName = normalize(json.optString("tag_name")),
+            versionCode = versionCodeFrom(json.optString("body")),
+            versionName = tag,
             apkUrl = absolute(apkUrl, baseUrl),
-            changelog = json.optString("body"),
-            force = false,
+            changelog = body,
+            force = json.optBoolean("force", false) || json.optString("body").contains("[强制更新]"),
             sizeBytes = size,
-            sha256 = ""
+            sha256 = json.optString("sha256")
         )
     }
+
+    /**
+     * 发行版接口没有 versionCode。想用整数比较（更稳）就在发行版说明里写一行：
+     *   versionCode: 3
+     * 不写就走 tag 号比较。
+     */
+    private fun versionCodeFrom(body: String): Int =
+        Regex("(?i)versioncode\\s*[:=]\\s*(\\d+)").find(body)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
     private fun normalize(raw: String): String =
         raw.trim().removePrefix("v").removePrefix("V").trim()
 
-    /** 相对路径按清单所在目录补全，方便把 apk 和 json 放同一目录。 */
+    /** 相对路径按清单所在目录补全。 */
     private fun absolute(link: String, baseUrl: String): String {
         if (link.startsWith("http://") || link.startsWith("https://")) return link
         val base = baseUrl.substringBeforeLast('/', "")
         return if (base.isEmpty()) link else "$base/${link.removePrefix("/")}"
     }
 
-    /** 1.10.0 > 1.9.9，纯数字逐段比较，非数字段按 0 处理。 */
+    /** 1.10.0 > 1.9.9，逐段数字比较，非数字段按 0 处理。 */
     fun compareVersion(a: String, b: String): Int {
         val pa = segments(a)
         val pb = segments(b)
@@ -149,6 +196,23 @@ object Updater {
     private fun segments(v: String): List<Int> =
         normalize(v).split('.', '-', '_', '+')
             .map { s -> s.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
+
+    /** 发行版说明是 Markdown，弹窗里只展示纯文本。 */
+    private fun plainText(raw: String): String {
+        if (raw.isBlank()) return ""
+        var s = raw.replace("\r\n", "\n")
+        s = s.replace(Regex("!\\[[^]]*]\\([^)]*\\)"), "")
+        s = s.replace(Regex("\\[([^]]+)]\\([^)]*\\)"), "$1")
+        s = s.replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
+        s = s.replace(Regex("(?m)^\\s*[-*+]\\s+"), "· ")
+        s = s.replace(Regex("(?m)^\\s*[-*_]{3,}\\s*$"), "")
+        s = s.replace(Regex("`{1,3}"), "")
+        s = s.replace(Regex("\\*\\*|__|~~"), "")
+        s = s.replace(Regex("(?m)^>\\s?"), "")
+        s = s.replace(Regex("[ \\t]+\\n"), "\n")
+        s = s.replace(Regex("\n{3,}"), "\n\n")
+        return s.trim()
+    }
 
     // endregion
 
@@ -249,28 +313,42 @@ object Updater {
         conn.readTimeout = TIMEOUT_READ
         conn.instanceFollowRedirects = true
         conn.setRequestProperty("User-Agent", "AiIme/${BuildConfig.VERSION_NAME} (Android)")
+        // Gitee 附件下载会校验 Referer，缺了容易被 403
+        runCatching { URL(url) }.getOrNull()?.let {
+            conn.setRequestProperty("Referer", "${it.protocol}://${it.host}/")
+        }
         return conn
     }
 
     private fun httpGet(url: String): String {
-        Diag.d("update: GET $url")
+        Diag.d("update: GET ${hostOf(url)}")
         val conn = open(url)
         try {
-            // 部分静态托管（Gitee raw、对象存储）会拦没有 Referer 的请求
-            runCatching { URL(url) }.getOrNull()?.let {
-                conn.setRequestProperty("Referer", "${it.protocol}://${it.host}/")
-            }
             conn.setRequestProperty("Accept", "application/json, text/plain, */*")
             conn.setRequestProperty("Cache-Control", "no-cache")
             val code = conn.responseCode
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw IOException("版本清单不可用（HTTP $code）")
-            return text
+            return when (code) {
+                in 200..299 -> text
+                403 -> throw IOException("仓库未公开或接口受限（403）")
+                404 -> {
+                    // Gitee 对私有/不存在的仓库也回 404，靠 body 区分：
+                    // 仓库不可见 → 真错误；仓库可见但没发版 → 静默当作已是最新
+                    if (text.contains("Not Found Project", ignoreCase = true)) {
+                        throw IOException("仓库不存在或未公开（404）")
+                    }
+                    throw NoReleaseException("还没有发布版本（404）")
+                }
+                else -> throw IOException("版本接口不可用（HTTP $code）")
+            }
         } finally {
             conn.disconnect()
         }
     }
+
+    private fun hostOf(url: String): String =
+        runCatching { URL(url).host }.getOrDefault(url.take(40))
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

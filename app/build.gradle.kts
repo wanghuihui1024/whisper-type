@@ -39,12 +39,13 @@ android {
         buildConfigField("String", "AI_BUILTIN_BASE", "\"${cfg("AI_BUILTIN_BASE")}\"")
         buildConfigField("String", "AI_BUILTIN_MODEL", "\"${cfg("AI_BUILTIN_MODEL")}\"")
 
-        // 版本清单地址（JSON）。留空则关闭自动检查；可在 local.properties 覆盖：
-        // UPDATE_MANIFEST_URL=https://your.host/aiime/update.json
+        // 版本来源：发行版 API（Gitee / GitHub 的 releases/latest）。
+        // 多个地址用 ; 分隔，按顺序尝试；可在 local.properties 覆盖：
+        // UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/you/aiime/releases/latest
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"${cfg("UPDATE_MANIFEST_URL", "https://gitee.com/junjie2048/whisper-type/raw/master/update.json")}\""
+            "\"${cfg("UPDATE_MANIFEST_URL", "https://gitee.com/api/v5/repos/junjie2048/whisper-type/releases/latest")}\""
         )
     }
 

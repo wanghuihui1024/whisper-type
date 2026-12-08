@@ -19,8 +19,8 @@ object RimeEngine {
 
     enum class State { IDLE, PREPARING, READY, FAILED }
 
-    /** 11：词库补充词条（有值），随 assets 重新解压 */
-    private const val ASSET_VERSION = 20
+    /** 21：补充儿化词（一会儿、一点儿、玩儿…），随 assets 重新解压 */
+    private const val ASSET_VERSION = 21
     private const val SCHEMA_VERSION = "1.0.0"
 
     @Volatile
@@ -142,7 +142,9 @@ object RimeEngine {
         val preedit: String,
         val candidates: List<Candidate>,
         val pageNumber: Int,
-        val isLastPage: Boolean
+        val isLastPage: Boolean,
+        /** 每页候选数（schema 的 menu/page_size），展开成多行时用来换算绝对下标 */
+        val pageSize: Int = 6
     )
 
     fun composition(): Composition? {
@@ -157,14 +159,15 @@ object RimeEngine {
         val menu = ctx.menu
         val pageNumber = menu?.pageNumber ?: 0
         val isLastPage = menu?.isLastPage ?: true
+        val pageSize = menu?.pageSize?.takeIf { it > 0 } ?: 6
         @Suppress("SENSELESS_COMPARISON")
         val raw = menu?.candidates
         if (raw == null) {
-            return Composition("", emptyList(), pageNumber, isLastPage)
+            return Composition("", emptyList(), pageNumber, isLastPage, pageSize)
         }
         val preedit = if (comp.length > 0) comp.preedit.orEmpty() else ""
         val list = raw.filterNotNull().map { Candidate(it.text.orEmpty(), it.comment.orEmpty()) }
-        return Composition(preedit, list, pageNumber, isLastPage)
+        return Composition(preedit, list, pageNumber, isLastPage, pageSize)
     }
 
     /** 注意：getRimeCandidates 的 startIndex 是整张菜单的绝对下标，传 0 永远是第一页。
@@ -181,6 +184,26 @@ object RimeEngine {
     fun selectOnPage(index: Int): Boolean {
         if (!isReady) return false
         return runCatching { Rime.selectRimeCandidateOnCurrentPage(index) }.getOrDefault(false)
+    }
+
+    /** 当前页号（0 起）。展开多行候选时用来算绝对下标落在哪一页。 */
+    fun currentPage(): Int {
+        if (!isReady) return 0
+        return runCatching {
+            @Suppress("SENSELESS_COMPARISON")
+            val menu = Rime.getRimeContext()?.menu
+            menu?.pageNumber ?: 0
+        }.getOrDefault(0)
+    }
+
+    /** 从整张菜单的任意位置取候选：startIndex 是绝对下标，不是页内下标。 */
+    fun candidatesFrom(startIndex: Int, limit: Int): List<Candidate> {
+        if (!isReady) return emptyList()
+        return runCatching {
+            @Suppress("SENSELESS_COMPARISON")
+            val arr = Rime.getRimeCandidates(startIndex, limit) ?: return emptyList()
+            arr.filterNotNull().map { Candidate(it.text.orEmpty(), it.comment.orEmpty()) }
+        }.getOrDefault(emptyList())
     }
 
     fun pageNext(): Boolean = runCatching { Rime.changeRimeCandidatePage(false) }.getOrDefault(false)
