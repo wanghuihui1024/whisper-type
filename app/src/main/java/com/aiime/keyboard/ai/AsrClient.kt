@@ -25,17 +25,18 @@ object AsrClient {
 
     private const val ENDPOINT = "/audio/transcriptions"
 
-    /** 无任何配置时的兜底模型（智谱） */
-    private const val FALLBACK_MODEL = "glm-asr-2512"
-
     private const val TIMEOUT_CONNECT = 12_000
 
     /** 1 秒音频通常 1~3 秒返回；25 秒足够，再长就是服务端卡了，不让键盘陪着等 */
     private const val TIMEOUT_READ = 25_000
 
+    /**
+     * 语音模型名。不再兜底成智谱的模型 —— 账号要是没配 ASR 模型（比如 DeepSeek），
+     * 悄悄拿 glm-asr-2512 去请求只会换来一个看不懂的 404，不如直接说清楚。
+     */
     private fun modelOf(provider: Provider): String =
-        provider.asrModel.ifBlank {
-            provider.type.defaultAsrModel.ifBlank { FALLBACK_MODEL }
+        provider.asrModelName.ifBlank {
+            throw AiException("没有配置语音识别模型，请到设置里选择支持语音转写的服务商")
         }
 
     /** 智谱专有字段（stream / hotwords）只发给智谱，避免第三方服务因未知字段报 400 */

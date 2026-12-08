@@ -180,6 +180,17 @@ object Prefs {
     /** 已配置完整、可以真正发请求的账号。 */
     fun readyProviders(): List<Provider> = providers().filter { it.ready }
 
+    /**
+     * 语音转写用的账号：优先当前账号（前提是它配了语音模型），
+     * 否则退到任意一个配了语音模型的账号 —— 用户把 DeepSeek 设成当前账号时，
+     * 语音功能不该因为他另配了智谱就用不了。
+     */
+    fun asrProvider(): Provider? {
+        val active = activeProvider()
+        if (active?.asrReady == true) return active
+        return providers().firstOrNull { it.asrReady }
+    }
+
     /** 「长按删除可清空」这个提示是否已经展示过，只提示一次 */
     var clearHintShown: Boolean
         get() = sp.getBoolean("clear_hint_shown", false)

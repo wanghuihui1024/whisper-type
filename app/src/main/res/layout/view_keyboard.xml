@@ -25,17 +25,21 @@
             android:id="@+id/statusBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingTop="6dp">
 
-            <!-- 第一行：提示文字，24dp，够放 13sp 的字且不浪费高度 -->
+            <!-- 第一行：提示文字。单行高度 24dp，内容长时往上长到三行，键盘整体变高，不压按键区 -->
             <LinearLayout
                 android:id="@+id/hintRow"
                 android:layout_width="match_parent"
-                android:layout_height="24dp"
+                android:layout_height="wrap_content"
+                android:minHeight="24dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="14dp"
-                android:paddingEnd="14dp">
+                android:paddingTop="1dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="3dp">
 
                 <View
                     android:id="@+id/ctxDot"
@@ -50,7 +54,8 @@
                     android:layout_marginStart="7dp"
                     android:layout_weight="1"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:lineSpacingExtra="2dp"
+                    android:maxLines="3"
                     android:text="@string/kb_need_context"
                     android:textColor="@color/muted"
                     android:textSize="13sp" />
@@ -71,11 +76,15 @@
                     android:layout_width="0dp"
                     android:layout_height="24dp"
                     android:layout_weight="1"
+                    android:autoSizeMaxTextSize="13sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
                     android:ellipsize="end"
                     android:gravity="start|center_vertical"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:paddingEnd="8dp"
+                    android:paddingEnd="6dp"
                     android:text="@string/kb_model_prefix"
                     android:textColor="@color/accent"
                     android:textSize="13sp" />
@@ -108,7 +117,7 @@
                     android:id="@+id/btnHandwriting"
                     android:layout_width="wrap_content"
                     android:layout_height="26dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginEnd="2dp"
                     android:gravity="center"
                     android:paddingStart="6dp"
                     android:paddingEnd="6dp"
@@ -132,6 +141,7 @@
                     android:id="@+id/btnTools"
                     android:layout_width="wrap_content"
                     android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
                     android:contentDescription="@string/kb_tools"
                     android:drawableStart="@drawable/ic_edit"
                     android:drawablePadding="3dp"
@@ -148,13 +158,13 @@
                     android:id="@+id/btnKeyboard"
                     android:layout_width="wrap_content"
                     android:layout_height="26dp"
-                    android:layout_marginEnd="4dp"
+                    android:layout_marginEnd="2dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
-                    android:paddingStart="9dp"
-                    android:paddingEnd="9dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
                     android:text="@string/kb_mode_keys"
-                    android:textColor="@color/accent"
+                    android:textColor="@color/muted"
                     android:textSize="13sp" />
 
                 <ImageView

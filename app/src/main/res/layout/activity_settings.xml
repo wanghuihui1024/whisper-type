@@ -3,7 +3,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/surface"
+    android:background="@color/page_bg"
     android:orientation="vertical">
 
     <LinearLayout
@@ -34,6 +34,7 @@
     </LinearLayout>
 
     <ScrollView
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -52,7 +53,7 @@
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="24dp"
             android:text="@string/settings_appearance" />
 
         <LinearLayout
@@ -60,7 +61,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_group_card"
             android:orientation="vertical"
             android:paddingTop="4dp"
             android:paddingBottom="4dp" />
@@ -71,6 +72,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:lineSpacingExtra="2dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/settings_appearance_hint"
             android:textSize="11sp" />
 
@@ -78,7 +81,7 @@
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="32dp"
             android:text="@string/settings_scheme" />
 
         <LinearLayout
@@ -86,7 +89,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_group_card"
             android:orientation="vertical"
             android:paddingTop="4dp"
             android:paddingBottom="4dp" />
@@ -97,6 +100,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:lineSpacingExtra="2dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/settings_scheme_hint"
             android:textSize="11sp" />
 
@@ -104,7 +109,7 @@
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
             android:text="@string/settings_model_section" />
 
         <LinearLayout
@@ -112,7 +117,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_group_card"
             android:orientation="vertical"
             android:paddingTop="4dp"
             android:paddingBottom="4dp" />
@@ -121,7 +126,7 @@
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
             android:text="@string/settings_handwriting" />
 
         <LinearLayout
@@ -129,7 +134,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_group_card"
             android:orientation="vertical"
             android:paddingTop="4dp"
             android:paddingBottom="4dp" />
@@ -140,6 +145,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:lineSpacingExtra="2dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/settings_handwriting_hint"
             android:textSize="11sp" />
 
@@ -147,7 +154,7 @@
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
             android:text="@string/settings_ai" />
 
         <LinearLayout
@@ -155,7 +162,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_group_card"
             android:orientation="vertical"
             android:paddingTop="4dp"
             android:paddingBottom="4dp" />
@@ -164,7 +171,7 @@
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
             android:text="@string/settings_predict" />
 
         <LinearLayout
@@ -172,7 +179,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_group_card"
             android:orientation="vertical"
             android:paddingTop="4dp"
             android:paddingBottom="4dp" />
@@ -183,6 +190,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:lineSpacingExtra="2dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/settings_predict_hint"
             android:textSize="11sp" />
 
@@ -190,7 +199,7 @@
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
             android:text="@string/settings_context" />
 
         <LinearLayout
@@ -198,7 +207,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_group_card"
             android:orientation="vertical"
             android:paddingTop="4dp"
             android:paddingBottom="4dp" />
@@ -209,6 +218,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:lineSpacingExtra="2dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/settings_context_hint"
             android:textSize="11sp" />
 
@@ -216,7 +227,7 @@
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
             android:text="@string/settings_system" />
 
         <LinearLayout
@@ -224,7 +235,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_group_card"
             android:orientation="vertical"
             android:paddingTop="4dp"
             android:paddingBottom="4dp" />
@@ -233,7 +244,7 @@
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
             android:text="@string/settings_about" />
 
         <TextView
@@ -243,6 +254,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:lineSpacingExtra="3dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/settings_about_text"
             android:textSize="12sp" />
         </LinearLayout>

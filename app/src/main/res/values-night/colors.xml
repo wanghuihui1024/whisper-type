@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="surface">#121417</color>
+    <!-- 分组卡片页底色：比卡片更深一层，卡片靠描边界定轮廓 -->
+    <color name="page_bg">#0B0D10</color>
     <color name="surface_variant">#1A1D22</color>
     <color name="key_bg">#1B1E23</color>
     <color name="on_surface">#F2F3F5</color>

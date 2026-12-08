@@ -140,7 +140,7 @@ adb pull /sdcard/ui.xml
 | 输入法被系统自动切回 / 键盘闪退 | Flyme 后台限制：应用管理 → 轻语输入法 → 允许后台运行，关闭「应用速冻」 |
 | 键盘列表里没有「轻语输入法」 | `adb shell ime list -a`；确认 APK 装的是当前版本 |
 | 切换后仍是系统键盘 | 重新 `ime set`；或重启当前聊天应用 |
-| 状态栏提示「未开无障碍，读不到聊天」（旧版文案：打开聊天界面后会自动读取） | 无障碍没连上：`adb shell dumpsys accessibility | findstr aiime`；也可点状态栏文字直接跳系统无障碍设置 |
+| 状态栏提示「输入法未开无障碍权限，读不到聊天」（无障碍没授权时是「点此开启」） | 无障碍没连上：`adb shell dumpsys accessibility | findstr aiime`；也可点状态栏文字直接跳系统无障碍设置 |
 | 读到的内容不对（标题、时间、按钮混进来） | 正常范围，`ScreenTextExtractor.noise` 里加词；或改用日志 tail 判断是否只是尾部噪声 |
 | 点「换一批」没反应 | 正在请求中（`generating` 期间按钮无效），或上次 prompt 完全相同被去重 |
 | 生成失败 401 | Key 无效；日志里有接口返回体 |
@@ -173,9 +173,7 @@ adb pull /sdcard/ui.xml
 
 开启后系统还会弹一次权限确认，选「允许」（部分机型要再点「仍然允许」或验证锁屏密码）。
 
-> **魅族 / Flyme 实测（2026-12，MEIZU 20 Pro / Android 16）**：用 `settings put secure enabled_accessibility_services` 写进去的组件会被系统**立刻移除**，回到只剩原有服务，`dumpsys accessibility` 里永远不出现绑定。Flyme 只认用户在设置页手动打开的授权。所以 adb 那条命令在魅族上无效，必须手点：设置 → 无障碍 → 已下载的服务 → 轻语。
->
-> 另外：`am force-stop` 或 `install -r` 之后，Flyme 会把读屏从启用列表里摘掉，需要重新去设置页开一次。开发期每次重装都会遇到，别以为是代码坏了。
+> **魅族 / Flyme 实测（2026-12，MEIZU 20 Pro / Android 16）**：早前版本用 `settings put secure enabled_accessibility_services` 写进去会被系统立刻移除；2026-12-08 复测**该命令已生效**（`dumpsys accessibility` 能看到 Bound services = 轻语 · 屏幕内容读取）。但 `am force-stop` 或 `install -r` / 卸载重装之后，Flyme 一定会把读屏从启用列表摘掉，看着就是键盘顶栏变成「输入法未开无障碍权限」，重写一次即可，别以为是代码坏了。
 
 命令行等价操作（无线调试连上后）：
 
@@ -184,3 +182,46 @@ adb shell settings put secure enabled_accessibility_services \
   com.aiime.keyboard/com.aiime.keyboard.context.ScreenReaderService
 adb shell settings put secure accessibility_enabled 1
 ```
+
+## 9. 电脑端一键装到手机（Windows / Git Bash）
+
+**日常就用这个，别手工卸载重装**：
+
+```bash
+bash deploy.sh        # 编译 + 覆盖安装 + 自动恢复输入法/无障碍
+bash deploy.sh -s     # 跳过编译，只装现有 APK
+bash deploy.sh -l     # 装完顺便拉起 App
+```
+
+`deploy.sh` 只走 `adb install -r`，数据、API Key、词库全部保留。下面是它内部做的事和异常时的处理办法。
+
+
+本机环境变量总长约 37 KB，超过 Windows 32 KB 限制，直接跑 `./gradlew` 会报
+`xargs: environment is too large for exec`。用精简环境跑：
+
+```bash
+env -i HOME=/c/Users/Administrator_junjie USERPROFILE='C:/Users/Administrator_junjie' \
+  SYSTEMROOT='C:/Windows' PATH='/c/Program Files/Java/jdk-17/bin:/usr/bin:/bin:/c/Windows/System32' \
+  JAVA_HOME='C:/Program Files\Java\jdk-17' ANDROID_HOME='C:/Android/sdk' \
+  ./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+### 签名不一致（INSTALL_FAILED_UPDATE_INCOMPATIBLE）
+
+说明手机上装的是另一台机器 / 另一份 debug.keystore 签的包，`-r` 覆盖不了。备份数据后重装：
+
+```bash
+# 1) 备份（应用是 debuggable，run-as 能读私有目录）
+MSYS_NO_PATHCONV=1 adb exec-out "run-as com.aiime.keyboard tar -cf - shared_prefs files" > "$(cygpath -w /tmp/aiime_data.tar)"
+# 2) 重装
+adb uninstall com.aiime.keyboard && adb install -r app/build/outputs/apk/debug/app-debug.apk
+# 3) 还原（adb 是 Windows 程序，本地路径要 cygpath，远端路径加 MSYS_NO_PATHCONV）
+MSYS_NO_PATHCONV=1 adb push "$(cygpath -w /tmp/aiime_data.tar)" /data/local/tmp/aiime_data.tar
+MSYS_NO_PATHCONV=1 adb shell "run-as com.aiime.keyboard tar -xf /data/local/tmp/aiime_data.tar -C /data/data/com.aiime.keyboard"
+# 4) 重设默认输入法 + 重写无障碍
+MSYS_NO_PATHCONV=1 adb shell ime set com.aiime.keyboard/.ime.AiImeService
+MSYS_NO_PATHCONV=1 adb shell "settings put secure enabled_accessibility_services com.aiime.keyboard/com.aiime.keyboard.context.ScreenReaderService; settings put secure accessibility_enabled 1"
+```
+
+要点：`install -r` 会重置默认输入法和无障碍绑定；重装后第一次唤起键盘偶尔不弹，再点一次输入框、或 `ime set` 一次即可。

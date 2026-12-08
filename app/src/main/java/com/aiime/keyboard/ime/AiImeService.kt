@@ -31,6 +31,9 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.aiime.keyboard.R
 import com.aiime.keyboard.Diag
+import com.aiime.keyboard.EXTRA_SETTINGS_SCROLL_TO
+import com.aiime.keyboard.SETTINGS_ANCHOR_AI
+import com.aiime.keyboard.SETTINGS_ANCHOR_MODEL
 import com.aiime.keyboard.SettingsActivity
 import com.aiime.keyboard.ai.AccountCache
 import com.aiime.keyboard.ai.AiClient
@@ -282,8 +285,10 @@ class AiImeService : InputMethodService() {
         b.toolsHintText.setTextColor(pal.accent)
         b.toolsHintText.background = SkinDrawables.hintBubble(pal)
         b.toolsHintCaret.setColorFilter(pal.accentSoft)
-        b.btnKeyboard.setTextColor(pal.accent)
-        b.btnKeyboard.background = null
+        // 模式切换是次要动作，跟手写/工具同色，不让 accent 抢焦点；
+        // 描边只在「生成回复」这个状态下给，由 syncModeButton() 统一管
+        b.btnKeyboard.setTextColor(pal.muted)
+        syncModeButton(b)
         b.btnVoice.setColorFilter(pal.muted)
         b.btnSettings.setColorFilter(pal.muted)
         b.btnHide.setColorFilter(pal.muted)
@@ -566,7 +571,14 @@ class AiImeService : InputMethodService() {
         if (Prefs.activeProvider()?.ready != true) {
             toast(getString(R.string.voice_need_provider))
             // 直接送到设置页，省得用户自己找入口
-            runCatching { openSettings() }
+            openSettings(scrollTo = SETTINGS_ANCHOR_AI)
+            return false
+        }
+        // 账号能聊天 ≠ 能转写：DeepSeek / Kimi 这类只有文本模型，得先把语音模型配上
+        if (Prefs.asrProvider() == null) {
+            val who = Prefs.activeProvider()?.name.orEmpty()
+            toast(getString(R.string.voice_need_asr_model, who))
+            openSettings(scrollTo = SETTINGS_ANCHOR_AI)
             return false
         }
         if (!recorder.start()) {
@@ -651,13 +663,13 @@ class AiImeService : InputMethodService() {
 
     /** 识别一小段 PCM 并追加上屏；用 Mutex 保证多段之间顺序不乱 */
     private suspend fun transcribeChunk(pcm: ByteArray) {
-        val provider = Prefs.activeProvider()
+        val provider = Prefs.asrProvider()
         if (provider == null) {
-            showVoiceError("没有可用的 AI 服务，请到设置里配置")
-            return
-        }
-        if (!provider.ready) {
-            showVoiceError("语音服务未配置，请到设置里填写 API Key")
+            val active = Prefs.activeProvider()
+            showVoiceError(
+                if (active?.ready != true) "没有可用的 AI 服务，请到设置里配置"
+                else "语音识别模型未配置，请到设置里配置后再用"
+            )
             return
         }
         asrMutex.withLock {
@@ -2058,7 +2070,10 @@ class AiImeService : InputMethodService() {
             setShowSoftInputOnFocus(false)
             setSelectAllOnFocus(false)
         }
-        column.addView(question)
+        column.addView(question, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(2) })
 
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2109,16 +2124,16 @@ class AiImeService : InputMethodService() {
         b.kbColumn.addView(pane, if (idx >= 0) idx else b.kbColumn.childCount)
     }
 
-    private fun openAskPanel() {
+    private fun openAskPanel(prefill: String = "") {
         val b = binding ?: return
         val pane = askPane ?: return
         askMode = true
-        askInput?.setText("")
+        askInput?.setText(prefill)
         askAnswerText = ""
         askBusy = false
         renderAskPanel()
         askInput?.requestFocus()
-        askInput?.setSelection(askInput?.text?.length ?: 0)
+        askInput?.setSelection(prefill.length)
         pane.visibility = View.VISIBLE
         // 键盘要留着：面板自己不能打字，用户还得用下面的键盘输入问题
         RimeEngine.clearComposition()
@@ -2262,7 +2277,7 @@ class AiImeService : InputMethodService() {
         }, btnParams(1f))
         buttons.addView(hwButton(getString(R.string.hw_recognize), accent = true) {
             recognizeHandwriting()
-        }, btnParams(1.6f))
+        }, btnParams(1f))
 
         column.addView(hint)
         column.addView(canvas)
@@ -2779,8 +2794,18 @@ class AiImeService : InputMethodService() {
             gravity = Gravity.CENTER
         }
         askRow.addView(toolButton(getString(R.string.ask_ai_entry)) {
+            // 点击：在键盘内部开一个输入框，问题在这里打，与宿主输入框无关。
+            // 宿主框里若选中了文字，顺手带过去当问题，省一次复制粘贴。
+            val sel = hostSelectedText().trim()
             closePanel()
-            handler.postDelayed({ showAskAi() }, 350)
+            handler.postDelayed({ openAskPanel(sel) }, 350)
+        }.apply {
+            // 长按：不打开输入框，直接拿宿主输入框里的内容提问（流式回答面板）
+            setOnLongClickListener {
+                closePanel()
+                handler.postDelayed({ showAskAi() }, 350)
+                true
+            }
         })
         b.panelContent.addView(askRow)
         b.panelContent.addView(
@@ -2968,6 +2993,18 @@ class AiImeService : InputMethodService() {
      *
      * 有选中文字就用选中的，否则用整段。
      */
+    /** 宿主输入框里当前选中的文字；没有选区（或拿不到）就是空串 */
+    private fun hostSelectedText(): String {
+        val ic = currentInputConnection ?: return ""
+        val et = runCatching {
+            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        }.getOrNull() ?: return ""
+        val full = et.text?.toString().orEmpty()
+        val start = et.selectionStart
+        val end = et.selectionEnd
+        return if (start in 0 until end && end <= full.length) full.substring(start, end) else ""
+    }
+
     private fun showAskAi() {
         val provider = Prefs.activeProvider() ?: return
         if (!provider.ready) {
@@ -2983,13 +3020,7 @@ class AiImeService : InputMethodService() {
             ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
         }.getOrNull()
         val full = et?.text?.toString().orEmpty()
-        val start = et?.selectionStart ?: 0
-        val end = et?.selectionEnd ?: 0
-        val selected = if (start in 0 until end && end <= full.length) {
-            full.substring(start, end)
-        } else {
-            ""
-        }
+        val selected = hostSelectedText()
         val question = selected.trim().ifBlank { full.trim() }
         if (question.isBlank()) {
             toast(getString(R.string.ask_ai_need_text))
@@ -3498,12 +3529,23 @@ class AiImeService : InputMethodService() {
         b.keyboardPane.visibility = if (keyboardVisible) View.VISIBLE else View.GONE
         b.suggestHeader.visibility = if (keyboardVisible) View.GONE else View.VISIBLE
         b.suggestList.visibility = if (keyboardVisible) View.GONE else View.VISIBLE
-        b.btnKeyboard.text = getString(
-            if (keyboardVisible) R.string.kb_mode_suggest else R.string.kb_mode_keys
-        )
+        syncModeButton(b)
         Diag.d("updateMode keyboardVisible=$keyboardVisible page=$page h=${b.root.height}")
         if (keyboardVisible) renderKeyboard()
         refreshCandidates()
+    }
+
+    /**
+     * 状态栏右侧那个模式按钮，内容随模式走：
+     * 键盘模式下是「生成回复」——AI 入口，给一圈浅描边当视觉锚点；
+     * 建议列表模式下是「切回键盘」——纯出口，不描边，别抢戏。
+     */
+    private fun syncModeButton(b: ViewKeyboardBinding) {
+        val ai = keyboardVisible
+        b.btnKeyboard.text = getString(
+            if (ai) R.string.kb_mode_suggest else R.string.kb_mode_keys
+        )
+        b.btnKeyboard.background = if (ai) SkinDrawables.ghostOutline(pal) else null
     }
 
     // endregion
@@ -3551,7 +3593,8 @@ class AiImeService : InputMethodService() {
         b.ctxText.text = when {
             ctx == null -> contextBarHint()
             ctx.lines.isEmpty() -> ctx.appLabel
-            else -> "${ctx.appLabel} · ${ctx.lastLine.take(18)}"
+            // 整条交给 TextView：最多三行，放不下的由 ellipsize 显示省略号（不在这里硬截字）
+            else -> "${ctx.appLabel} · ${ctx.lastLine}"
         }
     }
 
@@ -3741,12 +3784,15 @@ class AiImeService : InputMethodService() {
             isClickable = true
             setOnClickListener {
                 closePanel()
-                openSettings()
+                // 从「AI 账号」过来是去配模型的，直接落到「模型服务」区块，别让用户从顶部找
+                openSettings(SETTINGS_ANCHOR_MODEL)
             }
         })
     }
 
     private fun openPanel(b: ViewKeyboardBinding, title: String) {
+        // 从「问 AI 输入框」切到别的工具面板时，先把输入框收掉，别两层叠着
+        if (askMode) closeAskPanel()
         b.panelTitle.text = title
         b.panelContent.removeAllViews()
         b.panel.visibility = View.VISIBLE
@@ -3763,9 +3809,10 @@ class AiImeService : InputMethodService() {
         setLineSpacing(dp(2).toFloat(), 1f)
     }
 
-    private fun openSettings() {
+    private fun openSettings(scrollTo: String = "") {
         val intent = Intent(this, SettingsActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (scrollTo.isNotBlank()) intent.putExtra(EXTRA_SETTINGS_SCROLL_TO, scrollTo)
         startActivity(intent)
     }
 

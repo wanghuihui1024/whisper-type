@@ -55,7 +55,8 @@ enum class ProviderType(
         free = true,
         price = "内置额度",
         site = "https://open.bigmodel.cn/",
-        keyPage = "https://open.bigmodel.cn/usercenter/apikeys"
+        keyPage = "https://open.bigmodel.cn/usercenter/apikeys",
+        defaultAsrModel = "glm-asr-2512"
     ),
     TRIAL(
         label = "公共试用通道",
@@ -338,6 +339,16 @@ data class Provider(
     val ready: Boolean
         get() = enabled && baseUrl.isNotBlank() && model.isNotBlank() &&
             (apiKey.isNotBlank() || type.keyOptional)
+
+    /** 实际发请求用的语音模型名；空表示这家账号没配语音识别模型 */
+    val asrModelName: String get() = asrModel.ifBlank { type.defaultAsrModel }
+
+    /**
+     * 语音转写是否可用：账号本身可用 + 有语音模型。
+     * 只判断 [ready] 是不够的 —— DeepSeek / Kimi 这类纯文本服务商账号是「可用」的，
+     * 但没有 ASR 模型，发 /audio/transcriptions 只会拿到 404。
+     */
+    val asrReady: Boolean get() = ready && asrModelName.isNotBlank()
 
     val shortName: String get() = name.take(6)
     val keyTail: String get() = if (apiKey.length <= 4) "" else apiKey.takeLast(4)

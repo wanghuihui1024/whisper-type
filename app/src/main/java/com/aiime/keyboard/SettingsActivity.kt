@@ -30,6 +30,7 @@ import com.aiime.keyboard.theme.SkinDrawables
 import com.aiime.keyboard.theme.Skins
 import com.aiime.keyboard.ui.FormUi
 import com.aiime.keyboard.ui.UpdatePrompt
+import com.aiime.keyboard.ui.WebLink
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
@@ -39,10 +40,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** 键盘里语音入口配置不全时跳设置页，可以直接滚到对应卡片 */
+const val EXTRA_SETTINGS_SCROLL_TO = "scroll_to"
+const val SETTINGS_ANCHOR_AI = "ai"
+const val SETTINGS_ANCHOR_MODEL = "model"
+
 class SettingsActivity : AppCompatActivity() {
 
     private companion object {
         const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+
+        /** 百度智能云 OCR 控制台：手写识别用的 API Key / Secret Key 在这里拿。 */
+        const val HW_CONSOLE_URL = "https://console.bce.baidu.com/ai-engine/old/#/ai/ocr/overview/index"
 
         /** 展示顺序：全拼 → 双拼 → 五笔；不在表里的方案排在后面。 */
         val SCHEMA_ORDER = listOf(
@@ -96,6 +105,10 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // 页面底色比卡片深一层，状态栏/导航栏跟着走，避免顶部出现一条白带
+        val pageBg = ContextCompat.getColor(this, R.color.page_bg)
+        window.statusBarColor = pageBg
+        window.navigationBarColor = pageBg
 
         binding.btnBack.setOnClickListener { finish() }
         renderModel()
@@ -106,6 +119,27 @@ class SettingsActivity : AppCompatActivity() {
         renderPredict()
         renderContext()
         renderSystem()
+
+        when (intent.getStringExtra(EXTRA_SETTINGS_SCROLL_TO)) {
+            SETTINGS_ANCHOR_AI ->
+                binding.scroll.post { binding.scroll.smoothScrollTo(0, binding.aiCard.top) }
+            // 卡片内容是代码里动态填的，首帧量不到高度，等真正 layout 完再滚
+            SETTINGS_ANCHOR_MODEL -> scrollToModelSection()
+            else -> Unit
+        }
+    }
+
+    /** 滚到「模型服务」区块，留一点头部空间让分组标题也露出来。 */
+    private fun scrollToModelSection(attempt: Int = 0) {
+        val scroll = binding.scroll
+        val card = binding.modelCard
+        scroll.post {
+            if (card.height == 0 && attempt < 3) {
+                scrollToModelSection(attempt + 1)
+                return@post
+            }
+            scroll.smoothScrollTo(0, (card.top - dp(52)).coerceAtLeast(0))
+        }
     }
 
     override fun onResume() {
@@ -580,6 +614,15 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.handwritingSk = it
             renderHandwriting()
         })
+        // 新人卡在「去哪拿 Key」这一步，所以链接直接摆进卡片，点开就是浏览器里的百度智能云控制台
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.hw_get_key),
+                getString(R.string.hw_get_key_sub)
+            ) { WebLink.open(this, HW_CONSOLE_URL) }
+        )
     }
 
     private fun renderAi() {
@@ -660,10 +703,10 @@ class SettingsActivity : AppCompatActivity() {
             ) { Prefs.askShowThinking = it }
         )
         // 语音识别模型快捷切换：不同模型准确率差别明显，方便当场对比
-        val ap = Prefs.activeProvider()
-        val curAsr = ap?.asrModel?.ifBlank { ap.type.defaultAsrModel }.orEmpty()
+        val ap = Prefs.asrProvider() ?: Prefs.activeProvider()
+        val curAsr = ap?.asrModelName.orEmpty()
+        c.addView(FormUi.divider(this))
         if (curAsr.isNotBlank()) {
-            c.addView(FormUi.divider(this))
             c.addView(
                 FormUi.linkRow(this, getString(R.string.pref_voice_model), curAsr) {
                     val opts = when (ap?.type) {
@@ -684,6 +727,15 @@ class SettingsActivity : AppCompatActivity() {
                         }
                         .show()
                 }
+            )
+        } else {
+            // 没配语音模型时留一条能点的行：否则用户不知道该去哪儿配，语音键只会一直报错
+            c.addView(
+                FormUi.linkRow(
+                    this,
+                    getString(R.string.pref_voice_model),
+                    getString(R.string.voice_model_unset)
+                ) { showVoiceModelSetup(ap) }
             )
         }
         c.addView(FormUi.divider(this))
@@ -719,6 +771,31 @@ class SettingsActivity : AppCompatActivity() {
                 renderAi()
             }
         )
+    }
+
+    /**
+     * 语音模型没配时的出口：要么在当前账号上补一个语音模型名，
+     * 要么换成自带 ASR 的服务商。只写一行「未配置」，用户根本走不下去。
+     */
+    private fun showVoiceModelSetup(provider: Provider?) {
+        if (provider == null) {
+            startActivity(Intent(this, VendorPickerActivity::class.java))
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.voice_model_unset_title)
+            .setMessage(getString(R.string.voice_model_unset_msg, provider.name))
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setNeutralButton(R.string.voice_model_switch_vendor) { _, _ ->
+                startActivity(Intent(this, VendorPickerActivity::class.java))
+            }
+            .setPositiveButton(R.string.voice_model_fill) { _, _ ->
+                startActivity(
+                    Intent(this, ProviderEditActivity::class.java)
+                        .putExtra(ProviderEditActivity.EXTRA_ID, provider.id)
+                )
+            }
+            .show()
     }
 
     private fun renderPredict() {

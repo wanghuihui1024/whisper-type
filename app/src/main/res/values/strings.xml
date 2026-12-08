@@ -26,7 +26,7 @@
     <string name="acc_guide_body">系统里这个开关叫「无障碍」，不是「辅助功能」。\n\n小米 / 红米：设置 → 更多设置 → 无障碍 → 已下载的应用 → 轻语 · 屏幕内容读取\n华为 / 荣耀：设置 → 辅助功能 → 无障碍 → 已安装的服务\nOPPO / 一加：设置 → 系统设置 → 无障碍 → 已下载的应用\nvivo：设置 → 快捷与辅助 → 无障碍 → 已下载的服务\n三星：设置 → 辅助功能 → 已安装的服务\n\n打开后系统还会弹一次确认框，选「允许」。\n仍找不到就在设置顶部搜索「无障碍」。</string>
     <string name="acc_guide_go">去设置</string>
     <string name="acc_still_generate">仍然生成</string>
-    <string name="ctx_need_access">点此开启读屏权限 · AI 建议需要它</string>
+    <string name="ctx_need_access">输入法未开无障碍权限，点此开启 ›</string>
 
     <string name="account_section">AI 账号</string>
     <string name="account_add">+ 添加模型服务商</string>
@@ -110,7 +110,7 @@
     <!-- 状态栏：无障碍已开、还没读到内容（说清读什么 + 读完做什么） -->
     <string name="kb_need_context">读聊天内容后自动生成回复</string>
     <!-- 状态栏：无障碍没开（这是读不到的真正原因） -->
-    <string name="kb_need_accessibility">未开无障碍，读不到聊天 ›</string>
+    <string name="kb_need_accessibility">输入法未开无障碍权限，读不到聊天 ›</string>
     <!-- 候选区占位：无障碍已开的解释 -->
     <string name="kb_need_context_body">输入法会读取当前界面的对话文字，据此生成回复建议。切到微信、QQ 等聊天页即可生效。</string>
     <!-- 候选区占位：无障碍没开时的解释 -->
@@ -122,8 +122,8 @@
     <string name="kb_context_idle">还没读到内容，切到聊天界面后会自动读取</string>
     <string name="kb_context_no_acc">无障碍服务未开启，读不到屏幕内容。点这里去开启 ›</string>
     <string name="kb_settings">设置</string>
-    <string name="kb_mode_keys">键盘</string>
-    <string name="kb_mode_suggest">建议</string>
+    <string name="kb_mode_keys">切回键盘</string>
+    <string name="kb_mode_suggest">生成回复</string>
     <string name="kb_account">账号</string>
     <string name="kb_close">收起键盘</string>
     <string name="kb_retry">重试</string>
@@ -205,7 +205,7 @@
     <string name="ask_ai_send">发送</string>
     <string name="ask_ai_empty">先输入想问的内容</string>
     <string name="ask_ai_need_text">先在输入框输入或说出你的问题，再点这里</string>
-    <string name="ask_ai_howto">先正常输入问题（可以直接用语音说），写好后再点上面的按钮提问</string>
+    <string name="ask_ai_howto">点击后在键盘里直接打字提问，不占聊天输入框；长按可直接用输入框里选中的文字提问</string>
     <string name="ask_ai_connecting">正在连接…</string>
     <string name="ask_ai_thinking_label">思考中</string>
     <string name="pref_ask_thinking">显示 AI 思考过程</string>
@@ -254,6 +254,12 @@
     <string name="voice_listening">正在听…</string>
     <string name="voice_recognizing">正在识别…</string>
     <string name="voice_need_provider">先在设置里配置可用的模型</string>
+    <string name="voice_need_asr_model">「%1$s」没有语音识别模型，请先到设置里配置语音模型（推荐智谱 GLM、硅基流动）</string>
+    <string name="voice_model_unset">未配置 · 点此去配置</string>
+    <string name="voice_model_unset_title">语音识别模型未配置</string>
+    <string name="voice_model_unset_msg">当前账号「%1$s」没有语音转写模型，语音输入会一直失败。\n\n可以去服务商那里填语音模型名，或者换一家自带语音识别的服务商：智谱 GLM（glm-asr-2512）、硅基流动（TeleAI/TeleSpeechASR）。</string>
+    <string name="voice_model_fill">填语音模型名</string>
+    <string name="voice_model_switch_vendor">换服务商</string>
     <string name="voice_record_failed">无法启动录音</string>
     <string name="voice_too_short">说话时间太短</string>
     <string name="voice_failed">语音识别失败</string>
@@ -315,7 +321,7 @@
     <string name="hw_clear">清空</string>
     <string name="hw_recognize">识别</string>
     <string name="hw_close">收起</string>
-    <string name="hw_hint">在白色区域手写，写完点识别</string>
+    <string name="hw_hint">在下方手写，写完点识别</string>
     <string name="hw_need_key">请先在 设置 → 手写输入 里填百度 API Key / Secret</string>
     <string name="hw_recognizing">识别中…</string>
     <string name="hw_empty">先写点什么再识别</string>
@@ -326,10 +332,12 @@
     <string name="layout_t9">九宫格拼音</string>
     <string name="layout_t9_wubi">九宫格五笔</string>
     <string name="settings_handwriting">手写输入</string>
-    <string name="settings_handwriting_hint">用百度「手写文字识别」接口，需在百度智能云创建应用后填 API Key / Secret Key。</string>
+    <string name="settings_handwriting_hint">用百度「手写文字识别」接口。没配过就点上面的链接创建应用，把 API Key / Secret Key 复制回来填上。</string>
     <string name="hw_ak">API Key</string>
     <string name="hw_sk">Secret Key</string>
     <string name="hw_key_hint">粘贴后点确定</string>
+    <string name="hw_get_key">去百度智能云创建应用</string>
+    <string name="hw_get_key_sub">申请「手写文字识别」的 Key，需先在浏览器登录百度账号</string>
 
     <!-- 版本更新 -->
     <string name="settings_version">版本 %1$s</string>
