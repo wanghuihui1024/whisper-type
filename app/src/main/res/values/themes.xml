@@ -18,6 +18,9 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">@color/surface</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <!-- 拦系统「强制深色」：部分 ROM（如 Flyme）会把未适配的应用整体反色，
+             应用内已自己管明暗，这里关掉系统那一层，否则白天模式会被描黑 -->
+        <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
     </style>
 
     <style name="Text.Title" parent="">

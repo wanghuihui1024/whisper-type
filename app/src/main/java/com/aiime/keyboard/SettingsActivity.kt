@@ -311,12 +311,27 @@ class SettingsActivity : AppCompatActivity() {
                         else -> SkinManager.MODE_AUTO
                     }
                 )
+                // 魅族等 ROM 的夜间模式会在渲染层压暗整个窗口（应用内取到的颜色仍是纯白），
+                // 这种情况下「白天」被系统盖掉，只能提示用户去系统侧关
+                if (index == 1 && SkinManager.systemDark() && forcesDarkRendering()) {
+                    Toast.makeText(
+                        applicationContext,
+                        R.string.theme_forced_dark_hint,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
                 // 夜间模式由 AppCompat 接管，Activity 会自行重建；这里先把选中态刷对
                 renderAppearance()
             }
         )
         c.addView(FormUi.divider(this))
         c.addView(skinRow())
+    }
+
+    /** 已知会在渲染层强制压暗窗口的 ROM：应用里取到的颜色仍是纯白，屏幕上却是黑的。 */
+    private fun forcesDarkRendering(): Boolean {
+        val tag = "${android.os.Build.MANUFACTURER} ${android.os.Build.BRAND}".lowercase()
+        return tag.contains("meizu") || tag.contains("flyme")
     }
 
     /** 皮肤行：左边一块小样，右边名字 + 当前模式，点开选择器。 */

@@ -289,6 +289,8 @@
     <string name="skin_picker_title">选择皮肤</string>
     <string name="skin_picker_note">点一下即时生效：键盘、候选栏、建议卡片一起换色。切换明暗模式可以预览同一款皮肤的另一种配色。</string>
     <string name="skin_applied">已换成「%1$s」</string>
+    <!-- 魅族等 ROM 的夜间模式会在渲染层强制压暗应用，选了白天也发黑，只能从系统侧关 -->
+    <string name="theme_forced_dark_hint">系统深色模式会强制压暗本应用：选了白天仍发黑，请到系统设置里关闭深色模式或调整它的定时时段</string>
 
     <string name="settings_scheme">输入方案</string>    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘左下角「中/英」快速切换。</string>
     <string name="scheme_chinese_mode">中文输入</string>
