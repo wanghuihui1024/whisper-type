@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.graphics.drawable.GradientDrawable
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -16,14 +17,27 @@ import androidx.core.content.ContextCompat
 import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.PhraseStore
+import com.aiime.keyboard.data.Updater
 import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.data.ProviderType
 import com.aiime.keyboard.databinding.ActivitySettingsBinding
 import com.aiime.keyboard.rime.RimeEngine
+import com.aiime.keyboard.theme.Skin
+import com.aiime.keyboard.theme.SkinManager
+import com.aiime.keyboard.theme.SkinPalette
+import com.aiime.keyboard.theme.SkinDrawables
+import com.aiime.keyboard.theme.Skins
 import com.aiime.keyboard.ui.FormUi
+import com.aiime.keyboard.ui.UpdatePrompt
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.widget.Toast
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -33,7 +47,9 @@ class SettingsActivity : AppCompatActivity() {
         /** 展示顺序：全拼 → 双拼 → 五笔；不在表里的方案排在后面。 */
         val SCHEMA_ORDER = listOf(
             "luna_pinyin",
+            "t9_pinyin",
             "double_pinyin",
+            "double_pinyin_sogou",
             "double_pinyin_ziguang",
             "double_pinyin_flypy",
             "double_pinyin_mspy",
@@ -42,7 +58,8 @@ class SettingsActivity : AppCompatActivity() {
             "double_pinyin_st",
             "wubi86",
             "wubi98",
-            "wubi_pinyin"
+            "wubi_pinyin",
+            "t9_wubi"
         )
 
         const val SCHEMA_GROUP_PINYIN = "全拼"
@@ -51,8 +68,9 @@ class SettingsActivity : AppCompatActivity() {
         const val SCHEMA_GROUP_OTHER = "其他"
 
         val SCHEMA_HINT = mapOf(
-            "luna_pinyin" to "全拼，键位就是标准拼音",
-            "double_pinyin" to "自然码键位，和搜狗双拼一致",
+            "luna_pinyin" to "26 键全拼，键位就是标准拼音",
+            "double_pinyin" to "自然码键位，和搜狗双拼只差 ing 与 ü 两个键",
+            "double_pinyin_sogou" to "搜狗键位：ing 在分号键，ü 在 Y 键",
             "double_pinyin_ziguang" to "紫光（华宇）键位",
             "double_pinyin_flypy" to "小鹤键位，双拼用户最多",
             "double_pinyin_mspy" to "微软键位",
@@ -61,11 +79,15 @@ class SettingsActivity : AppCompatActivity() {
             "double_pinyin_st" to "四通键位",
             "wubi86" to "五笔字型 86 版，按字形拆字",
             "wubi98" to "五笔字型 98 版，字根做了调整",
-            "wubi_pinyin" to "五笔 86 打不出来时按 ` 转拼音"
+            "wubi_pinyin" to "五笔 86 打不出来时按 ` 转拼音",
+            "t9_pinyin" to "9 键：2-9 每格一组字母，候选区显示拼音",
+            "t9_wubi" to "9 键：2-9 对应五笔字母，按数字选字"
         )
     }
 
     private lateinit var binding: ActivitySettingsBinding
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /** 展开的输入方案分组；默认只展开当前方案所在组 */
     private val expandedGroups = mutableSetOf<String>()
@@ -77,7 +99,9 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.btnBack.setOnClickListener { finish() }
         renderModel()
+        renderAppearance()
         renderScheme()
+        renderHandwriting()
         renderAi()
         renderPredict()
         renderContext()
@@ -87,6 +111,12 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         renderModel()
+        UpdatePrompt.resumePendingInstall(this)
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
     }
 
     // region 模型选择
@@ -217,6 +247,184 @@ class SettingsActivity : AppCompatActivity() {
 
     // endregion
 
+
+    // region 外观（皮肤 + 明暗模式）
+
+    private fun renderAppearance() {
+        val c = binding.themeCard
+        c.removeAllViews()
+
+        val selected = when (SkinManager.mode()) {
+            SkinManager.MODE_LIGHT -> 1
+            SkinManager.MODE_DARK -> 2
+            else -> 0
+        }
+        c.addView(
+            FormUi.optionRow(
+                this,
+                getString(R.string.settings_theme_mode),
+                listOf(
+                    getString(R.string.theme_mode_auto),
+                    getString(R.string.theme_mode_light),
+                    getString(R.string.theme_mode_dark)
+                ),
+                selected
+            ) { index ->
+                SkinManager.setMode(
+                    when (index) {
+                        1 -> SkinManager.MODE_LIGHT
+                        2 -> SkinManager.MODE_DARK
+                        else -> SkinManager.MODE_AUTO
+                    }
+                )
+                // 夜间模式由 AppCompat 接管，Activity 会自行重建；这里先把选中态刷对
+                renderAppearance()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(skinRow())
+    }
+
+    /** 皮肤行：左边一块小样，右边名字 + 当前模式，点开选择器。 */
+    private fun skinRow(): View {
+        val skin = SkinManager.skin()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(14), dp(12))
+            isClickable = true
+            setOnClickListener { showSkinPicker() }
+        }
+        row.addView(
+            skinPreview(skin),
+            LinearLayout.LayoutParams(dp(84), dp(56)).apply { marginEnd = dp(12) }
+        )
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(
+            FormUi.label(this@SettingsActivity, getString(R.string.settings_skin), 14f, R.color.on_surface)
+        )
+        column.addView(
+            FormUi.label(
+                this@SettingsActivity,
+                "${skin.name} · ${SkinManager.modeLabel(this@SettingsActivity)}",
+                11f,
+                R.color.muted
+            ).apply { setPadding(0, dp(3), 0, 0) }
+        )
+        row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(FormUi.label(this, "›", 20f, R.color.muted))
+        return row
+    }
+
+    private fun showSkinPicker() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(2))
+        }
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+        val current = SkinManager.skin().id
+
+        Skins.ALL.forEach { skin ->
+            val active = skin.id == current
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                setBackgroundResource(if (active) R.drawable.bg_row_selected else R.drawable.bg_card_click)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(6) }
+                isClickable = true
+                setOnClickListener {
+                    SkinManager.setSkin(skin.id)
+                    dialog?.dismiss()
+                    renderAppearance()
+                    toast(getString(R.string.skin_applied, skin.name))
+                }
+            }
+            row.addView(
+                skinPreview(skin),
+                LinearLayout.LayoutParams(dp(72), dp(48)).apply { marginEnd = dp(12) }
+            )
+            val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            column.addView(
+                FormUi.label(
+                    this@SettingsActivity,
+                    skin.name,
+                    14f,
+                    if (active) R.color.accent else R.color.on_surface
+                ).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD }
+            )
+            column.addView(
+                FormUi.label(this@SettingsActivity, skin.tagline, 11f, R.color.muted).apply {
+                    setPadding(0, dp(3), 0, 0)
+                }
+            )
+            row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(FormUi.label(this, if (active) "✓" else "", 15f, R.color.accent))
+            container.addView(row)
+        }
+        container.addView(
+            FormUi.label(this, getString(R.string.skin_picker_note), 11f, R.color.muted).apply {
+                setPadding(dp(10), dp(6), dp(10), dp(4))
+                setLineSpacing(dp(2).toFloat(), 1f)
+            }
+        )
+
+        dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.skin_picker_title)
+            .setView(ScrollView(this).apply { addView(container) })
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    /** 小样：顶上一条候选栏 + 两排按键，最后一格用强调色，配色一眼能看出来。 */
+    private fun skinPreview(skin: Skin): View {
+        val p: SkinPalette = skin.palette(SkinManager.isDark())
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = roundBg(p.surface, 10f, p.stroke)
+        }
+        box.addView(View(this).apply {
+            background = roundBg(p.surfaceVariant, 3f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(7)
+            )
+        })
+        repeat(2) { rowIndex ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                ).apply { topMargin = dp(4) }
+            }
+            repeat(4) { i ->
+                val accent = rowIndex == 1 && i == 3
+                row.addView(View(this).apply {
+                    background = roundBg(if (accent) p.accent else p.keyBg, 3f)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                        .apply { marginEnd = if (i == 3) 0 else dp(3) }
+                })
+            }
+            box.addView(row)
+        }
+        return box
+    }
+
+    private fun roundBg(color: Int, radiusDp: Float, stroke: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = dp(radiusDp.toInt()).toFloat()
+            setColor(color)
+            if (stroke != null) setStroke(1, stroke)
+        }
+
+    // endregion
+
     private fun renderScheme() {
         val c = binding.imeCard
         c.removeAllViews()
@@ -290,10 +498,15 @@ class SettingsActivity : AppCompatActivity() {
                         SCHEMA_HINT[id] ?: id,
                         id == current
                     ) {
+                        val previous = RimeEngine.currentSchema()
                         if (!RimeEngine.selectSchema(id)) {
                             toast(getString(R.string.scheme_loading))
                             return@choiceRow
                         }
+                        if (id.startsWith("t9") && !previous.startsWith("t9") && previous.isNotEmpty()) {
+                            Prefs.schemaBeforeT9 = previous
+                        }
+                        applyLayoutForSchema(id)
                         Prefs.rimeSchema = id
                         renderScheme()
                         toast(getString(R.string.scheme_switched_toast, name))
@@ -305,9 +518,20 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun groupOf(id: String): String = when {
         id.startsWith("double_pinyin") -> SCHEMA_GROUP_SHUANGPIN
+        id == "t9_pinyin" -> SCHEMA_GROUP_PINYIN
+        id == "t9_wubi" -> SCHEMA_GROUP_WUBI
         id.startsWith("wubi") -> SCHEMA_GROUP_WUBI
         id == "luna_pinyin" -> SCHEMA_GROUP_PINYIN
         else -> SCHEMA_GROUP_OTHER
+    }
+
+    /** 方案决定布局：九宫格家族用九键，其它一律全键盘，避免两处设置互相顶。 */
+    private fun applyLayoutForSchema(id: String) {
+        Prefs.keyboardLayout = when (id) {
+            "t9_pinyin" -> Prefs.LAYOUT_T9
+            "t9_wubi" -> Prefs.LAYOUT_T9_WUBI
+            else -> Prefs.LAYOUT_QWERTY
+        }
     }
 
     /** 组标题：小字 + 数量 + 展开箭头，整行可点。 */
@@ -342,6 +566,20 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun renderHandwriting() {
+        val c = binding.hwCard
+        c.removeAllViews()
+        c.addView(FormUi.textRow(this, getString(R.string.hw_ak), Prefs.handwritingAk) {
+            Prefs.handwritingAk = it
+            renderHandwriting()
+        })
+        c.addView(FormUi.divider(this))
+        c.addView(FormUi.textRow(this, getString(R.string.hw_sk), Prefs.handwritingSk) {
+            Prefs.handwritingSk = it
+            renderHandwriting()
+        })
     }
 
     private fun renderAi() {
@@ -603,6 +841,14 @@ class SettingsActivity : AppCompatActivity() {
         c.addView(
             FormUi.linkRow(
                 this,
+                getString(R.string.settings_ime_trouble),
+                getString(R.string.settings_ime_trouble_sub)
+            ) { showTroubleDialog() }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
                 getString(R.string.settings_acc_settings),
                 getString(R.string.settings_acc_settings_sub)
             ) {
@@ -672,9 +918,61 @@ class SettingsActivity : AppCompatActivity() {
                 runCatching { imm?.showInputMethodPicker() }
             }
         )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.settings_version, BuildConfig.VERSION_NAME),
+                getString(R.string.settings_version_sub)
+            ) { checkUpdateManually() }
+        )
+    }
+
+    /** 手动检查更新：有新版直接弹更新窗，没有就提示已是最新。 */
+    private fun checkUpdateManually() {
+        if (Updater.manifestUrl().isEmpty()) {
+            toast(getString(R.string.update_no_source))
+            return
+        }
+        toast(getString(R.string.update_checking))
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { Updater.checkForUpdate() } }
+            result.onSuccess { info ->
+                if (info == null) {
+                    toast(getString(R.string.update_latest, BuildConfig.VERSION_NAME))
+                } else {
+                    Prefs.updateLastCheck = System.currentTimeMillis()
+                    UpdatePrompt.show(this@SettingsActivity, info)
+                }
+            }.onFailure { e ->
+                if (e is Updater.NoReleaseException) {
+                    toast(getString(R.string.update_no_release))
+                } else {
+                    toast(getString(R.string.update_check_failed, e.message ?: ""))
+                }
+            }
+        }
     }
 
     private fun color(res: Int) = ContextCompat.getColor(this, res)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /** 国产 ROM 常把第三方输入法冻结，导致点输入框没反应；这里给出可执行的排查步骤。 */
+    private fun showTroubleDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.trouble_title)
+            .setMessage(R.string.trouble_body)
+            .setNegativeButton(R.string.trouble_app_info) { _, _ ->
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = android.net.Uri.parse("package:$packageName")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { startActivity(intent) }
+            }
+            .setPositiveButton(R.string.trouble_ime_settings) { _, _ ->
+                runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+            }
+            .show()
+    }
 }

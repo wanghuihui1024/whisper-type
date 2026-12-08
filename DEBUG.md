@@ -140,7 +140,7 @@ adb pull /sdcard/ui.xml
 | 输入法被系统自动切回 / 键盘闪退 | Flyme 后台限制：应用管理 → 轻语输入法 → 允许后台运行，关闭「应用速冻」 |
 | 键盘列表里没有「轻语输入法」 | `adb shell ime list -a`；确认 APK 装的是当前版本 |
 | 切换后仍是系统键盘 | 重新 `ime set`；或重启当前聊天应用 |
-| 一直提示「打开聊天界面后会自动读取」 | 无障碍没连上：`adb shell dumpsys accessibility | findstr aiime` |
+| 状态栏提示「未开无障碍，读不到聊天」（旧版文案：打开聊天界面后会自动读取） | 无障碍没连上：`adb shell dumpsys accessibility | findstr aiime`；也可点状态栏文字直接跳系统无障碍设置 |
 | 读到的内容不对（标题、时间、按钮混进来） | 正常范围，`ScreenTextExtractor.noise` 里加词；或改用日志 tail 判断是否只是尾部噪声 |
 | 点「换一批」没反应 | 正在请求中（`generating` 期间按钮无效），或上次 prompt 完全相同被去重 |
 | 生成失败 401 | Key 无效；日志里有接口返回体 |

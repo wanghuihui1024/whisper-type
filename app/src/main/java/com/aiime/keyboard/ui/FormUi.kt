@@ -103,6 +103,43 @@ object FormUi {
         return row
     }
 
+
+    /** 点击弹输入框的文本行，用于填 Key 这类长字符串。 */
+    fun textRow(
+        activity: AppCompatActivity,
+        title: String,
+        value: String,
+        onChange: (String) -> Unit
+    ): View {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 16), dp(activity, 13), dp(activity, 16), dp(activity, 13))
+            isClickable = true
+        }
+        row.addView(label(activity, title, 14f, R.color.on_surface),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val shown = if (value.isBlank()) "未填写" else "••••" + value.takeLast(4)
+        row.addView(label(activity, shown, 12f, R.color.muted))
+        row.setOnClickListener {
+            val input = android.widget.EditText(activity).apply {
+                setText(value)
+                setSingleLine()
+                setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 10))
+                hint = "粘贴后点确定"
+            }
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+                .setTitle(title)
+                .setView(input)
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                    onChange(input.text.toString().trim())
+                }
+                .show()
+        }
+        return row
+    }
+
     fun linkRow(
         activity: AppCompatActivity,
         title: String,

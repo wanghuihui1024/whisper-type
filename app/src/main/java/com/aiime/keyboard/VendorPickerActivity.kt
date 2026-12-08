@@ -14,6 +14,7 @@ import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.ProviderType
 import com.aiime.keyboard.data.VendorGroup
 import com.aiime.keyboard.databinding.ActivityVendorPickerBinding
+import com.aiime.keyboard.ui.WebLink
 
 /**
  * 服务商目录：把内置支持的所有大模型列出来，点一个就去填 Key。
@@ -98,6 +99,14 @@ class VendorPickerActivity : AppCompatActivity() {
                 setPadding(dp(2), dp(18), dp(2), dp(4))
             })
         }
+
+        container.addView(TextView(this).apply {
+            text = getString(R.string.vendor_site_note)
+            textSize = 11f
+            setTextColor(color(R.color.muted))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(dp(2), dp(14), dp(2), dp(4))
+        })
     }
 
     private fun matches(type: ProviderType): Boolean = when (filter) {
@@ -200,6 +209,18 @@ class VendorPickerActivity : AppCompatActivity() {
                 textSize = 10.5f
                 setTextColor(color(R.color.accent))
                 setPadding(0, dp(6), 0, 0)
+            })
+        }
+
+        // 卡片本身是「选中 / 去填 Key」，这条链接单独吃掉点击，去浏览器开官网
+        if (type.site.isNotBlank()) {
+            card.addView(TextView(this).apply {
+                text = getString(R.string.vendor_open_site, type.siteHost)
+                textSize = 10.5f
+                setTextColor(color(R.color.accent))
+                setPadding(0, dp(7), 0, 0)
+                isClickable = true
+                setOnClickListener { WebLink.open(this@VendorPickerActivity, type.site) }
             })
         }
         return card

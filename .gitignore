@@ -17,3 +17,10 @@ captures/
 
 # 本机调试产物（含 prefs 导出，切勿入库）
 .debug/
+
+# 截图与本地 mock 数据，仅本机调试用
+/screenshots/
+/mock/
+
+# 编译错误日志（本机排查用）
+build_err.log

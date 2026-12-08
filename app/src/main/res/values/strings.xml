@@ -99,16 +99,28 @@
     <string name="kb_generate">✨ 生成回复</string>
     <string name="kb_generating">正在生成…</string>
     <string name="kb_setup_model">去配置 ›</string>
+    <!-- 前缀要够短：这一行右侧已经排了 5 个按钮，留给账号的只有 ~126dp，7 个字的前缀会把模型名挤成省略号 -->
+    <string name="kb_model_prefix">模型：</string>
+    <string name="kb_model_unset">未配置 ›</string>
     <string name="kb_need_provider">还没有可用的模型，点右上角 ⚙ 或「去配置」</string>
     <string name="kb_setup_title">还没有可用的模型</string>
     <string name="kb_setup_body">点这里填一个 API Key 就能生成回复。智谱 GLM 的 Flash 档免费，注册就有额度。</string>
     <string name="kb_setup_action">打开设置 ›</string>
     <string name="kb_setup_also">顺便还能在这里换输入方案、调建议条数和语气</string>
-    <string name="kb_need_context">打开聊天界面后会自动读取</string>
+    <!-- 状态栏：无障碍已开、还没读到内容（说清读什么 + 读完做什么） -->
+    <string name="kb_need_context">读聊天内容后自动生成回复</string>
+    <!-- 状态栏：无障碍没开（这是读不到的真正原因） -->
+    <string name="kb_need_accessibility">未开无障碍，读不到聊天 ›</string>
+    <!-- 候选区占位：无障碍已开的解释 -->
+    <string name="kb_need_context_body">输入法会读取当前界面的对话文字，据此生成回复建议。切到微信、QQ 等聊天页即可生效。</string>
+    <!-- 候选区占位：无障碍没开时的解释 -->
+    <string name="kb_need_accessibility_body">无障碍服务没开启，输入法读不到聊天内容。点上方状态栏文字去系统设置里打开「轻语输入法」。</string>
     <string name="kb_context">上下文</string>
     <string name="kb_context_title">已读取的屏幕内容</string>
     <string name="kb_context_note">以下内容来自无障碍服务，仅保存在内存中；点击「生成回复」时会上传给你配置的 AI 服务。</string>
     <string name="kb_context_empty">暂无内容</string>
+    <string name="kb_context_idle">还没读到内容，切到聊天界面后会自动读取</string>
+    <string name="kb_context_no_acc">无障碍服务未开启，读不到屏幕内容。点这里去开启 ›</string>
     <string name="kb_settings">设置</string>
     <string name="kb_mode_keys">键盘</string>
     <string name="kb_mode_suggest">建议</string>
@@ -135,11 +147,21 @@
     <string name="edit_name_required">请填写显示名称</string>
     <string name="edit_key_required">请填写 API Key</string>
     <string name="edit_saved">已保存</string>
+    <string name="edit_get_key_action">打开 %1$s 官网，去注册 / 买 Key ›</string>
+    <string name="edit_get_key_note">官网 %1$s · 注册后充值，在控制台创建 Key，复制粘贴到上面</string>
+    <string name="vendor_open_site">官网 %1$s ›</string>
+    <string name="vendor_site_note">不知道去哪拿 Key？点卡片里的「官网」链接，注册后就能买或领免费额度</string>
+    <string name="toast_no_browser">没有找到可用的浏览器，没法打开链接</string>
 
     <string name="settings_title">设置</string>
     <string name="settings_ai">回复生成</string>
     <string name="kb_voice">语音输入</string>
     <string name="kb_tools">编辑工具</string>
+    <!-- 入口文字：面板标题是「编辑工具」。不用「编辑」是因为右边紧邻的模式按钮显示「建议」，
+         编辑/建议只差一个字、字形也像，挨着排更容易认错；「工具」字形区分度高 -->
+    <string name="kb_tools_entry">工具</string>
+    <!-- 首次弹键盘的引导气泡：一次性的，一句话说完，气泡窄一点少吃几个键 -->
+    <string name="kb_tools_hint">「工具」里有全选、复制、粘贴</string>
     <string name="kb_clipboard">剪贴板</string>
     <string name="cand_more">下一页候选</string>
     <string name="cand_prev_page">‹ 上一页</string>
@@ -176,8 +198,10 @@
     <string name="reply_ask_shorter">更简短，不超过原长的一半</string>
     <string name="reply_ask_formal">更正式、更礼貌</string>
     <string name="ask_ai_entry">问一下 AI</string>
+    <string name="ask_ai_entry_hint">点开后在这里直接打字提问，发送后回答可「插入」上屏</string>
     <string name="ask_ai_title">问一下 AI</string>
     <string name="ask_ai_hint">想问什么？比如：帮我列个购物清单</string>
+    <string name="ask_ai_dialog_hint">在下面输入你的问题，点「发送」；回答会出现在这里，可一键插入输入框</string>
     <string name="ask_ai_send">发送</string>
     <string name="ask_ai_empty">先输入想问的内容</string>
     <string name="ask_ai_need_text">先在输入框输入或说出你的问题，再点这里</string>
@@ -220,6 +244,7 @@
     <string name="tools_copy">复制</string>
     <string name="tools_paste">粘贴</string>
     <string name="tools_clear">清空</string>
+    <string name="tools_undo">撤销上屏</string>
     <string name="tools_empty_clip">剪贴板是空的</string>
     <string name="tools_clip_history">剪贴板历史（点击粘贴，长按删除）</string>
     <string name="tools_copied">已复制</string>
@@ -244,10 +269,22 @@
     <string name="pref_predict_count">联想条数</string>
     <string name="settings_context">上下文</string>
     <string name="settings_about">关于</string>
-    <string name="settings_about_text">轻语输入法 1.0.0\n本地优先的 AI 输入法：无障碍读屏 + 大模型生成回复。\n内置 21 家模型服务商，全部走 OpenAI 兼容接口；装好即有默认通道，也可以换成自己的 Key。</string>
+    <string name="settings_about_text">轻语输入法 1.1.0\n本地优先的 AI 输入法：无障碍读屏 + 大模型生成回复。\n内置 21 家模型服务商，全部走 OpenAI 兼容接口；装好即有默认通道，也可以换成自己的 Key。</string>
 
-    <string name="settings_scheme">输入方案</string>
-    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘左下角「中/英」快速切换。</string>
+    <!-- 外观：皮肤 + 明暗模式 -->
+    <string name="settings_appearance">外观</string>
+    <string name="settings_appearance_hint">皮肤直接决定键盘配色，白天、夜间各一套；选「跟随系统」时按系统深浅色自动切换。</string>
+    <string name="settings_theme_mode">明暗模式</string>
+    <string name="theme_mode_auto">跟随系统</string>
+    <string name="theme_mode_light">白天</string>
+    <string name="theme_mode_dark">夜间</string>
+    <string name="settings_skin">皮肤</string>
+    <string name="settings_skin_sub">键盘配色，白天 / 夜间成对出现</string>
+    <string name="skin_picker_title">选择皮肤</string>
+    <string name="skin_picker_note">点一下即时生效：键盘、候选栏、建议卡片一起换色。切换明暗模式可以预览同一款皮肤的另一种配色。</string>
+    <string name="skin_applied">已换成「%1$s」</string>
+
+    <string name="settings_scheme">输入方案</string>    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘左下角「中/英」快速切换。</string>
     <string name="scheme_chinese_mode">中文输入</string>
     <string name="scheme_chinese_mode_sub">关闭后键盘只打英文，中文用上面的建议卡片</string>
     <string name="scheme_loading">词库准备中…</string>
@@ -266,4 +303,54 @@
     <string name="schema_panel_title">输入方案</string>
     <string name="schema_panel_empty">词库准备中，请稍候…</string>
     <string name="schema_switched">已切换到 %1$s</string>
+    <string name="settings_ime_trouble">键盘不弹出？</string>
+    <string name="settings_ime_trouble_sub">点这里按步骤排查（国产系统常见）</string>
+    <string name="trouble_title">键盘不弹出怎么排查</string>
+    <string name="trouble_body">1) 确认当前输入法是「轻语输入法」\n2) 允许后台运行：应用信息 → 耗电管理/权限 → 允许后台运行、自启动\n3) 最近任务里给轻语加锁，避免被系统冻结\n4) 重启输入法：切换一次系统输入法再切回来\n\n多数国产系统（Flyme/EMUI/MIUI）会把第三方输入法冻结，冻结时点输入框就不会弹出键盘，表现正是「没有任何反应」。</string>
+    <string name="trouble_ime_settings">去输入法设置</string>
+    <string name="trouble_app_info">去应用信息</string>
+    <string name="hw_entry">手写</string>
+    <string name="hw_entry_active">手写中</string>
+    <string name="hw_undo">撤销</string>
+    <string name="hw_clear">清空</string>
+    <string name="hw_recognize">识别</string>
+    <string name="hw_close">收起</string>
+    <string name="hw_hint">在白色区域手写，写完点识别</string>
+    <string name="hw_need_key">请先在 设置 → 手写输入 里填百度 API Key / Secret</string>
+    <string name="hw_recognizing">识别中…</string>
+    <string name="hw_empty">先写点什么再识别</string>
+    <string name="hw_failed">识别失败：%1$s</string>
+    <string name="settings_layout">键盘布局</string>
+    <string name="settings_layout_hint">九宫格会自动切换到九宫格拼音 / 九宫格五笔方案；切回全键盘恢复原来的方案。</string>
+    <string name="layout_qwerty">全键盘</string>
+    <string name="layout_t9">九宫格拼音</string>
+    <string name="layout_t9_wubi">九宫格五笔</string>
+    <string name="settings_handwriting">手写输入</string>
+    <string name="settings_handwriting_hint">用百度「手写文字识别」接口，需在百度智能云创建应用后填 API Key / Secret Key。</string>
+    <string name="hw_ak">API Key</string>
+    <string name="hw_sk">Secret Key</string>
+    <string name="hw_key_hint">粘贴后点确定</string>
+
+    <!-- 版本更新 -->
+    <string name="settings_version">版本 %1$s</string>
+    <string name="settings_version_sub">检查更新</string>
+    <string name="update_title">发现新版本 %1$s</string>
+    <string name="update_size">安装包 %1$s</string>
+    <string name="update_no_changelog">新版本已准备好，建议更新后使用。</string>
+    <string name="update_now">立即更新</string>
+    <string name="update_later">稍后再说</string>
+    <string name="update_downloading">正在下载</string>
+    <string name="update_download_starting">正在连接…</string>
+    <string name="update_download_progress">已下载 %1$d%%（%2$s / %3$s）</string>
+    <string name="update_download_unknown">已下载 %1$s</string>
+    <string name="update_install_permission_title">还差一步：允许安装</string>
+    <string name="update_install_permission_body">系统需要你允许「轻语输入法」安装应用。打开开关后返回，会自动继续安装。</string>
+    <string name="update_install_permission_go">去开启</string>
+    <string name="update_failed">更新失败</string>
+    <string name="update_failed_body">网络或安装包有问题，请稍后重试。</string>
+    <string name="update_checking">正在检查更新…</string>
+    <string name="update_latest">已是最新版本（%1$s）</string>
+    <string name="update_check_failed">检查更新失败：%1$s</string>
+    <string name="update_no_release">还没有正式发布的版本</string>
+    <string name="update_no_source">当前版本未配置更新地址</string>
 </resources>

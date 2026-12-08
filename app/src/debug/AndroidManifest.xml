@@ -7,6 +7,19 @@
         <activity
             android:name=".DebugInputActivity"
             android:exported="true" />
+        <receiver
+            android:name=".DebugPanelsReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.aiime.keyboard.DEBUG_HANDWRITING" />
+                <action android:name="com.aiime.keyboard.DEBUG_TOOLS" />
+                <action android:name="com.aiime.keyboard.DEBUG_ASK" />
+                <action android:name="com.aiime.keyboard.DEBUG_TYPE" />
+                <action android:name="com.aiime.keyboard.DEBUG_PICK" />
+                <action android:name="com.aiime.keyboard.DEBUG_DUMP" />
+                <action android:name="com.aiime.keyboard.DEBUG_EXPAND" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

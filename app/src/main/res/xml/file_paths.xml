@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 路径：Updater 把新版本 apk 下到 getExternalFilesDir/update/ -->
+<paths>
+    <external-files-path name="update" path="update/" />
+    <files-path name="update_internal" path="update/" />
+    <cache-path name="update_cache" path="update/" />
+</paths>

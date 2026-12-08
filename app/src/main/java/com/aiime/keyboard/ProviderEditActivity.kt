@@ -14,6 +14,7 @@ import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.data.ProviderType
 import com.aiime.keyboard.databinding.ActivityProviderEditBinding
+import com.aiime.keyboard.ui.WebLink
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +108,33 @@ class ProviderEditActivity : AppCompatActivity() {
             getString(R.string.edit_key_optional)
         } else {
             getString(R.string.edit_key_hint)
+        }
+        applyVendorLink()
+    }
+
+    /**
+     * 「去哪儿拿 Key」这一行。
+     *
+     * 新用户卡在这一步最多：知道要填 Key，但不知道去哪注册、去哪买。
+     * 所以链接直接摆在 Key 输入框下面，点开就是浏览器里的官网/控制台。
+     */
+    private fun applyVendorLink() {
+        val url = type.linkUrl
+        if (url.isBlank()) {
+            binding.rowGetKey.visibility = View.GONE
+            binding.tvGetKeyNote.visibility = View.GONE
+            return
+        }
+        binding.rowGetKey.visibility = View.VISIBLE
+        binding.tvGetKey.text = getString(R.string.edit_get_key_action, type.label)
+        binding.rowGetKey.setOnClickListener { WebLink.open(this, url) }
+
+        val host = type.siteHost
+        if (host.isBlank()) {
+            binding.tvGetKeyNote.visibility = View.GONE
+        } else {
+            binding.tvGetKeyNote.visibility = View.VISIBLE
+            binding.tvGetKeyNote.text = getString(R.string.edit_get_key_note, host)
         }
     }
 

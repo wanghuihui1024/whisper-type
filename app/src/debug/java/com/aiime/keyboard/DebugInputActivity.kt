@@ -36,6 +36,18 @@ class DebugInputActivity : AppCompatActivity() {
         setContentView(root)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
 
+        intent?.getStringExtra("chinese")?.let { v ->
+            val on = v == "1" || v == "true"
+            com.aiime.keyboard.data.Prefs.chineseMode = on
+            RimeEngine.setAscii(!on)
+        }
+
+        if (intent?.getStringExtra("open") == "settings") {
+            startActivity(android.content.Intent(this, SettingsActivity::class.java))
+        }
+
+        intent?.getStringExtra("layout")?.let { l -> com.aiime.keyboard.data.Prefs.keyboardLayout = l }
+
         intent?.getStringExtra("schema")?.let { id ->
             RimeEngine.prepareAsync(this) { ok ->
                 if (ok) {
@@ -97,12 +109,12 @@ class DebugInputActivity : AppCompatActivity() {
                 RimeEngine.clearComposition()
                 keys.forEach { RimeEngine.input(RimeEngine.keyCodeOf(it)) }
                 var comp = RimeEngine.composition()
-                com.aiime.keyboard.Diag.d("probe [$keys] schema=${RimeEngine.currentSchema()} page=${comp?.pageNumber} last=${comp?.isLastPage} cands=${comp?.candidates?.map { it.text }}")
+                com.aiime.keyboard.Diag.d("probe [$keys] schema=${RimeEngine.currentSchema()} page=${comp?.pageNumber} last=${comp?.isLastPage} cands=${comp?.candidates?.map { it.text + "/" + it.comment }}")
                 var guard = 0
                 while (comp != null && !comp.isLastPage && guard < 12) {
                     RimeEngine.pageNext()
                     comp = RimeEngine.composition()
-                    com.aiime.keyboard.Diag.d("probe page=${comp?.pageNumber} cands=${comp?.candidates?.map { it.text }}")
+                    com.aiime.keyboard.Diag.d("probe page=${comp?.pageNumber} cands=${comp?.candidates?.map { it.text + "/" + it.comment }}")
                     guard++
                 }
                 RimeEngine.clearComposition()

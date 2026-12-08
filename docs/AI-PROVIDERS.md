@@ -156,7 +156,7 @@
 
 | 分组 | 含义 |
 | --- | --- |
-| 开箱即用 | 默认通道 + 试用通道，不配也能出回复 |
+| 开箱即用 | 内置通道（默认 AI）+ 公共试用通道（试用 AI），不配也能出回复 |
 | 国内直连 | 智谱 / DeepSeek / 豆包 / 通义 / Kimi / 混元 / 文心 / 星火 / 阶跃… |
 | 海外 · 需代理 | OpenAI / Gemini / Groq / OpenRouter |
 | 聚合 / 本地 | 硅基流动 / 魔搭 / Ollama |
@@ -179,9 +179,11 @@
 安装后 `Prefs` 首次迁移会塞两个账号：
 
 1. **默认 AI**（`id=builtin`，不可删除）— Base/Model/Key 来自构建参数
-2. **公共试用通道**（`id=trial`）— 免 Key，第三方公共接口，仅用于验证流程
+2. **试用 AI**（`id=trial`）— 免 Key，第三方公共接口，仅用于验证流程
 
-哪个可用就自动设为当前：内置有 Key 用内置，否则落试用通道。
+哪个可用就自动设为当前：内置有 Key 用内置，否则落试用 AI。
+
+> 术语：条目（`Provider`）叫「通道」，用户在键盘上看到的是「XX AI」。同一组里 `默认 AI` / `试用 AI` 对称，`label` 则写技术事实（`内置通道` / `公共试用通道`）。
 
 ### 9.4 让内置通道真正可用：两条路
 
@@ -241,7 +243,53 @@ AI_BUILTIN_KEY=<你的智谱 Key>
 
 `AiClient` 对空 Key 的账号（`keyOptional`，如试用通道）不发 `Authorization` 头，其余照常 `Bearer <key>`。
 
-### 9.6 仍然没解决的
+### 9.6 官网入口：解决「不知道去哪儿注册」
+
+新用户最大的卡点不是不会填，而是**根本不知道去哪拿 Key**：厂商名字看得懂，网址得自己搜，搜出来还可能是钓鱼站或过期教程。所以 `ProviderType` 里直接写死了每家两个地址：
+
+| 字段 | 用途 |
+| --- | --- |
+| `site` | 官网 / 控制台首页，注册、充值、买套餐都从这里进 |
+| `keyPage` | API Key 管理页，少点两下；改版失效时会自动回退到 `site` |
+
+界面上出现两处，都走系统浏览器（`ui/WebLink.kt`，`ACTION_VIEW` + `FLAG_ACTIVITY_NEW_TASK`），不用 WebView：
+
+| 位置 | 文案 | 点击 |
+| --- | --- | --- |
+| 服务商目录卡片 | `官网 bigmodel.cn ›` | 打开 `site`（卡片主体仍是「选中 / 去填 Key」） |
+| 编辑页 Key 输入框下方 | `打开智谱 GLM官网，去注册 / 买 Key ›` | 打开 `linkUrl = keyPage ?: site` |
+
+编辑页下面还有一行小字说明「官网 xxx · 注册后充值，在控制台创建 Key，复制粘贴到上面」，把「注册 → 充值 → 建 Key → 粘贴」这条链路一次讲完。`site` 为空的服务商（WorkBuddy 个人版、自定义）不显示这一行，避免给出死链。
+
+维护约定：
+
+- 只写**能长期活着**的地址。深链（带 `region:`、`#/` 的那种）容易随控制台改版失效，一旦点了打不开，「没有 Key 就退出应用」的新用户直接流失。
+- 改版时只改 `Provider.kt` 里的枚举，别在 Activity 里散落字符串。
+- 没装浏览器 / 被 MDM 管控的设备，点击后只弹一句「没有找到可用的浏览器」，不会崩。
+
+各家的地址集中在此，方便复核：
+
+| 服务商 | `site` | `keyPage` |
+| --- | --- | --- |
+| 智谱 GLM | `open.bigmodel.cn` | `/usercenter/apikeys` |
+| DeepSeek | `platform.deepseek.com` | `/api_keys` |
+| 豆包 · 方舟 | `console.volcengine.com/ark` | `…/region:ark+cn-beijing/apiKey` |
+| 通义 · 百炼 | `bailian.console.aliyun.com` | 首页（Key 在右上角） |
+| Kimi | `platform.moonshot.cn` | `/console/api-keys` |
+| MiniMax | `platform.minimaxi.com` | `/user-center/basic-information/interface-key` |
+| 腾讯混元 | `console.cloud.tencent.com/hunyuan` | `/hunyuan/api-key` |
+| 文心 · 千帆 | `console.bce.baidu.com/qianfan/overview` | IAM → API Key |
+| 讯飞星火 | `console.xfyun.cn` | `/services/bmx1` |
+| 阶跃 Step | `platform.stepfun.com` | `/interface-key` |
+| 硅基流动 | `cloud.siliconflow.cn` | `/account/ak` |
+| 魔搭 | `modelscope.cn` | `/my/myaccesstoken` |
+| OpenRouter | `openrouter.ai` | `/settings/keys` |
+| Groq | `console.groq.com` | `/keys` |
+| OpenAI | `platform.openai.com` | `/api-keys` |
+| Gemini | `aistudio.google.com` | `/apikey` |
+| Ollama | `ollama.com` | `/search`（模型库，无 Key） |
+
+### 9.7 仍然没解决的
 
 - Key 还是明文存 `SharedPreferences`，上架前要换 `EncryptedSharedPreferences`
 - 没有失败自动换线路（只有「返回 null 就提示」）。要做得再稳，需要在 `AiClient` 外层加一次重试到备用账号

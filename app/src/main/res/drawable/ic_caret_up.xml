@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 引导气泡上指的小三角，尺寸在代码里按气泡宽度定位 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10dp"
+    android:height="5dp"
+    android:viewportWidth="10"
+    android:viewportHeight="5">
+    <path
+        android:fillColor="#EDF2FF"
+        android:pathData="M0,5 L5,0 L10,5 Z" />
+</vector>

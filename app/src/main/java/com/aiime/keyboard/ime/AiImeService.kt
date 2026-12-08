@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
@@ -35,6 +37,7 @@ import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.ai.AiException
 import com.aiime.keyboard.ai.PredictEngine
 import com.aiime.keyboard.ai.AsrClient
+import com.aiime.keyboard.ai.BaiduOcr
 import com.aiime.keyboard.ai.ReplyEngine
 import com.aiime.keyboard.ai.VoiceRecorder
 import com.aiime.keyboard.context.ScreenContext
@@ -47,6 +50,10 @@ import com.aiime.keyboard.data.Phrase
 import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
+import com.aiime.keyboard.ui.HandwritingView
+import com.aiime.keyboard.theme.SkinDrawables
+import com.aiime.keyboard.theme.SkinManager
+import com.aiime.keyboard.rime.PinyinGuess
 import com.aiime.keyboard.rime.RimeEngine
 import com.aiime.keyboard.ui.CjkFont
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +71,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 class AiImeService : InputMethodService() {
 
     companion object {
+        @Volatile
+        var instance: AiImeService? = null
+
         @Volatile
         var isVisible: Boolean = false
             private set
@@ -104,9 +114,16 @@ class AiImeService : InputMethodService() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var page: Page = Page.LETTERS
+    private var layout: String = Prefs.LAYOUT_QWERTY
     private var shift = false
     private var chinese = true
     private var keyboardVisible = false
+
+    /** 上次构建键盘时的明暗状态，用于判断系统切换深浅色后是否需要重绘 */
+    private var lastDark = SkinManager.isDark()
+
+    /** 上次构建键盘时用的皮肤签名；皮肤/模式变了就整块重建，避免残留旧配色 */
+    private var builtSkin = ""
     private var generating = false
     private var lastSuggestedSignature: String? = null
     private var suggestions: List<String> = emptyList()
@@ -117,6 +134,18 @@ class AiImeService : InputMethodService() {
     /** 左下角是否正显示分号（组合态）；用于避免每次都重建键盘 */
     private var semiSlotActive = false
 
+    private var hwPane: android.widget.FrameLayout? = null
+    private var hwView: HandwritingView? = null
+    private var hwRecognizing = false
+    private var hwButton: TextView? = null
+    private var askPane: android.widget.FrameLayout? = null
+    private var askInput: android.widget.EditText? = null
+    private var askAnswerView: TextView? = null
+    private var askInsertRow: LinearLayout? = null
+    private val askBuffer = StringBuilder()
+    private var askAnswerText: String = ""
+    private var askBusy = false
+    private var askMode = false
     private var candidateBar: LinearLayout? = null
     private var preeditView: TextView? = null
     private var candidateRow: LinearLayout? = null
@@ -130,11 +159,13 @@ class AiImeService : InputMethodService() {
     private var cursorLeftBtn: TextView? = null
     private var cursorRightBtn: TextView? = null
     private var cursorRepeat: Runnable? = null
-    private var undoBtn: TextView? = null
 
     /** 最近一次上屏内容与时间，用于撤销 */
     private var undoText: String? = null
     private var undoAt = 0L
+
+    /** 引导气泡等布局宽度的重试次数，见 showToolsHintOnce */
+    private var toolsHintTries = 0
 
     private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4, EMOJI }
 
@@ -168,52 +199,144 @@ class AiImeService : InputMethodService() {
     private val keyRowHeightDp = 42
     private val candidateRowHeightDp = 34
 
+    /** 当前皮肤取色表：每次都按「皮肤 + 明暗模式」实时解析，换肤后立即生效。 */
+    private val pal get() = SkinManager.palette()
+
+    /** 设置页里改完皮肤或明暗模式后，键盘当场重绘；没显示时不折腾。 */
+    private val skinListener: () -> Unit = {
+        if (isVisible) handler.post { runCatching { setInputView(onCreateInputView()) } }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        instance = this
+        Diag.d("svc onCreate")
         runCatching { window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)) }
+        SkinManager.addListener(skinListener)
         // 联想索引 2MB，读 assets 放到后台，避免阻塞输入法服务启动
         scope.launch(Dispatchers.IO) { PredictEngine.load(this@AiImeService) }
     }
 
     override fun onCreateInputView(): View {
-        val b = ViewKeyboardBinding.inflate(layoutInflater)
+        Diag.d("onCreateInputView enter")
+        val b = runCatching { ViewKeyboardBinding.inflate(layoutInflater) }
+            .onFailure { Diag.e("inflate keyboard failed", it) }
+            .getOrElse { return fallbackInputView() }
         binding = b
+        lastDark = SkinManager.isDark()
+        builtSkin = skinSignature()
+        applyChromeSkin(b)
         chinese = Prefs.chineseMode
         b.btnRegenerate.setOnClickListener { generate(manual = true) }
-        // 点顶部上下文行：没开读屏就直接引导去开，而不是打开一个空面板
-        b.ctxText.setOnClickListener {
-            if (!ScreenReaderService.isEnabled(this)) promptScreenAccess() else showContextPanel()
-        }
+        b.ctxText.setOnClickListener { openContextOrAccessibility() }
         b.accText.setOnClickListener { showAccountPanel() }
         // 长按模型名直接进设置，给熟手一条捷径
         b.accText.setOnLongClickListener { openSettings(); true }
         b.btnSettings.setOnClickListener { openSettings() }
-        b.btnTools.setOnClickListener { showEditTools() }
+        b.btnTools.setOnClickListener {
+            hideToolsHint(b)
+            showEditTools()
+        }
         ClipHistory.attach(this)
         b.panelClose.setOnClickListener { closePanel() }
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
         b.btnVoice.setOnClickListener { toggleVoiceInput() }
+        hwButton = b.btnHandwriting
+        b.btnHandwriting.setOnClickListener { toggleHandwriting() }
+        updateHandwritingButton(false)
         setupVoiceHoldGesture(b)
         b.btnClip.setOnClickListener { showClipPanel() }
         b.root.post { updateContextBar(); updateAccountBar() }
+        b.toolsHint.setOnClickListener { hideToolsHint(b) }
+        // 气泡要等 btnTools 量完宽高才摆得准，所以放到下一帧
+        b.root.post { showToolsHintOnce(b) }
         setupCandidateBar(b)
+        setupHandwritingPanel(b)
+        setupAskPanel(b)
         renderKeyboard()
         updateMode()
-        showPlaceholder(getString(R.string.kb_need_context))
+        showPlaceholder(contextPlaceholderHint())
         RimeEngine.prepareAsync(this) { ok ->
             Diag.d("rime prepare done ok=$ok")
             refreshCandidates()
         }
+        Diag.d("onCreateInputView done")
         return b.root
     }
+
+    /**
+     * 布局 XML 里写死的颜色，在这里统一换成当前皮肤。
+     * 动态创建的视图（按键、回复卡片、各面板）直接按 pal 现画，不走这一层。
+     */
+    private fun applyChromeSkin(b: ViewKeyboardBinding) {
+        b.root.background = SkinDrawables.keyboardBg(pal)
+        b.panel.setBackgroundColor(pal.surface)
+
+        b.ctxDot.background = SkinDrawables.dot(pal)
+        b.ctxText.setTextColor(pal.muted)
+        b.accText.setTextColor(pal.accent)
+        b.btnHandwriting.setTextColor(pal.muted)
+        b.btnTools.setTextColor(pal.muted)
+        // 铅笔图标跟着皮肤走，TextColor 管不到 compound drawable
+        b.btnTools.setCompoundDrawableTintList(ColorStateList.valueOf(pal.muted))
+        b.toolsHintText.setTextColor(pal.accent)
+        b.toolsHintText.background = SkinDrawables.hintBubble(pal)
+        b.toolsHintCaret.setColorFilter(pal.accentSoft)
+        b.btnKeyboard.setTextColor(pal.accent)
+        b.btnKeyboard.background = null
+        b.btnVoice.setColorFilter(pal.muted)
+        b.btnSettings.setColorFilter(pal.muted)
+        b.btnHide.setColorFilter(pal.muted)
+
+        b.panelTitle.setTextColor(pal.accent)
+        b.panelClose.setTextColor(pal.muted)
+
+        // 顶部的 1dp 分隔线（布局里 kbColumn 的第一个子 View）
+        b.kbColumn.getChildAt(0)?.setBackgroundColor(pal.stroke)
+
+        // 「回复建议」小标题 + 右侧「换一批」
+        (b.suggestHeader.getChildAt(0) as? TextView)?.setTextColor(pal.muted)
+        b.btnRegenerate.setTextColor(pal.accent)
+        b.progress.indeterminateTintList = ColorStateList.valueOf(pal.accent)
+    }
+
+    /** 万一布局炸了，至少给一个能用的兜底键盘，而不是整块空白。 */    private fun fallbackInputView(): View {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(pal.surface)
+            addView(TextView(this@AiImeService).apply {
+                text = "键盘加载失败，请重装应用"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(pal.muted)
+                setPadding(dp(16), dp(24), dp(16), dp(24))
+            })
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(160)
+            )
+        }
+    }
+
+    /** 皮肤 + 明暗模式的组合签名，用来判断缓存的键盘视图还能不能直接用。 */
+    private fun skinSignature(): String =
+        "${SkinManager.skin().id}/${SkinManager.mode()}/${if (SkinManager.isDark()) "dark" else "light"}"
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         isVisible = true
+        Diag.d("onStartInputView viewShown=${isInputViewShown}")
+        // 皮肤或明暗模式在上次弹出之后变过：整块重建，别让旧配色残留
+        if (binding != null && builtSkin != skinSignature()) {
+            runCatching { setInputView(onCreateInputView()) }
+        }
         // 默认进字母键盘：打开输入框第一诉求是打字，AI 建议按需切换
         keyboardVisible = true
         chinese = Prefs.chineseMode
+        // 新的输入会话不继承上次的联想
+        predictList = emptyList()
+        layout = Prefs.keyboardLayout
+        applyLayoutSchema()
         RimeEngine.prepareAsync(this) { refreshCandidates() }
         ScreenContextStore.listener = { ctx -> onContextChanged(ctx) }
         renderKeyboard()
@@ -228,6 +351,9 @@ class AiImeService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         isVisible = false
+        // 离开输入框（例如退出聊天页）后联想必须失效，
+        // 否则下次进来会看到上一条消息末尾词的下文联想
+        predictList = emptyList()
         ScreenContextStore.listener = null
         handler.removeCallbacksAndMessages(null)
         RimeEngine.clearComposition()
@@ -248,10 +374,33 @@ class AiImeService : InputMethodService() {
         handler.removeCallbacksAndMessages(null)
         isVisible = false
         ScreenContextStore.listener = null
+        SkinManager.removeListener(skinListener)
         super.onDestroy()
     }
 
+    /**
+     * 「跟随系统」模式下系统切了深浅色，键盘要立刻跟上；
+     * 显式选了白天/夜间时不动，用户的选择优先。
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Application 的回调偶尔会晚于输入法，这里再主动对一次系统深浅色
+        SkinManager.refreshSystem()
+        val changed = SkinManager.isDark() != lastDark
+        if (changed && SkinManager.mode() == SkinManager.MODE_AUTO && isVisible && binding != null) {
+            handler.post { runCatching { setInputView(onCreateInputView()) } }
+        }
+    }
+
     override fun onEvaluateFullscreenMode(): Boolean = false
+
+    /**
+     * 默认实现会看设备配置：只要系统认为接了硬件键盘（config.keyboard != NOKEYS），
+     * 就返回 false，于是 IMMS 认为"不需要软键盘"，点输入框什么都不会弹。
+     * 魅族等机型常上报一个幽灵 QWERTY 设备，表现就是第三方输入法完全不出现。
+     * 我们是功能键盘（AI 建议、语音、候选栏），必须始终显示。
+     */
+    override fun onEvaluateInputViewShown(): Boolean = true
 
     // region 语音输入（录音 + 云端 ASR，边说边出字）
 
@@ -879,7 +1028,7 @@ class AiImeService : InputMethodService() {
         val icon = binding?.btnVoice ?: return
         val active = recorder.isRecording || recognizing
         icon.setColorFilter(
-            ContextCompat.getColor(this, if (active) R.color.accent else R.color.muted)
+            if (active) pal.accent else pal.muted
         )
     }
 
@@ -899,18 +1048,18 @@ class AiImeService : InputMethodService() {
     // region 键盘绘制
 
     private fun renderKeyboard() {
-        val b = binding ?: return
+        val b = binding ?: run { Diag.e("renderKeyboard: binding=null"); return }
         b.keyboardPane.removeAllViews()
         deleteKeyView = null
         val rows = when (page) {
-            Page.LETTERS -> letterRows()
+            Page.LETTERS -> if (layout == Prefs.LAYOUT_QWERTY) letterRows() else t9Rows()
             Page.SYMBOLS -> symbolRows()
             Page.SYMBOLS2 -> symbolRows2()
             Page.SYMBOLS3 -> symbolRows3()
             Page.SYMBOLS4 -> symbolRows4()
             Page.EMOJI -> emojiRows()
         }
-        val rowHeight = dp(keyRowHeightDp)
+        val rowHeight = dp(if (page == Page.LETTERS && layout != Prefs.LAYOUT_QWERTY) 52 else keyRowHeightDp)
         rows.forEach { spec ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -950,22 +1099,17 @@ class AiImeService : InputMethodService() {
             includeFontPadding = false
             isClickable = true
             isFocusable = false
-            setBackgroundResource(
-                when {
-                    spec.accent -> R.drawable.bg_key_accent
-                    spec.highlight -> R.drawable.bg_pill_accent
-                    else -> R.drawable.bg_key
-                }
-            )
+            background = when {
+                spec.accent -> SkinDrawables.keyAccent(pal)
+                spec.highlight -> SkinDrawables.pillAccent(pal)
+                else -> SkinDrawables.key(pal)
+            }
             setTextColor(
-                ContextCompat.getColor(
-                    this@AiImeService,
-                    when {
-                        spec.accent -> R.color.on_accent
-                        spec.highlight -> R.color.accent
-                        else -> R.color.on_surface
+                when {
+                        spec.accent -> pal.onAccent
+                        spec.highlight -> pal.accent
+                        else -> pal.onSurface
                     }
-                )
             )
         }
         key.setOnClickListener {
@@ -1065,7 +1209,6 @@ class AiImeService : InputMethodService() {
                 return
             }
             undoText = null
-            undoBtn?.visibility = View.GONE
             ic.beginBatchEdit()
             ic.deleteSurroundingText(text.length, 0)
             ic.endBatchEdit()
@@ -1126,6 +1269,75 @@ class AiImeService : InputMethodService() {
         return type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
     }
 
+    /** 九宫格：2-9 每键对应一组字母，按键直接喂数字码给 Rime 的 t9_pinyin / t9_wubi 方案。 */
+    private fun t9Rows(): List<RowSpec> {
+        fun digitKey(digit: String, letters: String, size: Float = 15f): KeySpec {
+            val label = if (letters.isEmpty()) digit else "$digit\n$letters"
+            return KeySpec(label, 1f, KeyAction.Text(digit), textSize = size)
+        }
+        return listOf(
+            RowSpec(listOf(
+                KeySpec("，", 1f, KeyAction.Text(","), textSize = 18f),
+                digitKey("2", "ABC"),
+                digitKey("3", "DEF")
+            )),
+            RowSpec(listOf(
+                digitKey("4", "GHI"),
+                digitKey("5", "JKL"),
+                digitKey("6", "MNO")
+            )),
+            RowSpec(listOf(
+                digitKey("7", "PQRS"),
+                digitKey("8", "TUV"),
+                digitKey("9", "WXYZ")
+            )),
+            RowSpec(listOf(
+                KeySpec(
+                    if (chinese) getString(R.string.key_chinese) else getString(R.string.key_english),
+                    1f, KeyAction.ToggleChinese, highlight = chinese, textSize = 13f
+                ),
+                KeySpec("空格", 1f, KeyAction.Space, textSize = 13f),
+                KeySpec("⌫", 1f, KeyAction.Delete, textSize = 17f)
+            )),
+            RowSpec(listOf(
+                KeySpec("123", 1f, KeyAction.ToSymbols, textSize = 13f),
+                KeySpec(".", 1f, KeyAction.Text("."), textSize = 18f),
+                KeySpec(enterLabel(), 1f, KeyAction.Enter, accent = true, textSize = 13f)
+            ))
+        )
+    }
+
+    /** 设置页改了布局/方案后，下一次刷新立刻跟上，不用等重新弹键盘。 */
+    private fun syncLayoutIfNeeded() {
+        val want = Prefs.keyboardLayout
+        if (want == layout) return
+        Diag.d("layout changed $layout -> $want")
+        layout = want
+        applyLayoutSchema()
+        renderKeyboard()
+    }
+
+    /** 九宫格对应的 Rime 方案；切回全键盘时恢复用户原来的方案。 */
+    private fun applyLayoutSchema() {
+        if (!RimeEngine.isReady) return
+        val current = RimeEngine.currentSchema()
+        Diag.d("applyLayoutSchema layout=$layout current=$current")
+        when (layout) {
+            Prefs.LAYOUT_T9 -> if (current != "t9_pinyin") {
+                if (!current.startsWith("t9")) Prefs.schemaBeforeT9 = current
+                RimeEngine.selectSchema("t9_pinyin")
+            }
+            Prefs.LAYOUT_T9_WUBI -> if (current != "t9_wubi") {
+                if (!current.startsWith("t9")) Prefs.schemaBeforeT9 = current
+                RimeEngine.selectSchema("t9_wubi")
+            }
+            else -> if (current.startsWith("t9")) {
+                val back = Prefs.schemaBeforeT9
+                RimeEngine.selectSchema(if (back.startsWith("t9") || back.isEmpty()) Prefs.DEFAULT_SCHEMA else back)
+            }
+        }
+    }
+
     private fun letterRows(): List<RowSpec> = listOf(
         RowSpec("qwertyuiop".map { charKey(it) }),
         // 分号在输入过程中会顶替左下角的 ⇧（见 shiftSlotKey），这里只留单引号并占满剩余宽度
@@ -1149,9 +1361,10 @@ class AiImeService : InputMethodService() {
                     textSize = 15f
                 ),
                 KeySpec("123", 1.1f, KeyAction.ToSymbols, textSize = 16f),
-                KeySpec(",", 0.85f, KeyAction.Text(",")),
-                KeySpec("空格", 3.2f, KeyAction.Space, textSize = 15f),
-                KeySpec(".", 0.85f, KeyAction.Text(".")),
+                KeySpec(",", 0.8f, KeyAction.Text(",")),
+                KeySpec(";", 0.8f, KeyAction.Text(";")),
+                KeySpec("空格", 3.0f, KeyAction.Space, textSize = 15f),
+                KeySpec(".", 0.8f, KeyAction.Text(".")),
                 KeySpec(enterLabel(), 1.4f, KeyAction.Enter, accent = true, textSize = 15f)
             )
         )
@@ -1290,6 +1503,8 @@ class AiImeService : InputMethodService() {
 
 
     private fun onKey(action: KeyAction) {
+        // 一开始打字就把引导气泡收走：它压在键位上，别挡着敲字
+        binding?.let { hideToolsHint(it) }
         when (action) {
             is KeyAction.Text -> onText(action.value)
             KeyAction.Space -> onSpace()
@@ -1299,6 +1514,14 @@ class AiImeService : InputMethodService() {
             }
             KeyAction.Delete -> deleteBackward()
             KeyAction.Enter -> {
+                if (askMode) {
+                    if (RimeEngine.isComposing()) {
+                        RimeEngine.commitComposition()
+                        RimeEngine.takeCommit()?.let { commit(it) }
+                    }
+                    sendAskQuestion()
+                    return
+                }
                 if (RimeEngine.isComposing()) {
                     RimeEngine.commitComposition()
                     RimeEngine.takeCommit()?.let { commit(it) }
@@ -1340,6 +1563,7 @@ class AiImeService : InputMethodService() {
 
     /** 字母/标点：中文模式先喂给 Rime，未被吞掉才原样上屏。 */
     private fun onText(text: String) {
+        binding?.let { hideToolsHint(it) }
         if (!chinese || !RimeEngine.isReady || shift) {
             commit(text)
             return
@@ -1353,6 +1577,10 @@ class AiImeService : InputMethodService() {
             committed != null -> commit(committed)
             !handled -> commit(text)
         }
+        Diag.d(
+            "onText '$text' ready=${RimeEngine.isReady} chinese=$chinese handled=$handled " +
+                "preedit='${RimeEngine.preedit()}' cands=${RimeEngine.composition()?.candidates?.size ?: -1}"
+        )
         refreshCandidates()
     }
 
@@ -1367,6 +1595,10 @@ class AiImeService : InputMethodService() {
     }
 
     private fun commit(text: String) {
+        if (askMode) {
+            insertIntoAskInput(text)
+            return
+        }
         currentInputConnection?.commitText(text, 1)
         // 记录可撤销内容：太短的不值得记，长按删除也能删
         if (text.isNotEmpty() && !text.all { it.isWhitespace() }) {
@@ -1437,8 +1669,8 @@ class AiImeService : InputMethodService() {
         val key = deleteKeyView ?: return
         if (!key.isAttachedToWindow) return
         deletePulse?.cancel()
-        key.setBackgroundResource(R.drawable.bg_key_accent)
-        key.setTextColor(ContextCompat.getColor(this, R.color.on_accent))
+        key.background = SkinDrawables.keyAccent(pal)
+        key.setTextColor(pal.onAccent)
         // 透明度呼吸 + 轻微放大，比单纯闪一下更容易被捕捉到
         val alphaAnim = android.animation.ObjectAnimator.ofFloat(key, "alpha", 1f, 0.72f, 1f)
         val scaleX = android.animation.ObjectAnimator.ofFloat(key, "scaleX", 1f, 1.08f, 1f)
@@ -1456,8 +1688,8 @@ class AiImeService : InputMethodService() {
                 key.alpha = 1f
                 key.scaleX = 1f
                 key.scaleY = 1f
-                key.setBackgroundResource(R.drawable.bg_key)
-                key.setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+                key.background = SkinDrawables.key(pal)
+                key.setTextColor(pal.onSurface)
             }
         })
         deletePulse = null
@@ -1466,6 +1698,10 @@ class AiImeService : InputMethodService() {
 
     private fun deleteBackward() {
         countDeleteForHint()
+        if (askMode && !RimeEngine.isComposing()) {
+            deleteFromAskInput()
+            return
+        }
         val ic = currentInputConnection ?: return
         if (chinese && RimeEngine.isReady && RimeEngine.isComposing()) {
             RimeEngine.input(RimeEngine.KEY_BACKSPACE)
@@ -1515,7 +1751,7 @@ class AiImeService : InputMethodService() {
         }
         val ctx = ScreenContextStore.current
         if (ctx == null && !manual) {
-            showPlaceholder(getString(R.string.kb_need_context))
+            showPlaceholder(contextPlaceholderHint())
             return
         }
         val draft = currentInputConnection?.getTextBeforeCursor(120, 0)?.toString()?.trim().orEmpty()
@@ -1546,7 +1782,7 @@ class AiImeService : InputMethodService() {
                 val hint = if (provider.id == Prefs.ID_TRIAL && msg != null &&
                     (msg.contains("503") || msg.contains("429") || msg.contains("limit"))
                 ) {
-                    "\n\n试用通道正在限流。去「设置 → 模型服务商」配一个自己的模型，" +
+                    "\n\n试用 AI 正在限流。去「设置 → 模型服务商」配一个自己的模型，" +
                         "智谱 GLM 的 Flash 档免费，填个 Key 就能用。"
                 } else {
                     ""
@@ -1569,8 +1805,8 @@ class AiImeService : InputMethodService() {
     private fun phraseChip(phrase: Phrase): TextView = TextView(this).apply {
         text = phrase.text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
-        setBackgroundResource(R.drawable.bg_pill_soft)
+        setTextColor(pal.accent)
+        background = SkinDrawables.pillSoft(pal)
         gravity = Gravity.CENTER
         setPadding(dp(12), dp(6), dp(12), dp(6))
         layoutParams = LinearLayout.LayoutParams(
@@ -1590,8 +1826,8 @@ class AiImeService : InputMethodService() {
     private fun chipView(text: String): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-        setBackgroundResource(R.drawable.bg_chip)
+        setTextColor(pal.onSurface)
+        background = SkinDrawables.chip(pal)
         gravity = Gravity.CENTER_VERTICAL
         maxLines = 3
         ellipsize = TextUtils.TruncateAt.END
@@ -1664,7 +1900,7 @@ class AiImeService : InputMethodService() {
         b.suggestList.addView(TextView(this).apply {
             this.text = text
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.muted)
             setPadding(dp(4), dp(8), dp(8), dp(8))
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -1682,7 +1918,7 @@ class AiImeService : InputMethodService() {
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.bg_card_click)
+            background = SkinDrawables.cardClick(pal)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             isClickable = true
             setOnClickListener { openSettings() }
@@ -1690,29 +1926,443 @@ class AiImeService : InputMethodService() {
         card.addView(TextView(this).apply {
             text = getString(R.string.kb_setup_title)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+            setTextColor(pal.onSurface)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         card.addView(TextView(this).apply {
             text = getString(R.string.kb_setup_body)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.muted)
             setLineSpacing(dp(2).toFloat(), 1f)
             setPadding(0, dp(5), 0, 0)
         })
         card.addView(TextView(this).apply {
             text = getString(R.string.kb_setup_also)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.muted)
             setPadding(0, dp(5), 0, 0)
         })
         card.addView(TextView(this).apply {
             text = getString(R.string.kb_setup_action)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
+            setTextColor(pal.accent)
             setPadding(0, dp(9), 0, 0)
         })
         b.suggestList.addView(card)
+    }
+
+    // endregion
+
+    /** 仅调试用：直接开/关手写面板。 */
+    fun debugToggleHandwriting() {
+        toggleHandwriting()
+    }
+
+    /** 仅调试用：打开编辑工具面板（含「问一下 AI」）。 */
+    fun debugOpenTools() {
+        showEditTools()
+    }
+
+    /** 仅调试用：直接打开问 AI 面板。 */
+    fun debugOpenAsk() {
+        openAskPanel()
+    }
+
+    /** 仅调试用：打开候选网格。 */
+    fun debugToggleExpand() {
+        showCandidateGrid()
+    }
+
+    /** 仅调试用：绕开触摸注入限制，直接喂按键（等同依次点按字母键）。 */
+    fun debugType(text: String) {
+        text.forEach { onText(it.toString()) }
+    }
+
+    /** 仅调试用：选中当前页第 index 个候选上屏，等同点候选。 */
+    fun debugPick(index: Int) {
+        if (!RimeEngine.isComposing()) {
+            Diag.d("debugPick skipped: not composing")
+            return
+        }
+        RimeEngine.selectOnPage(index)
+        RimeEngine.takeCommit()?.let { commit(it) }
+        refreshCandidates()
+        Diag.d(
+            "debugPick $index committed='$undoText' predict=${predictList.size} " +
+                "composing=${RimeEngine.isComposing()}"
+        )
+    }
+
+    /** 仅调试用：把候选栏的显隐与各行高度打到 logcat，免截图判断有没有残留空行。 */
+    fun debugDumpBar() {
+        val bar = candidateBar ?: return
+        val kids = (0 until bar.childCount).joinToString(" | ") { i ->
+            val c = bar.getChildAt(i)
+            "#$i ${c.javaClass.simpleName} vis=${c.visibility} h=${c.height}"
+        }
+        Diag.d(
+            "BAR vis=${bar.visibility} h=${bar.height} [$kids] " +
+                "rowKids=${candidateRow?.childCount} pageRowVis=${pageRow?.visibility} " +
+                "preeditVis=${preeditView?.visibility} preedit='${preeditView?.text}' " +
+                "scrollVis=${candidateScroll?.visibility}"
+        )
+        // 顶部两行状态栏：确认提示行拿到的宽度够、没被省略号吃掉
+        val sb = binding
+        if (sb != null) {
+            val ctx = sb.ctxText
+            val cut = ctx.layout?.let { if (it.lineCount > 0) it.getEllipsisCount(0) else 0 } ?: -1
+            Diag.d(
+                "STATUS h=${sb.statusBar.height} hintH=${sb.hintRow.height} " +
+                    "actionH=${sb.actionRow.height} ctxW=${ctx.width} " +
+                    "ctxLen=${ctx.text.length} ellipsis=$cut accW=${sb.accText.width}"
+            )
+        }
+    }
+
+    // region 问 AI 面板（输入框放在键盘里，不弹对话框）
+
+    private fun setupAskPanel(b: ViewKeyboardBinding) {
+        val pane = android.widget.FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            visibility = View.GONE
+            setBackgroundColor(pal.surface)
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+
+        column.addView(
+            panelText(getString(R.string.ask_ai_dialog_hint), pal.muted, 11f).apply {
+                setPadding(0, 0, 0, dp(6))
+            }
+        )
+
+        // 真可编辑的输入框：点一下能放光标、能选中，键盘输入按光标位置插入
+        val question = android.widget.EditText(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(pal.onSurface)
+            setHintTextColor(pal.muted)
+            hint = getString(R.string.ask_ai_hint)
+            background = SkinDrawables.field(pal)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            minHeight = dp(40)
+            maxLines = 3
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            isSingleLine = false
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setShowSoftInputOnFocus(false)
+            setSelectAllOnFocus(false)
+        }
+        column.addView(question)
+
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        buttons.addView(hwButton(getString(R.string.hw_clear)) {
+            askInput?.setText("")
+            renderAskPanel()
+        }, btnParams(1f))
+        buttons.addView(hwButton(getString(R.string.hw_close)) {
+            closeAskPanel()
+        }, btnParams(1f))
+        // 三个按钮同权重：都是同级操作，主次靠颜色区分（发送用强调色），不靠宽度
+        buttons.addView(hwButton(getString(R.string.ask_ai_send), accent = true) {
+            sendAskQuestion()
+        }, btnParams(1f))
+        column.addView(buttons)
+
+        val answer = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(pal.onSurface)
+            setPadding(dp(2), dp(8), dp(2), dp(2))
+            visibility = View.GONE
+        }
+        column.addView(answer)
+
+        val insertRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+        }
+        insertRow.addView(hwButton(getString(R.string.ask_ai_insert), accent = true) {
+            val text = askAnswerText
+            if (text.isNotBlank()) {
+                val ic = currentInputConnection
+                closeAskPanel()
+                ic?.commitText(text, 1)
+            }
+        }, btnParams(1f))
+        column.addView(insertRow)
+
+        pane.addView(column)
+        askPane = pane
+        askInput = question
+        askAnswerView = answer
+        askInsertRow = insertRow
+
+        val idx = b.kbColumn.indexOfChild(b.keyboardPane)
+        b.kbColumn.addView(pane, if (idx >= 0) idx else b.kbColumn.childCount)
+    }
+
+    private fun openAskPanel() {
+        val b = binding ?: return
+        val pane = askPane ?: return
+        askMode = true
+        askInput?.setText("")
+        askAnswerText = ""
+        askBusy = false
+        renderAskPanel()
+        askInput?.requestFocus()
+        askInput?.setSelection(askInput?.text?.length ?: 0)
+        pane.visibility = View.VISIBLE
+        // 键盘要留着：面板自己不能打字，用户还得用下面的键盘输入问题
+        RimeEngine.clearComposition()
+        refreshCandidates()
+    }
+
+    private fun closeAskPanel() {
+        askMode = false
+        askInput?.setText("")
+        askPane?.visibility = View.GONE
+        // 面板里可能留下了未上屏的组合串，收起时一并清掉
+        RimeEngine.clearComposition()
+        refreshCandidates()
+    }
+
+    private fun renderAskPanel() {
+        askInput?.hint = getString(R.string.ask_ai_hint)
+        val hasAnswer = askAnswerText.isNotBlank()
+        askAnswerView?.visibility = if (askBusy || hasAnswer) View.VISIBLE else View.GONE
+        askAnswerView?.text = when {
+            askBusy -> getString(R.string.ask_ai_thinking)
+            hasAnswer -> askAnswerText
+            else -> ""
+        }
+        askInsertRow?.visibility = if (hasAnswer) View.VISIBLE else View.GONE
+    }
+
+    /** 往面板输入框的光标处插入文字（支持替换选中内容）。 */
+    private fun insertIntoAskInput(text: String) {
+        val edit = askInput ?: return
+        val editable = edit.text ?: return
+        val start = edit.selectionStart.coerceAtLeast(0)
+        val end = edit.selectionEnd.coerceAtLeast(0)
+        val from = minOf(start, end)
+        val to = maxOf(start, end)
+        editable.replace(from, to, text)
+        edit.setSelection(from + text.length)
+        renderAskPanel()
+    }
+
+    /** 退格：有选区删选区，否则删光标前一个字符。 */
+    private fun deleteFromAskInput() {
+        val edit = askInput ?: return
+        val editable = edit.text ?: return
+        val start = edit.selectionStart.coerceAtLeast(0)
+        val end = edit.selectionEnd.coerceAtLeast(0)
+        val from = minOf(start, end)
+        val to = maxOf(start, end)
+        if (from != to) {
+            editable.delete(from, to)
+            edit.setSelection(from)
+        } else if (from > 0) {
+            editable.delete(from - 1, from)
+            edit.setSelection(from - 1)
+        }
+        renderAskPanel()
+    }
+
+    private fun sendAskQuestion() {
+        if (askBusy) return
+        val q = askInput?.text?.toString()?.trim().orEmpty()
+        if (q.isEmpty()) {
+            toast(getString(R.string.hw_empty))
+            return
+        }
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) {
+            toast(getString(R.string.voice_need_provider))
+            return
+        }
+        askBusy = true
+        askAnswerText = ""
+        renderAskPanel()
+        scope.launch {
+            val answer = withContext(Dispatchers.IO) {
+                runCatching {
+                    AiClient.chat(
+                        provider,
+                        "你是中文助手，回答简洁明确，不要客套话。",
+                        q,
+                        maxTokens = 500,
+                        temperature = 0.6
+                    ).trim()
+                }.getOrNull()
+            }
+            askBusy = false
+            if (answer.isNullOrBlank()) {
+                toast(getString(R.string.voice_failed))
+            } else {
+                askAnswerText = answer
+            }
+            renderAskPanel()
+        }
+    }
+
+    // endregion
+
+    // region 手写
+
+    private fun setupHandwritingPanel(b: ViewKeyboardBinding) {
+        val pane = android.widget.FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            visibility = View.GONE
+            setBackgroundColor(pal.surface)
+        }
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        val hint = TextView(this).apply {
+            text = getString(R.string.hw_hint)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextColor(pal.muted)
+            setPadding(dp(12), dp(6), dp(12), dp(2))
+        }
+        val canvas = HandwritingView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(190)
+            ).apply {
+                marginStart = dp(12)
+                marginEnd = dp(12)
+                topMargin = dp(6)
+            }
+            onStrokesChanged = { }
+        }
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(6), dp(8), 0)
+        }
+        buttons.addView(hwButton(getString(R.string.hw_undo)) {
+            canvas.undo()
+        }, btnParams(1f))
+        buttons.addView(hwButton(getString(R.string.hw_clear)) {
+            canvas.clear()
+        }, btnParams(1f))
+        buttons.addView(hwButton(getString(R.string.hw_close)) {
+            toggleHandwriting(false)
+        }, btnParams(1f))
+        buttons.addView(hwButton(getString(R.string.hw_recognize), accent = true) {
+            recognizeHandwriting()
+        }, btnParams(1.6f))
+
+        column.addView(hint)
+        column.addView(canvas)
+        column.addView(buttons)
+        pane.addView(column, android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        ))
+
+        hwPane = pane
+        hwView = canvas
+        val idx = b.kbColumn.indexOfChild(b.keyboardPane)
+        b.kbColumn.addView(pane, if (idx >= 0) idx else b.kbColumn.childCount)
+    }
+
+    /** 面板底部按钮的统一布局参数：等分宽度 + 左右 4dp 间距。 */
+    private fun btnParams(weight: Float = 1f) =
+        LinearLayout.LayoutParams(0, dp(36), weight).apply {
+            marginStart = dp(4)
+            marginEnd = dp(4)
+        }
+
+    private fun hwButton(label: String, accent: Boolean = false, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            gravity = Gravity.CENTER
+            setTextColor(
+                if (accent) pal.onAccent else pal.onSurface
+            )
+            background = if (accent) SkinDrawables.keyAccent(pal) else SkinDrawables.key(pal)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                // 同色按钮靠太近会粘成一块，留 8dp 让边界清楚
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            }
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onClick()
+            }
+        }
+
+    /** 手写按钮要能一眼看出当前在不在手写模式：选中态用强调色胶囊 + 文本「手写中」。 */
+    private fun updateHandwritingButton(active: Boolean) {
+        val btn = hwButton ?: return
+        btn.text = getString(if (active) R.string.hw_entry_active else R.string.hw_entry)
+        btn.setTextColor(
+            if (active) pal.accent else pal.muted
+        )
+        btn.background = if (active) SkinDrawables.hwActive(pal) else null
+    }
+
+    private fun toggleHandwriting(show: Boolean = hwPane?.visibility != View.VISIBLE) {
+        val b = binding ?: return
+        val pane = hwPane ?: return
+        pane.visibility = if (show) View.VISIBLE else View.GONE
+        updateHandwritingButton(show)
+        b.keyboardPane.visibility = if (show) View.GONE else View.VISIBLE
+        if (show) {
+            candidateBar?.visibility = View.GONE
+            hwView?.clear()
+        } else {
+            refreshCandidates()
+        }
+    }
+
+    private fun recognizeHandwriting() {
+        val canvas = hwView ?: return
+        if (hwRecognizing) return
+        if (canvas.isEmpty()) {
+            toast(getString(R.string.hw_empty))
+            return
+        }
+        val ak = Prefs.handwritingAk
+        val sk = Prefs.handwritingSk
+        if (ak.isBlank() || sk.isBlank()) {
+            toast(getString(R.string.hw_need_key))
+            return
+        }
+        hwRecognizing = true
+        toast(getString(R.string.hw_recognizing))
+        val bitmap = canvas.exportBitmap()
+        scope.launch {
+            val result = runCatching { BaiduOcr.recognize(ak, sk, bitmap) }
+            hwRecognizing = false
+            result.onSuccess { text ->
+                if (text.isBlank()) {
+                    toast(getString(R.string.hw_failed, "没识别出文字"))
+                    return@onSuccess
+                }
+                commit(text)
+                canvas.clear()
+                toggleHandwriting(false)
+            }.onFailure { e ->
+                Diag.e("handwriting failed", e)
+                toast(getString(R.string.hw_failed, e.message ?: "未知错误"))
+            }
+        }
     }
 
     // endregion
@@ -1733,7 +2383,7 @@ class AiImeService : InputMethodService() {
         }
         preeditView = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+            setTextColor(pal.muted)
             maxLines = 1
             // 编码通常从左边开始敲，截断时保留右端更贴近当前输入
             ellipsize = TextUtils.TruncateAt.START
@@ -1759,9 +2409,13 @@ class AiImeService : InputMethodService() {
         // 等分 6 份会把整句候选裁成两个字，看着是「今天」，点下去上屏一整句。
         val scroll = android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(candidateRowHeightDp), 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(candidateRowHeightDp)
+            )
         }
         scroll.addView(candidateRow)
+        candidateScroll = scroll
         val rowWrap = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1770,17 +2424,14 @@ class AiImeService : InputMethodService() {
                 dp(candidateRowHeightDp)
             )
         }
-        rowWrap.addView(scroll)
-        candidateScroll = scroll
         val leftBtn = cursorButton("←", -1)
         val rightBtn = cursorButton("→", 1)
         rowWrap.addView(leftBtn)
         rowWrap.addView(rightBtn)
         cursorLeftBtn = leftBtn
         cursorRightBtn = rightBtn
-        val undo = pageButton("↺") { undoLastCommit() }.apply { visibility = View.GONE }
-        rowWrap.addView(undo)
-        undoBtn = undo
+        // 撤销不再挂在候选栏：上屏后没有候选时它会独占一行，
+        // 让候选区看起来「留了一行空白」，改到编辑工具面板里
         prevPageBtn = pageButton("‹") {
             if (RimeEngine.pagePrev()) refreshCandidates(pageTurn = true, forward = false)
         }
@@ -1794,11 +2445,13 @@ class AiImeService : InputMethodService() {
         rowWrap.addView(gridBtn)
         gridBtnRef = gridBtn
         pageRow = rowWrap
+        bar.addView(scroll)
         bar.addView(rowWrap)
         candidateBar = bar
         val idx = b.kbColumn.indexOfChild(b.keyboardPane)
         b.kbColumn.addView(bar, if (idx >= 0) idx else b.kbColumn.childCount)
     }
+
 
     private fun refreshCandidates(pageTurn: Boolean = false, forward: Boolean = true) {
         val bar = candidateBar ?: return
@@ -1821,22 +2474,22 @@ class AiImeService : InputMethodService() {
 
         // 长按删除提示：短暂占用编码行，优先级最高
         if (clearHintPending) {
-            bar.visibility = View.VISIBLE
             updatePageButtons(0, true, hasCandidates = false)
             preedit.text = getString(R.string.hint_long_press_delete)
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
+            layoutCandidateBar(bar, preedit, row)
             return
         }
 
         // 录音 / 识别中：编码行让给语音状态提示
         val vs = voiceStatus
         if (vs != null) {
-            bar.visibility = View.VISIBLE
             updatePageButtons(0, true, hasCandidates = false)
             preedit.text = vs
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
+            layoutCandidateBar(bar, preedit, row)
             return
         }
 
@@ -1870,11 +2523,21 @@ class AiImeService : InputMethodService() {
             val list = comp.candidates
             updatePageButtons(comp.pageNumber, comp.isLastPage, list.isNotEmpty())
             if (list.isEmpty()) {
-                bar.visibility = View.GONE
+                // 非法拼音（比如连打错键）也要把组合串显示出来，否则用户以为键盘没反应
+                preedit.text = if (layout == Prefs.LAYOUT_QWERTY) comp.preedit else ""
+                preedit.visibility = View.VISIBLE
+                row.removeAllViews()
+                layoutCandidateBar(bar, preedit, row)
                 return
             }
-            bar.visibility = View.VISIBLE
-            preedit.text = comp.preedit
+            // 九宫格输入的是数字码，显示 6464 对用户没意义；
+            // 用首个候选反推拼音（数字码吻合才显示），推不出来就留空
+            val code = if (layout != Prefs.LAYOUT_QWERTY) {
+                list.firstOrNull()?.let { PinyinGuess.guess(this, it.text, comp.preedit) }.orEmpty()
+            } else {
+                comp.preedit
+            }
+            preedit.text = code
             preedit.visibility = View.VISIBLE
             row.removeAllViews()
             // 自定义短语优先占位：命中编码就排在最前面，一点即上屏
@@ -1890,29 +2553,51 @@ class AiImeService : InputMethodService() {
             }
             // 还有更多候选时露出「展开」，点开是铺满键盘的网格
             gridBtnRef?.visibility = if (list.size > head.size) View.VISIBLE else View.GONE
+            candidateScroll?.visibility = View.VISIBLE
             if (pageTurn) {
                 // 新一页从头看，再按翻页方向给一点位移，避免硬切
                 candidateScroll?.scrollTo(0, 0)
                 animatePageTurn(row, forward)
             }
+            layoutCandidateBar(bar, preedit, row)
         } else if (predictList.isNotEmpty()) {
             updatePageButtons(0, true, false)
             // 上屏后：显示下文联想
-            bar.visibility = View.VISIBLE
             preedit.visibility = View.GONE
             row.removeAllViews()
             predictList.forEachIndexed { index, word ->
                 row.addView(candidateChip(word, index, isPredict = true))
             }
-        } else if (canUndoNow()) {
-            // 没有候选也没有联想，但有可撤销内容：只留一个撤销键
-            updatePageButtons(0, true, false)
-            bar.visibility = View.VISIBLE
-            preedit.visibility = View.GONE
-            row.removeAllViews()
+            layoutCandidateBar(bar, preedit, row)
         } else {
             updatePageButtons(0, true, false)
-            bar.visibility = View.GONE
+            // 没有候选、没有联想就没东西可显示：整条收起，
+            // 不能只隐藏候选文字，否则会留下空白行
+            preedit.visibility = View.GONE
+            row.removeAllViews()
+            layoutCandidateBar(bar, preedit, row)
+        }
+    }
+
+    /**
+     * 统一决定候选栏的占位：只让真有内容的行参与布局。
+     * 之前只切候选栏整体的显隐，编码行 / 候选行 / 按键行各自为空时仍按固定
+     * 行高占位，上屏后就会看到候选区「空出一行，第二行左侧孤零零一个按钮」。
+     */
+    private fun layoutCandidateBar(bar: LinearLayout, preedit: TextView, row: LinearLayout) {
+        val hasPreedit = preedit.visibility == View.VISIBLE && preedit.text.isNotBlank()
+        val hasCandidates = row.childCount > 0
+        val buttons = pageRow
+        val hasButtons = buttons != null && (0 until buttons.childCount)
+            .any { buttons.getChildAt(it).visibility == View.VISIBLE }
+
+        preedit.visibility = if (hasPreedit) View.VISIBLE else View.GONE
+        candidateScroll?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
+        buttons?.visibility = if (hasButtons) View.VISIBLE else View.GONE
+        bar.visibility = if (hasPreedit || hasCandidates || hasButtons) {
+            View.VISIBLE
+        } else {
+            View.GONE
         }
     }
 
@@ -1938,11 +2623,9 @@ class AiImeService : InputMethodService() {
     private fun updatePageButtons(page: Int, isLastPage: Boolean, hasCandidates: Boolean) {
         prevPageBtn?.visibility = if (hasCandidates && page > 0) View.VISIBLE else View.GONE
         nextPageBtn?.visibility = if (hasCandidates && !isLastPage) View.VISIBLE else View.GONE
-        // 光标键在组合输入时才有意义，和翻页键同进同退
+        // 光标键在组合输入时才有意义
         cursorLeftBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
         cursorRightBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
-        // 撤销键只在上屏后 3 秒内露头，平时不占位
-        undoBtn?.visibility = if (canUndoNow() && !hasCandidates) View.VISIBLE else View.GONE
     }
 
     /** 纠错候选专用 chip：主选项用强调色，保留原文用次要色 */
@@ -1968,7 +2651,7 @@ class AiImeService : InputMethodService() {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
         // 带扩展区回退的字体：生僻字不再显示成空白格
         CjkFont.get(this@AiImeService)?.let { typeface = it }
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+        setTextColor(pal.onSurface)
         gravity = Gravity.CENTER
         maxLines = 1
         setPadding(dp(10), 0, dp(10), 0)
@@ -2031,7 +2714,7 @@ class AiImeService : InputMethodService() {
     private fun pageButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+        setTextColor(pal.muted)
         gravity = Gravity.CENTER
         setPadding(dp(6), 0, dp(6), 0)
         layoutParams = LinearLayout.LayoutParams(dp(28), ViewGroup.LayoutParams.MATCH_PARENT)
@@ -2040,6 +2723,50 @@ class AiImeService : InputMethodService() {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             onClick()
         }
+    }
+
+    /**
+     * 「工具」按钮的一次性引导：第一行按钮太小，光看文字还是猜不到里面有什么，
+     * 所以第一次弹键盘时在按钮下方浮一个气泡点名里面装的东西。
+     * 出现即写标记（不等用户点掉），避免被当成每次都弹的广告。
+     */
+    private fun showToolsHintOnce(b: ViewKeyboardBinding) {
+        if (Prefs.toolsHintSeen) return
+        if (b.toolsHint.visibility == View.VISIBLE) return
+        val anchor = b.btnTools
+        val hostW = b.root.width
+        // 尺寸还没量完就等下一帧：输入法窗口第一次 traversal 比 onCreateInputView 晚，
+        // 直接读 width 常常是 0。最多等 20 帧，之后放弃——不能为了一个气泡拖住打字。
+        if (hostW == 0 || anchor.width == 0) {
+            if (toolsHintTries++ < 20) b.root.post { showToolsHintOnce(b) } else toolsHintTries = 0
+            return
+        }
+        toolsHintTries = 0
+        val hint = b.toolsHint
+        hint.visibility = View.VISIBLE
+        hint.measure(
+            View.MeasureSpec.makeMeasureSpec(hostW, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val w = hint.measuredWidth
+        val margin = dp(8)
+        // 气泡居中在按钮下方；贴边时夹回来，别让圆角被裁
+        val anchorCenter = anchor.left + anchor.width / 2
+        val x = (anchorCenter - w / 2).coerceIn(margin, (hostW - w - margin).coerceAtLeast(margin))
+        hint.translationX = x.toFloat()
+        hint.translationY = (b.actionRow.bottom + dp(2)).toFloat()
+        // 小三角始终指向按钮中心；气泡被挤到边上时三角跟着平移
+        val caretW = dp(10)
+        b.toolsHintCaret.translationX =
+            (anchorCenter - x - caretW / 2 - (w - caretW) / 2).toFloat()
+        Prefs.toolsHintSeen = true
+        Diag.d("tools hint x=$x y=${b.actionRow.bottom} w=$w h=${hint.measuredHeight}")
+        handler.postDelayed({ hideToolsHint(b) }, 6000)
+    }
+
+    private fun hideToolsHint(b: ViewKeyboardBinding) {
+        if (b.toolsHint.visibility != View.VISIBLE) return
+        b.toolsHint.visibility = View.GONE
     }
 
     /** 编辑工具栏：问 AI / 全选 / 复制 / 粘贴 / 清空 */
@@ -2067,12 +2794,16 @@ class AiImeService : InputMethodService() {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
-        val actions = listOf(
+        val actions = mutableListOf<Pair<String, () -> Unit>>(
             getString(R.string.tools_select_all) to { selectAllText() },
             getString(R.string.tools_copy) to { copySelection() },
             getString(R.string.tools_paste) to { pasteFromClipboard() },
             getString(R.string.tools_clear) to { clearAllText() }
         )
+        // 撤销上屏：3 秒内有效，过期就不列出来，免得点了没反应
+        if (canUndoNow()) {
+            actions.add(getString(R.string.tools_undo) to { undoLastCommit() })
+        }
         actions.forEach { (label, action) ->
             row.addView(toolButton(label) {
                 // 先关面板再执行：面板显示期间输入法被视为失焦，
@@ -2085,7 +2816,7 @@ class AiImeService : InputMethodService() {
 
         // AI 改写：作用于选中文字，没选中就作用于整段
         b.panelContent.addView(
-            panelText(getString(R.string.ai_rewrite_title), R.color.muted, 11f)
+            panelText(getString(R.string.ai_rewrite_title), pal.muted, 11f)
                 .apply { setPadding(0, dp(14), 0, dp(6)) }
         )
         val aiRow = LinearLayout(this).apply {
@@ -2596,8 +3327,8 @@ class AiImeService : InputMethodService() {
         text = label
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-        setBackgroundResource(R.drawable.bg_key)
+        setTextColor(pal.onSurface)
+        background = SkinDrawables.key(pal)
         isClickable = true
         layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
             marginStart = dp(4)
@@ -2716,7 +3447,7 @@ class AiImeService : InputMethodService() {
         openPanel(b, getString(R.string.schema_panel_title))
         val list = RimeEngine.schemas()
         if (list.isEmpty()) {
-            b.panelContent.addView(panelText(getString(R.string.schema_panel_empty), R.color.muted, 12f))
+            b.panelContent.addView(panelText(getString(R.string.schema_panel_empty), pal.muted, 12f))
             return
         }
         val current = RimeEngine.currentSchema()
@@ -2729,6 +3460,8 @@ class AiImeService : InputMethodService() {
                 isClickable = true
                 setOnClickListener {
                     RimeEngine.selectSchema(id)
+                    // 方案可能把布局带成全键盘（例如从九宫格切到双拼），立刻跟进
+                    layout = Prefs.keyboardLayout
                     closePanel()
                     renderKeyboard()
                     refreshCandidates()
@@ -2739,17 +3472,14 @@ class AiImeService : InputMethodService() {
                 text = name
                 textSize = 13.5f
                 setTextColor(
-                    ContextCompat.getColor(
-                        this@AiImeService,
-                        if (active) R.color.accent else R.color.on_surface
-                    )
+                    if (active) pal.accent else pal.onSurface
                 )
             })
             row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
             row.addView(TextView(this).apply {
                 text = if (active) "✓" else ""
                 textSize = 12f
-                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.accent))
+                setTextColor(pal.accent)
             })
             b.panelContent.addView(row)
         }
@@ -2772,6 +3502,7 @@ class AiImeService : InputMethodService() {
         b.btnKeyboard.text = getString(
             if (keyboardVisible) R.string.kb_mode_suggest else R.string.kb_mode_keys
         )
+        Diag.d("updateMode keyboardVisible=$keyboardVisible page=$page h=${b.root.height}")
         if (keyboardVisible) renderKeyboard()
         refreshCandidates()
     }
@@ -2791,6 +3522,28 @@ class AiImeService : InputMethodService() {
         }, 450)
     }
 
+    private fun accessibilityOn(): Boolean = ScreenReaderService.isConnected()
+
+    /** 状态栏一行短提示：读什么 + 读完做什么，读不到时直说缺无障碍 */
+    private fun contextBarHint(): String = getString(
+        if (accessibilityOn()) R.string.kb_need_context else R.string.kb_need_accessibility
+    )
+
+    /** 候选区占位：给完整解释 */
+    private fun contextPlaceholderHint(): String = getString(
+        if (accessibilityOn()) R.string.kb_need_context_body else R.string.kb_need_accessibility_body
+    )
+
+    private fun openAccessibilitySettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { toast(getString(R.string.kb_need_accessibility_body)) }
+    }
+
+    /** 没开无障碍时，点状态栏先去开权限；开了才展开已读内容 */
+    private fun openContextOrAccessibility() {
+        if (!accessibilityOn() && ScreenContextStore.current == null) openAccessibilitySettings() else showContextPanel()
+    }
+
     private fun updateContextBar() {
         val b = binding ?: return
         // 没开读屏权限时，顶行直接说明「点这里开启」，比干等上下文有用
@@ -2802,7 +3555,7 @@ class AiImeService : InputMethodService() {
         b.ctxDot.setBackgroundResource(R.drawable.bg_dot)
         val ctx = ScreenContextStore.current
         b.ctxText.text = when {
-            ctx == null -> getString(R.string.kb_need_context)
+            ctx == null -> contextBarHint()
             ctx.lines.isEmpty() -> ctx.appLabel
             else -> "${ctx.appLabel} · ${ctx.lastLine.take(18)}"
         }
@@ -2811,13 +3564,24 @@ class AiImeService : InputMethodService() {
     private fun updateAccountBar() {
         val b = binding ?: return
         val provider = Prefs.activeProvider()
-        b.accText.text = when {
-            provider == null -> getString(R.string.kb_setup_model)
-            !provider.ready -> getString(R.string.kb_setup_model)
+        val body = when {
+            provider == null -> getString(R.string.kb_model_unset)
+            !provider.ready -> getString(R.string.kb_model_unset)
             else -> {
                 val balance = AccountCache.get(provider.id)?.balanceText
                 if (balance.isNullOrBlank()) provider.name else "${provider.name} $balance"
             }
+        }
+        // 前缀只淡化颜色，字号与模型名一致
+        val prefix = getString(R.string.kb_model_prefix)
+        b.accText.text = android.text.SpannableStringBuilder().apply {
+            append(prefix)
+            val end = length
+            append(body)
+            setSpan(
+                android.text.style.ForegroundColorSpan(pal.muted), 0, end,
+                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
         }
         b.accText.typeface = if (provider == null || !provider.ready) {
             android.graphics.Typeface.DEFAULT_BOLD
@@ -2894,21 +3658,34 @@ class AiImeService : InputMethodService() {
         val ctx = ScreenContextStore.current
         openPanel(b, getString(R.string.kb_context_title))
         if (ctx == null) {
-            b.panelContent.addView(panelText(getString(R.string.kb_context_empty), R.color.muted, 12f))
+            if (!accessibilityOn()) {
+                b.panelContent.addView(
+                    panelText(getString(R.string.kb_context_no_acc), pal.accent, 12.5f).apply {
+                        setPadding(0, dp(4), 0, dp(8))
+                        setOnClickListener { openAccessibilitySettings() }
+                    }
+                )
+            } else {
+                b.panelContent.addView(panelText(getString(R.string.kb_context_idle), pal.muted, 12f))
+            }
+            b.panelContent.addView(
+                panelText(getString(R.string.kb_context_note), pal.muted, 11f)
+                    .apply { setPadding(0, dp(12), 0, 0) }
+            )
             return
         }
         b.panelContent.addView(
-            panelText("${ctx.appLabel} · ${ctx.lines.size} 行 · ${ctx.packageName}", R.color.muted, 11f)
+            panelText("${ctx.appLabel} · ${ctx.lines.size} 行 · ${ctx.packageName}", pal.muted, 11f)
                 .apply { setPadding(0, 0, 0, dp(6)) }
         )
         ctx.lines.forEach { line ->
             b.panelContent.addView(
-                panelText(line, R.color.on_surface, 12.5f)
+                panelText(line, pal.onSurface, 12.5f)
                     .apply { setPadding(0, dp(5), 0, dp(5)) }
             )
         }
         b.panelContent.addView(
-            panelText(getString(R.string.kb_context_note), R.color.muted, 11f)
+            panelText(getString(R.string.kb_context_note), pal.muted, 11f)
                 .apply { setPadding(0, dp(12), 0, 0) }
         )
     }
@@ -2918,7 +3695,7 @@ class AiImeService : InputMethodService() {
         openPanel(b, getString(R.string.account_section))
         val providers = Prefs.providers()
         if (providers.isEmpty()) {
-            b.panelContent.addView(panelText(getString(R.string.account_empty), R.color.muted, 12f))
+            b.panelContent.addView(panelText(getString(R.string.account_empty), pal.muted, 12f))
             return
         }
         providers.forEach { provider ->
@@ -2941,12 +3718,12 @@ class AiImeService : InputMethodService() {
             row.addView(TextView(this).apply {
                 text = provider.name
                 textSize = 13.5f
-                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
+                setTextColor(pal.onSurface)
             })
             row.addView(TextView(this).apply {
                 text = provider.type.label
                 textSize = 10f
-                setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
+                setTextColor(pal.muted)
                 setPadding(dp(8), 0, 0, 0)
             })
             row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -2957,15 +3734,15 @@ class AiImeService : InputMethodService() {
                     else -> ""
                 }
                 textSize = 11f
-                setTextColor(ContextCompat.getColor(this@AiImeService, if (active) R.color.success else R.color.muted))
+                setTextColor(if (active) pal.success else pal.muted)
             })
             b.panelContent.addView(row)
             b.panelContent.addView(View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                setBackgroundColor(ContextCompat.getColor(this@AiImeService, R.color.stroke))
+                setBackgroundColor(pal.stroke)
             })
         }
-        b.panelContent.addView(panelText(getString(R.string.account_manage), R.color.accent, 12.5f).apply {
+        b.panelContent.addView(panelText(getString(R.string.account_manage), pal.accent, 12.5f).apply {
             setPadding(0, dp(14), 0, dp(10))
             isClickable = true
             setOnClickListener {
@@ -2985,10 +3762,10 @@ class AiImeService : InputMethodService() {
         binding?.panel?.visibility = View.GONE
     }
 
-    private fun panelText(text: String, colorRes: Int, size: Float): TextView = TextView(this).apply {
+    private fun panelText(text: String, color: Int, size: Float): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        setTextColor(ContextCompat.getColor(this@AiImeService, colorRes))
+        setTextColor(color)
         setLineSpacing(dp(2).toFloat(), 1f)
     }
 

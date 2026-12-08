@@ -20,8 +20,9 @@ object Prefs {
     // AI 服务商迁移版本。与 Rime 的 schema 键分开，避免语义串台。
     private const val KEY_AI_SCHEMA = "ai_schema_version"
 
-    /** 2：引入「默认 AI + 试用通道」，服务商从 3 家扩到全量目录 */
-    private const val AI_SCHEMA = 2
+    /** 2：引入「默认 AI + 试用通道」，服务商从 3 家扩到全量目录
+     *  3：术语表统一，账号默认名「试用通道」→「试用 AI」 */
+    private const val AI_SCHEMA = 3
 
     const val ID_BUILTIN = "builtin"
     const val ID_TRIAL = "trial"
@@ -32,11 +33,24 @@ object Prefs {
     private const val KEY_RIME_SCHEMA = "rime_schema"
     private const val KEY_RIME_ASSETS = "rime_assets_version"
     private const val KEY_SELFTEST = "rime_selftest_done"
+    private const val KEY_LAYOUT = "keyboard_layout"
+    private const val KEY_OCR_AK = "handwriting_ak"
+    private const val KEY_OCR_SK = "handwriting_sk"
+    private const val KEY_SCHEMA_BEFORE_T9 = "schema_before_t9"
+    private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_SKIN_ID = "skin_id"
+
+    const val THEME_AUTO = "auto"
+    const val THEME_LIGHT = "light"
+    const val THEME_DARK = "dark"
 
     val TONES = listOf("自然", "简洁", "热情", "幽默")
     val COUNTS = listOf(2, 3, 4)
 
     const val DEFAULT_SCHEMA = "luna_pinyin"
+    const val LAYOUT_QWERTY = "qwerty"
+    const val LAYOUT_T9 = "t9"
+    const val LAYOUT_T9_WUBI = "t9_wubi"
 
     private lateinit var sp: SharedPreferences
 
@@ -56,10 +70,17 @@ object Prefs {
 
         // 早期版本给 WorkBuddy 预置了一个不存在的接口地址，清掉避免误导
         val fixed = list.map { p ->
-            if (p.type == ProviderType.WORKBUDDY && p.baseUrl.contains("api.workbuddy.ai")) {
+            var np = p
+            if (np.type == ProviderType.WORKBUDDY && np.baseUrl.contains("api.workbuddy.ai")) {
                 changed = true
-                p.copy(baseUrl = "", model = "")
-            } else p
+                np = np.copy(baseUrl = "", model = "")
+            }
+            // 旧默认名跟着术语表改名；用户自己改过的名字不动
+            if (np.type == ProviderType.TRIAL && np.name == "试用通道") {
+                changed = true
+                np = np.copy(name = ProviderType.TRIAL.defaultName)
+            }
+            np
         }
         list.clear()
         list.addAll(fixed)
@@ -238,8 +259,56 @@ object Prefs {
         get() = sp.getInt(KEY_RIME_ASSETS, 0)
         set(v) = sp.edit().putInt(KEY_RIME_ASSETS, v).apply()
 
+    /** 明暗模式：auto（跟随系统）/ light / dark。 */
+    var themeMode: String
+        get() = sp.getString(KEY_THEME_MODE, THEME_AUTO) ?: THEME_AUTO
+        set(v) = sp.edit().putString(KEY_THEME_MODE, v).apply()
+
+    /** 键盘皮肤 id，见 Skins.ALL；老用户默认 default，视觉与升级前一致。 */
+    var skinId: String
+        get() = sp.getString(KEY_SKIN_ID, "default") ?: "default"
+        set(v) = sp.edit().putString(KEY_SKIN_ID, v).apply()
+
+    /** 键盘布局：qwerty / t9（拼音九宫格）/ t9_wubi（五笔九宫格）。 */
+    var keyboardLayout: String
+        get() = sp.getString(KEY_LAYOUT, LAYOUT_QWERTY) ?: LAYOUT_QWERTY
+        set(v) = sp.edit().putString(KEY_LAYOUT, v).apply()
+
+    /** 切到九宫格前的全键盘方案，切回来时恢复。 */
+    var schemaBeforeT9: String
+        get() = sp.getString(KEY_SCHEMA_BEFORE_T9, DEFAULT_SCHEMA) ?: DEFAULT_SCHEMA
+        set(v) = sp.edit().putString(KEY_SCHEMA_BEFORE_T9, v).apply()
+
+    /** 百度手写识别 API Key / Secret Key。 */
+    var handwritingAk: String
+        get() = sp.getString(KEY_OCR_AK, "") ?: ""
+        set(v) = sp.edit().putString(KEY_OCR_AK, v).apply()
+
+    var handwritingSk: String
+        get() = sp.getString(KEY_OCR_SK, "") ?: ""
+        set(v) = sp.edit().putString(KEY_OCR_SK, v).apply()
+
     /** debug 自测只跑一次，避免每次启动都改动用户方案与词频。 */
     var rimeSelfTestDone: Boolean
         get() = sp.getBoolean(KEY_SELFTEST, false)
         set(v) = sp.edit().putBoolean(KEY_SELFTEST, v).apply()
+
+    // region 版本更新
+
+    /** 上次检查更新的时间戳，用来做节流（默认 12 小时一次）。 */
+    var updateLastCheck: Long
+        get() = sp.getLong("update_last_check", 0L)
+        set(v) = sp.edit().putLong("update_last_check", v).apply()
+
+    /** 「工具」入口的引导气泡只弹一次；弹过就置 true，之后不再打扰。 */
+    var toolsHintSeen: Boolean
+        get() = sp.getBoolean("tools_hint_seen", false)
+        set(v) = sp.edit().putBoolean("tools_hint_seen", v).apply()
+
+    /** 用户点了「稍后再说」的版本号，同一版本不再反复弹窗。 */
+    var updateSkippedVersion: String
+        get() = sp.getString("update_skipped_version", "") ?: ""
+        set(v) = sp.edit().putString("update_skipped_version", v).apply()
+
+    // endregion
 }

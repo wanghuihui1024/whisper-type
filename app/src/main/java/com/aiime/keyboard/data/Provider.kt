@@ -19,6 +19,11 @@ enum class VendorGroup(val label: String) {
  * - [free] 表示该服务商有长期免费额度或免费模型
  * - [price] 只做量级提示，真实价格以官网为准
  * - [keyOptional] 表示可以不带 Key 直接调（公共试用通道）
+ * - [site] 官网 / 控制台首页：注册、充值、买套餐都从这里进
+ * - [keyPage] API Key 管理页，比首页少点两下；深链改版失效时自动回退到 [site]
+ *
+ * 新人最常见的卡点是「不知道去哪注册」，所以界面上必须给出可点的官网入口，
+ * 而不是让用户自己搜。链接写死在枚举里，改版时只改这一处。
  */
 enum class ProviderType(
     val label: String,
@@ -32,11 +37,15 @@ enum class ProviderType(
     val free: Boolean = false,
     val price: String = "",
     val keyOptional: Boolean = false,
+    /** 官网 / 控制台首页（注册、充值入口），空串表示不展示链接 */
+    val site: String = "",
+    /** API Key 管理页，空串时回退到 [site] */
+    val keyPage: String = "",
     /** 语音识别模型名；空表示这家不提供 ASR（走兜底默认） */
     val defaultAsrModel: String = ""
 ) {
     BUILTIN(
-        label = "默认模型（内置）",
+        label = "内置通道",
         defaultName = "默认 AI",
         defaultBase = BuildConfig.AI_BUILTIN_BASE.ifBlank { "https://open.bigmodel.cn/api/paas/v4" },
         defaultModel = BuildConfig.AI_BUILTIN_MODEL.ifBlank { "glm-4-flash" },
@@ -44,11 +53,13 @@ enum class ProviderType(
         hint = "装好即可用的内置通道，由开发者统一提供额度。\n如果你自己部署了转发代理，把地址填这里即可。",
         group = VendorGroup.BUILTIN,
         free = true,
-        price = "内置额度"
+        price = "内置额度",
+        site = "https://open.bigmodel.cn/",
+        keyPage = "https://open.bigmodel.cn/usercenter/apikeys"
     ),
     TRIAL(
         label = "公共试用通道",
-        defaultName = "试用通道",
+        defaultName = "试用 AI",
         defaultBase = "https://text.pollinations.ai/openai",
         defaultModel = "openai",
         balancePath = null,
@@ -56,7 +67,8 @@ enum class ProviderType(
         group = VendorGroup.BUILTIN,
         free = true,
         price = "免费 · 限速",
-        keyOptional = true
+        keyOptional = true,
+        site = "https://pollinations.ai/"
     ),
     ZHIPU(
         label = "智谱 GLM",
@@ -68,6 +80,8 @@ enum class ProviderType(
         group = VendorGroup.CN,
         free = true,
         price = "Flash 档 0 元",
+        site = "https://open.bigmodel.cn/",
+        keyPage = "https://open.bigmodel.cn/usercenter/apikeys",
         defaultAsrModel = "glm-asr-2512"
     ),
     DEEPSEEK(
@@ -78,7 +92,9 @@ enum class ProviderType(
         balancePath = "/user/balance",
         hint = "Base URL 到域名即可，自带余额查询接口（/user/balance）。\n输入约 ¥1~2 / 百万 token，性价比高。",
         group = VendorGroup.CN,
-        price = "¥1~8 / 百万 token"
+        price = "¥1~8 / 百万 token",
+        site = "https://platform.deepseek.com/",
+        keyPage = "https://platform.deepseek.com/api_keys"
     ),
     DOUBAO(
         label = "豆包 · 火山方舟",
@@ -88,7 +104,9 @@ enum class ProviderType(
         balancePath = null,
         hint = "模型可填接入点 ID（ep-xxxxxxxx），需先在方舟控制台开通。\nflash 档约 ¥0.15 / 百万 token，是最便宜的一档。",
         group = VendorGroup.CN,
-        price = "flash 档 ¥0.15 起"
+        price = "flash 档 ¥0.15 起",
+        site = "https://console.volcengine.com/ark",
+        keyPage = "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey"
     ),
     QWEN(
         label = "通义千问 · 百炼",
@@ -99,7 +117,9 @@ enum class ProviderType(
         hint = "阿里云百炼兼容模式地址，新用户各模型送 100 万 token。\n模型名可换 qwen-plus / qwen-max 等。",
         group = VendorGroup.CN,
         free = true,
-        price = "flash 档 ¥0.8 起"
+        price = "flash 档 ¥0.8 起",
+        site = "https://bailian.console.aliyun.com/",
+        keyPage = "https://bailian.console.aliyun.com/"
     ),
     KIMI(
         label = "Kimi · 月之暗面",
@@ -109,7 +129,9 @@ enum class ProviderType(
         balancePath = null,
         hint = "长上下文见长，日常回消息用 8k 档即可。\n模型名请按控制台「模型列表」填写。",
         group = VendorGroup.CN,
-        price = "¥4~13 / 百万 token"
+        price = "¥4~13 / 百万 token",
+        site = "https://platform.moonshot.cn/",
+        keyPage = "https://platform.moonshot.cn/console/api-keys"
     ),
     MINIMAX(
         label = "MiniMax",
@@ -119,7 +141,9 @@ enum class ProviderType(
         balancePath = null,
         hint = "对新用户有赠送额度，长上下文能力不错。",
         group = VendorGroup.CN,
-        price = "¥1~4 / 百万 token"
+        price = "¥1~4 / 百万 token",
+        site = "https://platform.minimaxi.com/",
+        keyPage = "https://platform.minimaxi.com/user-center/basic-information/interface-key"
     ),
     HUNYUAN(
         label = "腾讯混元",
@@ -129,7 +153,9 @@ enum class ProviderType(
         balancePath = null,
         hint = "腾讯云控制台开通后可用，适合已经在用腾讯云的开发者。",
         group = VendorGroup.CN,
-        price = "¥5~20 / 百万 token"
+        price = "¥5~20 / 百万 token",
+        site = "https://console.cloud.tencent.com/hunyuan",
+        keyPage = "https://console.cloud.tencent.com/hunyuan/api-key"
     ),
     QIANFAN(
         label = "文心 · 百度千帆",
@@ -140,7 +166,9 @@ enum class ProviderType(
         hint = "ERNIE-Speed 档永久免费、QPS 50，适合高频轻量调用。",
         group = VendorGroup.CN,
         free = true,
-        price = "Speed 档免费"
+        price = "Speed 档免费",
+        site = "https://console.bce.baidu.com/qianfan/overview",
+        keyPage = "https://console.bce.baidu.com/iam/#/iam/apikey/list"
     ),
     SPARK(
         label = "讯飞星火",
@@ -151,7 +179,9 @@ enum class ProviderType(
         hint = "Spark Lite 永久免费，但 QPS 只有 2，别拿来刷量。",
         group = VendorGroup.CN,
         free = true,
-        price = "Lite 档免费"
+        price = "Lite 档免费",
+        site = "https://console.xfyun.cn/",
+        keyPage = "https://console.xfyun.cn/services/bmx1"
     ),
     STEPFUN(
         label = "阶跃星辰 Step",
@@ -161,7 +191,9 @@ enum class ProviderType(
         balancePath = null,
         hint = "多模态见长，纯文本回复也可以用。",
         group = VendorGroup.CN,
-        price = "按量计费"
+        price = "按量计费",
+        site = "https://platform.stepfun.com/",
+        keyPage = "https://platform.stepfun.com/interface-key"
     ),
     SILICON(
         label = "硅基流动 SiliconFlow",
@@ -173,6 +205,8 @@ enum class ProviderType(
         group = VendorGroup.AGGREGATE,
         free = true,
         price = "部分模型 0 元",
+        site = "https://cloud.siliconflow.cn/",
+        keyPage = "https://cloud.siliconflow.cn/account/ak",
         defaultAsrModel = "TeleAI/TeleSpeechASR"
     ),
     MODELSCOPE(
@@ -184,7 +218,9 @@ enum class ProviderType(
         hint = "阿里达摩院社区，每天 2000 次免费调用，需绑定实名阿里云账号。",
         group = VendorGroup.AGGREGATE,
         free = true,
-        price = "2000 次 / 天"
+        price = "2000 次 / 天",
+        site = "https://modelscope.cn/",
+        keyPage = "https://modelscope.cn/my/myaccesstoken"
     ),
     OPENROUTER(
         label = "OpenRouter",
@@ -195,7 +231,9 @@ enum class ProviderType(
         hint = "一个 Key 调全网模型，模型名带 :free 后缀的免费。国内直连较慢。",
         group = VendorGroup.GLOBAL,
         free = true,
-        price = "有免费模型"
+        price = "有免费模型",
+        site = "https://openrouter.ai/",
+        keyPage = "https://openrouter.ai/settings/keys"
     ),
     GROQ(
         label = "Groq",
@@ -206,7 +244,9 @@ enum class ProviderType(
         hint = "推理速度极快（500+ token/s），首字延迟最低；国内需代理。",
         group = VendorGroup.GLOBAL,
         free = true,
-        price = "免费层 1000 次 / 天"
+        price = "免费层 1000 次 / 天",
+        site = "https://console.groq.com/",
+        keyPage = "https://console.groq.com/keys"
     ),
     OPENAI(
         label = "OpenAI",
@@ -216,7 +256,9 @@ enum class ProviderType(
         balancePath = null,
         hint = "官方接口，国内无法直连，需自备代理。",
         group = VendorGroup.GLOBAL,
-        price = "$0.15 起 / 百万 token"
+        price = "$0.15 起 / 百万 token",
+        site = "https://platform.openai.com/",
+        keyPage = "https://platform.openai.com/api-keys"
     ),
     GEMINI(
         label = "Google Gemini",
@@ -227,7 +269,9 @@ enum class ProviderType(
         hint = "Google 的 OpenAI 兼容层，有免费层，国内需代理。",
         group = VendorGroup.GLOBAL,
         free = true,
-        price = "有免费层"
+        price = "有免费层",
+        site = "https://aistudio.google.com/",
+        keyPage = "https://aistudio.google.com/apikey"
     ),
     OLLAMA(
         label = "本地 Ollama",
@@ -236,7 +280,9 @@ enum class ProviderType(
         defaultModel = "qwen2.5:7b",
         balancePath = null,
         hint = "手机端基本跑不动，适合把 Ollama 跑在电脑上、局域网反代给手机。\nKey 随便填一个非空值即可。",
-        group = VendorGroup.AGGREGATE
+        group = VendorGroup.AGGREGATE,
+        site = "https://ollama.com/",
+        keyPage = "https://ollama.com/search"
     ),
     WORKBUDDY(
         label = "WorkBuddy",
@@ -256,6 +302,13 @@ enum class ProviderType(
         hint = "任何兼容 /chat/completions 的服务：中转站、自建代理、局域网服务。",
         group = VendorGroup.CUSTOM
     );
+
+    /** 点「获取 Key」时打开的地址：优先直达 Key 管理页，没有就回官网首页。 */
+    val linkUrl: String get() = keyPage.ifBlank { site }
+
+    /** 去掉协议头的域名，用于说明文案（bigmodel.cn 比完整 URL 更好读）。 */
+    val siteHost: String
+        get() = site.removePrefix("https://").removePrefix("http://").trimEnd('/')
 
     companion object {
         fun of(name: String?): ProviderType =

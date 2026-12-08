@@ -19,9 +19,11 @@ object RimeEngine {
 
     enum class State { IDLE, PREPARING, READY, FAILED }
 
-    /** 15：高频品牌词权重提升（压过单字组句），随 assets 重新解压 */
-    // 递增即触发已安装设备重新拷贝 assets（本次：page_size 6 -> 30）
-    private const val ASSET_VERSION = 20
+    /**
+     * 22：本地换 rime-ice 大词库（page_size 6 -> 30、生僻字表、9键/双拼 schema），
+     * 合并远程补的儿化词后一并触发已安装设备重新拷贝 assets。
+     */
+    private const val ASSET_VERSION = 22
     private const val SCHEMA_VERSION = "1.0.0"
 
     @Volatile
@@ -147,7 +149,9 @@ object RimeEngine {
         val preedit: String,
         val candidates: List<Candidate>,
         val pageNumber: Int,
-        val isLastPage: Boolean
+        val isLastPage: Boolean,
+        /** 每页候选数（schema 的 menu/page_size），展开成多行时用来换算绝对下标 */
+        val pageSize: Int = 6
     )
 
     fun composition(): Composition? {
@@ -162,10 +166,11 @@ object RimeEngine {
         val menu = ctx.menu
         val pageNumber = menu?.pageNumber ?: 0
         val isLastPage = menu?.isLastPage ?: true
+        val pageSize = menu?.pageSize?.takeIf { it > 0 } ?: 6
         @Suppress("SENSELESS_COMPARISON")
         val raw = menu?.candidates
         if (raw == null) {
-            return Composition("", emptyList(), pageNumber, isLastPage)
+            return Composition("", emptyList(), pageNumber, isLastPage, pageSize)
         }
         val preedit = if (comp.length > 0) comp.preedit.orEmpty() else ""
         // 候选数组按页大小定长分配，末页剩余位置是空串。只滤 null 会留下这些空槽，
@@ -184,7 +189,7 @@ object RimeEngine {
                 else -> Candidate(text, item.comment.orEmpty(), idx)
             }
         }
-        return Composition(preedit, list, pageNumber, isLastPage)
+        return Composition(preedit, list, pageNumber, isLastPage, pageSize)
     }
 
     /** 注意：getRimeCandidates 的 startIndex 是整张菜单的绝对下标，传 0 永远是第一页。
@@ -218,6 +223,26 @@ object RimeEngine {
     fun selectOnPage(index: Int): Boolean {
         if (!isReady) return false
         return runCatching { Rime.selectRimeCandidateOnCurrentPage(index) }.getOrDefault(false)
+    }
+
+    /** 当前页号（0 起）。展开多行候选时用来算绝对下标落在哪一页。 */
+    fun currentPage(): Int {
+        if (!isReady) return 0
+        return runCatching {
+            @Suppress("SENSELESS_COMPARISON")
+            val menu = Rime.getRimeContext()?.menu
+            menu?.pageNumber ?: 0
+        }.getOrDefault(0)
+    }
+
+    /** 从整张菜单的任意位置取候选：startIndex 是绝对下标，不是页内下标。 */
+    fun candidatesFrom(startIndex: Int, limit: Int): List<Candidate> {
+        if (!isReady) return emptyList()
+        return runCatching {
+            @Suppress("SENSELESS_COMPARISON")
+            val arr = Rime.getRimeCandidates(startIndex, limit) ?: return emptyList()
+            arr.filterNotNull().map { Candidate(it.text.orEmpty(), it.comment.orEmpty()) }
+        }.getOrDefault(emptyList())
     }
 
     fun pageNext(): Boolean = runCatching { Rime.changeRimeCandidatePage(false) }.getOrDefault(false)
@@ -254,8 +279,14 @@ object RimeEngine {
     fun selectSchema(id: String): Boolean {
         if (!isReady) return false
         val ok = runCatching { Rime.selectRimeSchema(id) }.getOrDefault(false)
+        Diag.d("selectSchema $id ok=$ok layout=${Prefs.keyboardLayout}")
         if (ok) {
             Prefs.rimeSchema = id
+            // 选了非九宫格方案，说明用户要的是全键盘能力（双拼等没有九键变体），
+            // 布局跟着退回全键盘，否则 onStartInputView 里的 applyLayoutSchema 会把他选的方案顶掉
+            if (!id.startsWith("t9") && Prefs.keyboardLayout != Prefs.LAYOUT_QWERTY) {
+                Prefs.keyboardLayout = Prefs.LAYOUT_QWERTY
+            }
             Rime.setRimeOption("ascii_mode", !Prefs.chineseMode)
         }
         return ok

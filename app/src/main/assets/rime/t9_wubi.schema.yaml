@@ -1,0 +1,73 @@
+schema:
+  schema_id: t9_wubi
+  name: "9键五笔"
+  version: '0.21'
+  author:
+  - 發明人 王永民先生
+  description: '五筆字型86版
+
+    碼表源自 ibus-table
+
+    敲 z 鍵進入拼音反查
+
+    '
+switches:
+- name: ascii_mode
+  reset: 0
+  states:
+  - 中文
+  - 西文
+- name: full_shape
+  states:
+  - 半角
+  - 全角
+- name: extended_charset
+  states:
+  - 常用
+  - 增廣
+- name: ascii_punct
+  states:
+  - 。，
+  - ．，
+engine:
+  processors:
+  - ascii_composer
+  - recognizer
+  - key_binder
+  - speller
+  - punctuator
+  - selector
+  - navigator
+  - express_editor
+  segmentors:
+  - ascii_segmentor
+  - matcher
+  - abc_segmentor
+  - punct_segmentor
+  - fallback_segmentor
+  translators:
+  - punct_translator
+  - table_translator
+speller:
+  alphabet: '23456789'
+  delimiter: ' ;'
+  algebra:
+  - xlit/abcdefghijklmnopqrstuvwxyz/22233344455566677778889999/
+translator:
+  dictionary: wubi86
+  prism: t9_wubi
+  enable_charset_filter: true
+  enable_sentence: true
+  enable_encoder: true
+  encode_commit_history: true
+  max_phrase_length: 4
+  disable_user_dict_for_patterns:
+  - ^z.*$
+punctuator:
+  import_preset: symbols
+key_binder:
+  import_preset: default
+recognizer:
+  import_preset: default
+  patterns:
+    punct: ^/([0-9]0?|[A-Za-z]+)$

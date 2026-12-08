@@ -1,0 +1,34 @@
+package com.aiime.keyboard
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.aiime.keyboard.ime.AiImeService
+
+/** 仅 debug 包：用 adb broadcast 驱动键盘，避免盲点坐标（部分机型拦触摸注入）。 */
+class DebugPanelsReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_HANDWRITING -> AiImeService.instance?.debugToggleHandwriting()
+            ACTION_TOOLS -> AiImeService.instance?.debugOpenTools()
+            ACTION_ASK -> AiImeService.instance?.debugOpenAsk()
+            ACTION_TYPE -> AiImeService.instance?.debugType(
+                intent.getStringExtra("keys").orEmpty()
+            )
+            ACTION_PICK -> AiImeService.instance?.debugPick(intent.getIntExtra("index", 0))
+            ACTION_EXPAND -> AiImeService.instance?.debugToggleExpand()
+            ACTION_DUMP -> AiImeService.instance?.debugDumpBar()
+        }
+        Diag.d("debug broadcast ${intent.action} svc=${AiImeService.instance != null}")
+    }
+
+    companion object {
+        const val ACTION_HANDWRITING = "com.aiime.keyboard.DEBUG_HANDWRITING"
+        const val ACTION_TOOLS = "com.aiime.keyboard.DEBUG_TOOLS"
+        const val ACTION_ASK = "com.aiime.keyboard.DEBUG_ASK"
+        const val ACTION_TYPE = "com.aiime.keyboard.DEBUG_TYPE"
+        const val ACTION_PICK = "com.aiime.keyboard.DEBUG_PICK"
+        const val ACTION_DUMP = "com.aiime.keyboard.DEBUG_DUMP"
+        const val ACTION_EXPAND = "com.aiime.keyboard.DEBUG_EXPAND"
+    }
+}
