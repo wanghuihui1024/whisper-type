@@ -16,112 +16,143 @@
             android:layout_height="1dp"
             android:background="@color/stroke" />
 
-        <!-- 顶部状态：读到的应用 + 当前账号 -->
+        <!--
+          顶部状态改成两行：
+          第一行 = 「读到的应用 · 内容」提示，独占整行（原来被按钮挤到只剩 7 字就省略号）；
+          第二行 = 当前账号 + 语音/手写/设置/⋯/键盘/收起。
+        -->
         <LinearLayout
+            android:id="@+id/statusBar"
             android:layout_width="match_parent"
-            android:layout_height="32dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="8dp">
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-            <View
-                android:id="@+id/ctxDot"
-                android:layout_width="5dp"
-                android:layout_height="5dp"
-                android:background="@drawable/bg_dot" />
-
-            <TextView
-                android:id="@+id/ctxText"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="7dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/kb_need_context"
-                android:textColor="@color/muted"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/accText"
-                android:layout_width="wrap_content"
+            <!-- 第一行：提示文字，24dp，够放 13sp 的字且不浪费高度 -->
+            <LinearLayout
+                android:id="@+id/hintRow"
+                android:layout_width="match_parent"
                 android:layout_height="24dp"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:text="@string/kb_account"
-                android:textColor="@color/accent"
-                android:textSize="13sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp">
 
-            <ImageView
-                android:id="@+id/btnVoice"
-                android:layout_width="28dp"
-                android:layout_height="24dp"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp"
-                android:contentDescription="@string/kb_voice"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_mic" />
+                <View
+                    android:id="@+id/ctxDot"
+                    android:layout_width="5dp"
+                    android:layout_height="5dp"
+                    android:background="@drawable/bg_dot" />
 
-            <TextView
-                android:id="@+id/btnHandwriting"
-                android:layout_width="wrap_content"
-                android:layout_height="24dp"
-                android:layout_marginEnd="6dp"
-                android:gravity="center"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
-                android:text="@string/hw_entry"
-                android:textColor="@color/muted"
-                android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/ctxText"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="7dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/kb_need_context"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
 
-            <ImageView
-                android:id="@+id/btnSettings"
-                android:layout_width="28dp"
-                android:layout_height="24dp"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp"
-                android:layout_marginEnd="2dp"
-                android:contentDescription="@string/kb_settings"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_settings" />
+            <!-- 第二行：账号在左，功能按钮靠右，按钮等高铁定，不再被提示文字挤压 -->
+            <LinearLayout
+                android:id="@+id/actionRow"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="8dp">
 
-            <TextView
-                android:id="@+id/btnTools"
-                android:layout_width="26dp"
-                android:layout_height="24dp"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:contentDescription="@string/kb_tools"
-                android:text="⋯"
-                android:textColor="@color/muted"
-                android:textSize="16sp" />
+                <TextView
+                    android:id="@+id/accText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="24dp"
+                    android:ellipsize="end"
+                    android:gravity="start|center_vertical"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:maxWidth="110dp"
+                    android:paddingEnd="8dp"
+                    android:text="@string/kb_account"
+                    android:textColor="@color/accent"
+                    android:textSize="13sp" />
 
-            <TextView
-                android:id="@+id/btnKeyboard"
-                android:layout_width="wrap_content"
-                android:layout_height="24dp"
-                android:background="@drawable/bg_pill_soft"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:paddingStart="9dp"
-                android:paddingEnd="9dp"
-                android:layout_marginEnd="4dp"
-                android:text="@string/kb_mode_keys"
-                android:textColor="@color/accent"
-                android:textSize="13sp" />
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
 
-            <ImageView
-                android:id="@+id/btnHide"
-                android:layout_width="28dp"
-                android:layout_height="24dp"
-                android:paddingStart="4dp"
-                android:paddingEnd="6dp"
-                android:contentDescription="@string/kb_close"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_chevron_down" />
+                <ImageView
+                    android:id="@+id/btnVoice"
+                    android:layout_width="28dp"
+                    android:layout_height="26dp"
+                    android:contentDescription="@string/kb_voice"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_mic" />
+
+                <TextView
+                    android:id="@+id/btnHandwriting"
+                    android:layout_width="wrap_content"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="6dp"
+                    android:gravity="center"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="@string/hw_entry"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
+
+                <ImageView
+                    android:id="@+id/btnSettings"
+                    android:layout_width="28dp"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="2dp"
+                    android:contentDescription="@string/kb_settings"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_settings" />
+
+                <TextView
+                    android:id="@+id/btnTools"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:contentDescription="@string/kb_tools"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="⋯"
+                    android:textColor="@color/muted"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/btnKeyboard"
+                    android:layout_width="wrap_content"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/bg_pill_soft"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
+                    android:text="@string/kb_mode_keys"
+                    android:textColor="@color/accent"
+                    android:textSize="13sp" />
+
+                <ImageView
+                    android:id="@+id/btnHide"
+                    android:layout_width="28dp"
+                    android:layout_height="26dp"
+                    android:contentDescription="@string/kb_close"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_chevron_down" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout
