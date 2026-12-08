@@ -1,5 +1,6 @@
 package com.aiime.keyboard.theme
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
@@ -28,9 +29,31 @@ object SkinManager {
 
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
 
+    /**
+     * 系统深浅色缓存。系统设置里切换「浅色 / 深色」时，
+     * 运行中的进程不一定重建，靠 ComponentCallbacks 收到配置变更后再通知键盘重绘。
+     */
+    private var systemDarkCache = false
+
+    private val systemWatcher = object : ComponentCallbacks2 {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            val dark = isDarkConfig(newConfig)
+            if (dark == systemDarkCache) return
+            systemDarkCache = dark
+            // 只有「跟随系统」才需要跟着变；显式选了白天/夜间时用户的选择优先
+            if (mode() == MODE_AUTO) notifyChanged()
+        }
+
+        override fun onLowMemory() = Unit
+
+        override fun onTrimMemory(level: Int) = Unit
+    }
+
     fun init(context: Context) {
         appContext = context.applicationContext
         density = context.resources.displayMetrics.density
+        systemDarkCache = readSystemDark()
+        runCatching { appContext?.registerComponentCallbacks(systemWatcher) }
         applyAppNightMode()
     }
 
@@ -48,6 +71,8 @@ object SkinManager {
         }
         if (next == mode()) return
         Prefs.themeMode = next
+        // 切回「跟随系统」时先对齐一次系统状态，避免拿到切走前的旧值
+        systemDarkCache = readSystemDark()
         applyAppNightMode()
         notifyChanged()
     }
@@ -68,10 +93,25 @@ object SkinManager {
         else -> systemDark()
     }
 
-    fun systemDark(): Boolean {
+    /** 系统当前是不是深色（浅色/深色在系统设置里改），跟随系统模式直接用它。 */
+    fun systemDark(): Boolean = systemDarkCache
+
+    private fun readSystemDark(): Boolean {
         val ctx = appContext ?: return false
-        val night = ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        return night == Configuration.UI_MODE_NIGHT_YES
+        return isDarkConfig(ctx.resources.configuration)
+    }
+
+    private fun isDarkConfig(config: Configuration): Boolean =
+        (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    /** 手动催一次系统状态（个别 ROM 不回调时兜底）。 */
+    fun refreshSystem(): Boolean {
+        val dark = readSystemDark()
+        if (dark != systemDarkCache) {
+            systemDarkCache = dark
+            if (mode() == MODE_AUTO) notifyChanged()
+        }
+        return dark
     }
 
     /** 当前实际生效的取色表。 */
