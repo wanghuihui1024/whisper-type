@@ -144,7 +144,6 @@ class AiImeService : InputMethodService() {
     private var askInsertRow: LinearLayout? = null
     private val askBuffer = StringBuilder()
     private var askAnswerText: String = ""
-    private var askBusy = false
     private var askMode = false
     private var candidateBar: LinearLayout? = null
     private var preeditView: TextView? = null
@@ -3533,11 +3532,6 @@ class AiImeService : InputMethodService() {
     private fun contextPlaceholderHint(): String = getString(
         if (accessibilityOn()) R.string.kb_need_context_body else R.string.kb_need_accessibility_body
     )
-
-    private fun openAccessibilitySettings() {
-        runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { toast(getString(R.string.kb_need_accessibility_body)) }
-    }
 
     /** 没开无障碍时，点状态栏先去开权限；开了才展开已读内容 */
     private fun openContextOrAccessibility() {
