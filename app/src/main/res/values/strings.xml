@@ -225,6 +225,7 @@
     <string name="pref_voice_language">识别语言 / 方言</string>
     <string name="pref_voice_fix">语音纠错候选</string>
     <string name="pref_voice_fix_sub">识别后可点选修正版替换（同音错字、标点）</string>
+    <string name="pref_voice_fix_disabled">语音翻译已开启，翻译会直接改写结果；要用纠错先关掉翻译</string>
     <string name="pref_voice_model">语音识别模型</string>
     <string name="settings_phrases">自定义短语</string>
     <string name="settings_phrases_sub">输入编码后出现在候选最前面</string>
@@ -343,7 +344,7 @@
 
     <!-- 语音输入 -->
     <string name="settings_voice">语音输入</string>
-    <string name="settings_voice_hint">按住语音键说话，先转成文字再上屏。下面的选项只影响语音识别这一路，与回复生成无关。</string>
+    <string name="settings_voice_hint">按住语音键说话，先转成文字再上屏。上面的选项只影响语音识别这一路，与回复生成无关。</string>
 
     <!-- 版本更新 -->
     <string name="settings_version">版本 %1$s</string>

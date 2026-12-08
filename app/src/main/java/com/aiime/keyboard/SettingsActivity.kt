@@ -666,7 +666,11 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.pref_voice_translate),
                 "${getString(R.string.pref_voice_translate_sub)} · ${Prefs.voiceTranslateTarget}",
                 Prefs.voiceTranslateEnabled
-            ) { Prefs.voiceTranslateEnabled = it }
+            ) {
+                Prefs.voiceTranslateEnabled = it
+                // 翻译与纠错互斥（识别后只走一条后处理），开关联动靠重渲染
+                renderVoice()
+            }
         )
         c.addView(FormUi.divider(this))
         c.addView(
@@ -717,12 +721,18 @@ class SettingsActivity : AppCompatActivity() {
             }
         )
         c.addView(FormUi.divider(this))
+        // 翻译开启时识别结果会被直接改写，纠错候选就没机会出来，所以这一行置灰
+        val translateOn = Prefs.voiceTranslateEnabled
         c.addView(
             FormUi.switchRow(
                 this,
                 getString(R.string.pref_voice_fix),
-                getString(R.string.pref_voice_fix_sub),
-                Prefs.voiceFixSuggest
+                getString(
+                    if (translateOn) R.string.pref_voice_fix_disabled
+                    else R.string.pref_voice_fix_sub
+                ),
+                Prefs.voiceFixSuggest,
+                enabled = !translateOn
             ) { Prefs.voiceFixSuggest = it }
         )
         // 语音识别模型快捷切换：不同模型准确率差别明显，方便当场对比

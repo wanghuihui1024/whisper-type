@@ -19,12 +19,14 @@ object FormUi {
         title: String,
         subtitle: String?,
         checked: Boolean,
+        enabled: Boolean = true,
         onChange: (Boolean) -> Unit
     ): View {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 14), dp(activity, 12))
+            if (!enabled) alpha = 0.45f
         }
         val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         column.addView(label(activity, title, 14f, R.color.on_surface))
@@ -36,6 +38,7 @@ object FormUi {
         row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(MaterialSwitch(activity).apply {
             isChecked = checked
+            isEnabled = enabled
             setOnCheckedChangeListener { _, value -> onChange(value) }
         })
         return row
