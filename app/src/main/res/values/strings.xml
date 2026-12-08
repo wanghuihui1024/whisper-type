@@ -341,6 +341,10 @@
     <string name="hw_get_key">去百度智能云创建应用</string>
     <string name="hw_get_key_sub">申请「手写文字识别」的 Key，需先在浏览器登录百度账号</string>
 
+    <!-- 语音输入 -->
+    <string name="settings_voice">语音输入</string>
+    <string name="settings_voice_hint">按住语音键说话，先转成文字再上屏。下面的选项只影响语音识别这一路，与回复生成无关。</string>
+
     <!-- 版本更新 -->
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_version_sub">检查更新</string>

@@ -33,6 +33,7 @@ import com.aiime.keyboard.R
 import com.aiime.keyboard.Diag
 import com.aiime.keyboard.EXTRA_SETTINGS_SCROLL_TO
 import com.aiime.keyboard.SETTINGS_ANCHOR_AI
+import com.aiime.keyboard.SETTINGS_ANCHOR_HW
 import com.aiime.keyboard.SETTINGS_ANCHOR_MODEL
 import com.aiime.keyboard.SettingsActivity
 import com.aiime.keyboard.ai.AccountCache
@@ -1964,9 +1965,9 @@ class AiImeService : InputMethodService() {
 
     // endregion
 
-    /** 仅调试用：直接开/关手写面板。 */
+    /** 仅调试用：直接开/关手写面板（跳过 API Key 检查，方便看板式）。 */
     fun debugToggleHandwriting() {
-        toggleHandwriting()
+        toggleHandwriting(skipConfigCheck = true)
     }
 
     /** 仅调试用：打开编辑工具面板（含「问一下 AI」）。 */
@@ -2331,9 +2332,21 @@ class AiImeService : InputMethodService() {
         btn.background = if (active) SkinDrawables.hwActive(pal) else null
     }
 
-    private fun toggleHandwriting(show: Boolean = hwPane?.visibility != View.VISIBLE) {
+    /** 手写必须走百度 OCR，没配 Key 就先别让用户白写一场，直接送去设置页。 */
+    private fun handwritingReady(): Boolean {
+        if (Prefs.handwritingAk.isNotBlank() && Prefs.handwritingSk.isNotBlank()) return true
+        toast(getString(R.string.hw_need_key))
+        openSettings(scrollTo = SETTINGS_ANCHOR_HW)
+        return false
+    }
+
+    private fun toggleHandwriting(
+        show: Boolean = hwPane?.visibility != View.VISIBLE,
+        skipConfigCheck: Boolean = false
+    ) {
         val b = binding ?: return
         val pane = hwPane ?: return
+        if (show && !skipConfigCheck && !handwritingReady()) return
         pane.visibility = if (show) View.VISIBLE else View.GONE
         updateHandwritingButton(show)
         b.keyboardPane.visibility = if (show) View.GONE else View.VISIBLE
@@ -2352,12 +2365,12 @@ class AiImeService : InputMethodService() {
             toast(getString(R.string.hw_empty))
             return
         }
-        val ak = Prefs.handwritingAk
-        val sk = Prefs.handwritingSk
-        if (ak.isBlank() || sk.isBlank()) {
-            toast(getString(R.string.hw_need_key))
+        if (!handwritingReady()) {
+            toggleHandwriting(false)
             return
         }
+        val ak = Prefs.handwritingAk
+        val sk = Prefs.handwritingSk
         hwRecognizing = true
         toast(getString(R.string.hw_recognizing))
         val bitmap = canvas.exportBitmap()

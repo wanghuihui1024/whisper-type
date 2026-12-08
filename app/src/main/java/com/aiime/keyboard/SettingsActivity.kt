@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 const val EXTRA_SETTINGS_SCROLL_TO = "scroll_to"
 const val SETTINGS_ANCHOR_AI = "ai"
 const val SETTINGS_ANCHOR_MODEL = "model"
+const val SETTINGS_ANCHOR_HW = "handwriting"
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -115,6 +116,7 @@ class SettingsActivity : AppCompatActivity() {
         renderAppearance()
         renderScheme()
         renderHandwriting()
+        renderVoice()
         renderAi()
         renderPredict()
         renderContext()
@@ -125,7 +127,21 @@ class SettingsActivity : AppCompatActivity() {
                 binding.scroll.post { binding.scroll.smoothScrollTo(0, binding.aiCard.top) }
             // 卡片内容是代码里动态填的，首帧量不到高度，等真正 layout 完再滚
             SETTINGS_ANCHOR_MODEL -> scrollToModelSection()
+            SETTINGS_ANCHOR_HW -> scrollToHandwritingSection()
             else -> Unit
+        }
+    }
+
+    /** 滚到「手写输入」区块：键盘里点手写但没配 Key 时直接落这儿。 */
+    private fun scrollToHandwritingSection(attempt: Int = 0) {
+        val scroll = binding.scroll
+        val card = binding.hwCard
+        scroll.post {
+            if (card.height == 0 && attempt < 3) {
+                scrollToHandwritingSection(attempt + 1)
+                return@post
+            }
+            scroll.smoothScrollTo(0, (card.top - dp(52)).coerceAtLeast(0))
         }
     }
 
@@ -640,8 +656,9 @@ class SettingsActivity : AppCompatActivity() {
         )
     }
 
-    private fun renderAi() {
-        val c = binding.aiCard
+    /** 语音输入：识别语言、翻译、纠错、ASR 模型。只作用于语音这一路，与回复生成无关。 */
+    private fun renderVoice() {
+        val c = binding.voiceCard
         c.removeAllViews()
         c.addView(
             FormUi.switchRow(
@@ -664,7 +681,7 @@ class SettingsActivity : AppCompatActivity() {
                     .setTitle(R.string.pref_voice_translate_target)
                     .setSingleChoiceItems(langs, checked) { d, which ->
                         Prefs.voiceTranslateTarget = langs[which]
-                        renderAi()
+                        renderVoice()
                         d.dismiss()
                     }
                     .show()
@@ -693,7 +710,7 @@ class SettingsActivity : AppCompatActivity() {
                     .setTitle(R.string.pref_voice_language)
                     .setSingleChoiceItems(labels, checked) { d, which ->
                         Prefs.voiceLanguage = codes[which]
-                        renderAi()
+                        renderVoice()
                         d.dismiss()
                     }
                     .show()
@@ -707,15 +724,6 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.pref_voice_fix_sub),
                 Prefs.voiceFixSuggest
             ) { Prefs.voiceFixSuggest = it }
-        )
-        c.addView(FormUi.divider(this))
-        c.addView(
-            FormUi.switchRow(
-                this,
-                getString(R.string.pref_ask_thinking),
-                getString(R.string.pref_ask_thinking_sub),
-                Prefs.askShowThinking
-            ) { Prefs.askShowThinking = it }
         )
         // 语音识别模型快捷切换：不同模型准确率差别明显，方便当场对比
         val ap = Prefs.asrProvider() ?: Prefs.activeProvider()
@@ -737,7 +745,7 @@ class SettingsActivity : AppCompatActivity() {
                         .setTitle(R.string.pref_voice_model)
                         .setSingleChoiceItems(opts.toTypedArray(), checked) { d, which ->
                             ap?.let { Prefs.upsertProvider(it.copy(asrModel = opts[which])) }
-                            renderAi()
+                            renderVoice()
                             d.dismiss()
                         }
                         .show()
@@ -753,6 +761,20 @@ class SettingsActivity : AppCompatActivity() {
                 ) { showVoiceModelSetup(ap) }
             )
         }
+    }
+
+    /** 回复生成：读屏取上下文后由 AI 给候选，下面这些参数只影响这一步。 */
+    private fun renderAi() {
+        val c = binding.aiCard
+        c.removeAllViews()
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_ask_thinking),
+                getString(R.string.pref_ask_thinking_sub),
+                Prefs.askShowThinking
+            ) { Prefs.askShowThinking = it }
+        )
         c.addView(FormUi.divider(this))
         c.addView(
             FormUi.switchRow(
