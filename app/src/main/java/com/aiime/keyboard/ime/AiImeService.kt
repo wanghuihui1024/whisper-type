@@ -47,6 +47,7 @@ import com.aiime.keyboard.ai.VoiceRecorder
 import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.context.ScreenReaderService
+import com.aiime.keyboard.data.CandidateMemory
 import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.ClipHistory
 import com.aiime.keyboard.data.ClipItem
@@ -60,6 +61,7 @@ import com.aiime.keyboard.theme.SkinManager
 import com.aiime.keyboard.rime.PinyinGuess
 import com.aiime.keyboard.rime.RimeEngine
 import com.aiime.keyboard.ui.CjkFont
+import com.aiime.keyboard.ui.LangKeyView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -1097,7 +1099,16 @@ class AiImeService : InputMethodService() {
     }
 
     private fun buildKey(spec: KeySpec): TextView {
-        val key = TextView(this).apply {
+        // 中英切换键要在一格里同时画「中 英 + 连线 + 当前高亮」，用自定义绘制
+        val key: TextView = if (spec.action is KeyAction.ToggleChinese) {
+            LangKeyView(this).apply {
+                chinese = this@AiImeService.chinese
+                palette = this@AiImeService.pal
+            }
+        } else {
+            TextView(this)
+        }
+        key.apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, spec.weight)
                 .apply {
                     marginStart = dp(2)
@@ -1304,11 +1315,8 @@ class AiImeService : InputMethodService() {
                 digitKey("9", "WXYZ")
             )),
             RowSpec(listOf(
-                KeySpec(
-                    if (chinese) getString(R.string.key_chinese) else getString(R.string.key_english),
-                    1f, KeyAction.ToggleChinese, highlight = chinese, textSize = 13f
-                ),
                 KeySpec("空格", 1f, KeyAction.Space, textSize = 13f),
+                KeySpec("", 1f, KeyAction.ToggleChinese, highlight = chinese),
                 KeySpec("⌫", 1f, KeyAction.Delete, textSize = 17f)
             )),
             RowSpec(listOf(
@@ -1365,17 +1373,12 @@ class AiImeService : InputMethodService() {
         ),
         RowSpec(
             listOf(
-                KeySpec(
-                    if (chinese) getString(R.string.key_chinese) else getString(R.string.key_english),
-                    1.15f,
-                    KeyAction.ToggleChinese,
-                    highlight = chinese,
-                    textSize = 15f
-                ),
                 KeySpec("123", 1.1f, KeyAction.ToSymbols, textSize = 16f),
                 KeySpec(",", 0.8f, KeyAction.Text(",")),
                 KeySpec(";", 0.8f, KeyAction.Text(";")),
                 KeySpec("空格", 3.0f, KeyAction.Space, textSize = 15f),
+                // 中英切换贴在空格右侧，单字高亮显示当前状态
+                KeySpec("", 1.15f, KeyAction.ToggleChinese, highlight = chinese),
                 KeySpec(".", 0.8f, KeyAction.Text(".")),
                 KeySpec(enterLabel(), 1.4f, KeyAction.Enter, accent = true, textSize = 15f)
             )
@@ -1598,7 +1601,18 @@ class AiImeService : InputMethodService() {
 
     private fun onSpace() {
         if (chinese && RimeEngine.isReady && RimeEngine.isComposing()) {
-            RimeEngine.input(RimeEngine.KEY_SPACE)
+            val comp = RimeEngine.composition()
+            // 候选顺序被「上次选过的词」重排过：空格必须跟上屏时看到的第一项一致，
+            // 不然用户看着「你」在第一，空格却上屏了 Rime 原本的第一
+            val pickCode = RimeEngine.rawInput()
+            val top = if (comp != null) orderCandidates(comp.candidates, pickCode).firstOrNull() else null
+            // 空格不算一次「选择」：记忆里的次数只统计用户手动点选，
+            // 否则连按空格会把记忆里的词次数刷上天，再选别的也压不下去
+            if (top != null && top.pageIndex > 0) {
+                RimeEngine.selectOnPage(top.pageIndex)
+            } else {
+                RimeEngine.input(RimeEngine.KEY_SPACE)
+            }
             RimeEngine.takeCommit()?.let { commit(it) }
             refreshCandidates()
         } else {
@@ -1990,12 +2004,25 @@ class AiImeService : InputMethodService() {
         text.forEach { onText(it.toString()) }
     }
 
+    /** 仅调试用：清空组合串（配合 debugPick 做「选字 → 重打」的验证）。 */
+    fun debugClear() {
+        RimeEngine.clearComposition()
+        refreshCandidates()
+        Diag.d("debugClear preedit='${RimeEngine.preedit()}'")
+    }
+
     /** 仅调试用：选中当前页第 index 个候选上屏，等同点候选。 */
     fun debugPick(index: Int) {
         if (!RimeEngine.isComposing()) {
             Diag.d("debugPick skipped: not composing")
             return
         }
+        // 走和真实点击一样的路径：先记「这个编码下选了这个词」，再上屏
+        val comp = RimeEngine.composition()
+        val code = RimeEngine.rawInput()
+        val picked = comp?.candidates?.firstOrNull { it.pageIndex == index }?.text.orEmpty()
+        Diag.d("debugPick idx=$index code='$code' picked='$picked'")
+        if (picked.isNotEmpty()) rememberPick(code, picked)
         RimeEngine.selectOnPage(index)
         RimeEngine.takeCommit()?.let { commit(it) }
         refreshCandidates()
@@ -2008,6 +2035,15 @@ class AiImeService : InputMethodService() {
     /** 仅调试用：把候选栏的显隐与各行高度打到 logcat，免截图判断有没有残留空行。 */
     fun debugDumpBar() {
         val bar = candidateBar ?: return
+        // 顺便打出「重排后」的候选顺序，验证记忆有没有把上次选的字提到第一位
+        RimeEngine.composition()?.let { comp ->
+            val pickCode = RimeEngine.rawInput()
+            val ordered = orderCandidates(comp.candidates, pickCode)
+            Diag.d(
+                "ORDER code='$pickCode' → " +
+                    ordered.take(8).joinToString("|") { "${it.text}@${it.pageIndex}" }
+            )
+        }
         val kids = (0 until bar.childCount).joinToString(" | ") { i ->
             val c = bar.getChildAt(i)
             "#$i ${c.javaClass.simpleName} vis=${c.visibility} h=${c.height}"
@@ -2547,7 +2583,11 @@ class AiImeService : InputMethodService() {
         val composing = comp != null && comp.preedit.isNotEmpty()
         if (composing && comp != null) {
             // 输入中：显示当前页候选（含翻页后的页），清掉联想
-            val list = comp.candidates
+            val raw = comp.candidates
+            // 同编码下用户上次点过的词提到最前；pageIndex 不动，点击仍然选得准。
+            // 记忆 key 用原始按键串，不用 preedit（preedit 会插音节分隔，不同方案还不一样）
+            val pickCode = RimeEngine.rawInput()
+            val list = orderCandidates(raw, pickCode)
             updatePageButtons(comp.pageNumber, comp.isLastPage, list.isNotEmpty())
             if (list.isEmpty()) {
                 // 非法拼音（比如连打错键）也要把组合串显示出来，否则用户以为键盘没反应
@@ -2560,7 +2600,9 @@ class AiImeService : InputMethodService() {
             // 九宫格输入的是数字码，显示 6464 对用户没意义；
             // 用首个候选反推拼音（数字码吻合才显示），推不出来就留空
             val code = if (layout != Prefs.LAYOUT_QWERTY) {
-                list.firstOrNull()?.let { PinyinGuess.guess(this, it.text, comp.preedit) }.orEmpty()
+                // 用 Rime 原始首个候选反推，别用重排后的：用户记忆的词可能是组句，
+                // 拼音跟数字码对不上，反推会得到空串
+                raw.firstOrNull()?.let { PinyinGuess.guess(this, it.text, comp.preedit) }.orEmpty()
             } else {
                 comp.preedit
             }
@@ -2576,7 +2618,7 @@ class AiImeService : InputMethodService() {
             val head = list.take(8)
             head.forEach { item ->
                 // 用 pageIndex 而不是循环序号：候选已被过滤掉空槽，序号会对不上
-                row.addView(candidateChip(item.text, item.pageIndex, isPredict = false))
+                row.addView(candidateChip(item.text, item.pageIndex, isPredict = false, code = pickCode))
             }
             // 还有更多候选时露出「展开」，点开是铺满键盘的网格
             gridBtnRef?.visibility = if (list.size > head.size) View.VISIBLE else View.GONE
@@ -2673,7 +2715,12 @@ class AiImeService : InputMethodService() {
             setOnClickListener { onClick() }
         }
 
-    private fun candidateChip(text: String, index: Int, isPredict: Boolean): TextView = TextView(this).apply {
+    private fun candidateChip(
+        text: String,
+        index: Int,
+        isPredict: Boolean,
+        code: String = ""
+    ): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
         // 带扩展区回退的字体：生僻字不再显示成空白格
@@ -2696,12 +2743,44 @@ class AiImeService : InputMethodService() {
                 if (before.isNotBlank()) PredictEngine.record(before, text)
                 commit(text)
             } else if (RimeEngine.isComposing()) {
-                // 拼音候选：Rime 上屏
+                // 拼音候选：记下这次选择，再交给 Rime 上屏
+                rememberPick(code, text)
                 RimeEngine.selectOnPage(index)
                 RimeEngine.takeCommit()?.let { t -> commit(t) }
             }
             refreshCandidates()
         }
+    }
+
+    /**
+     * 把「同一编码下用户选过的词」提到候选最前面。
+     *
+     * 只在当前页内重排，candidate.pageIndex 原样保留：上屏还是按 Rime 的原始下标选，
+     * 顺序变了也不会点错字。
+     */
+    private fun orderCandidates(
+        list: List<RimeEngine.Candidate>,
+        code: String
+    ): List<RimeEngine.Candidate> {
+        if (list.size < 2 || code.isBlank()) return list
+        val picks = CandidateMemory.picks(RimeEngine.currentSchema(), code, list.size)
+        if (picks.isEmpty()) return list
+        val rest = list.toMutableList()
+        val out = ArrayList<RimeEngine.Candidate>(list.size)
+        picks.forEach { word ->
+            // 按文本找，不按下标：记忆里的词可能已经不在原来的位置
+            val i = rest.indexOfFirst { it.text == word }
+            if (i >= 0) out.add(rest.removeAt(i))
+        }
+        if (out.isEmpty()) return list
+        out.addAll(rest)
+        return out
+    }
+
+    /** 记住「编码 [code] 下选了 [word]」，下次同编码它排第一。 */
+    private fun rememberPick(code: String, word: String) {
+        if (code.isBlank() || word.isBlank()) return
+        CandidateMemory.remember(RimeEngine.currentSchema(), code, word)
     }
 
     /** 光标左右键：单击移一位，长按连续移动 */
@@ -3299,7 +3378,9 @@ class AiImeService : InputMethodService() {
     private fun buildCandidateGrid() {
         val b = binding ?: return
         val comp = RimeEngine.composition() ?: return
-        val list = comp.candidates
+        // 网格和顶行用同一套顺序，避免同一编码下两处第一不一样
+        val pickCode = RimeEngine.rawInput()
+        val list = orderCandidates(comp.candidates, pickCode)
         if (list.isEmpty()) return
 
         openPanel(b, "${comp.preedit} · 第 ${comp.pageNumber + 1} 页 · ${list.size} 个")
@@ -3311,7 +3392,7 @@ class AiImeService : InputMethodService() {
             }
             items.forEachIndexed { col, cand ->
                 // cand.pageIndex 是页内原始下标，空槽已被过滤，网格自然左对齐
-                rowView.addView(gridCell(cand.text, cand.pageIndex))
+                rowView.addView(gridCell(cand.text, cand.pageIndex, pickCode))
             }
             // 末行补空位，保持每列等宽对齐
             while (rowView.childCount < cols) {
@@ -3341,7 +3422,7 @@ class AiImeService : InputMethodService() {
     }
 
     /** 网格里的一个候选格 */
-    private fun gridCell(text: String, index: Int): TextView = TextView(this).apply {
+    private fun gridCell(text: String, index: Int, code: String = ""): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         CjkFont.get(this@AiImeService)?.let { typeface = it }
@@ -3359,6 +3440,7 @@ class AiImeService : InputMethodService() {
             // 面板显示期间输入法失焦，先关再上屏
             closePanel()
             handler.postDelayed({
+                rememberPick(code, text)
                 RimeEngine.selectOnPage(index)
                 RimeEngine.takeCommit()?.let { t -> commit(t) }
                 refreshCandidates()

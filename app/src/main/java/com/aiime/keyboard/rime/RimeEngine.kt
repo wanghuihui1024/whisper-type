@@ -138,6 +138,27 @@ object RimeEngine {
 
     fun isComposing(): Boolean = preedit().isNotEmpty()
 
+    /** getRimeRawInput 不可用时只告警一次，之后直接退回 preedit，别每帧都抛异常 */
+    @Volatile
+    private var rawInputBroken = false
+
+    /**
+     * 原始按键串（全拼/双拼码、九宫格数字码）。
+     * 比 [preedit] 更适合当记忆 key：preedit 会按方案插音节分隔（"ni ha o"），
+     * 原始串就是用户真正敲的那串。
+     */
+    fun rawInput(): String {
+        if (!isReady) return ""
+        if (rawInputBroken) return preedit()
+        val raw = runCatching { Rime.getRimeRawInput() }
+            .onFailure {
+                rawInputBroken = true
+                Diag.e("getRimeRawInput 不可用，退回 preedit", it)
+            }
+            .getOrNull()
+        return if (raw.isNullOrBlank()) preedit() else raw
+    }
+
     /**
      * @param pageIndex 在「当前页」里的原始下标。候选数组是定长的，末页会留空槽，
      *                  过滤空槽后这个下标才是 selectOnPage 要的值，不能用过滤后的序号。

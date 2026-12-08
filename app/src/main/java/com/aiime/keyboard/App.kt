@@ -1,6 +1,7 @@
 package com.aiime.keyboard
 
 import android.app.Application
+import com.aiime.keyboard.data.CandidateMemory
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.UsageStats
@@ -14,5 +15,6 @@ class App : Application() {
         SkinManager.init(this)
         UsageStats.init(this)
         PredictMemory.init(this)
+        CandidateMemory.init(this)
     }
 }
