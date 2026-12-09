@@ -96,7 +96,11 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- 第三行：功能按钮靠右，等高铁定。模型名已上移到独立一行，这里不再和文字抢宽度 -->
+            <!--
+              第三行：功能按钮左对齐，只有「收起」贴右边。
+              左对齐是为了跟上面两行的文字左边缘对齐成一条竖线；
+              收起是「退出」类动作，贴在右侧拇指更容易够到。
+            -->
             <LinearLayout
                 android:id="@+id/actionRow"
                 android:layout_width="match_parent"
@@ -106,17 +110,12 @@
                 android:paddingStart="14dp"
                 android:paddingEnd="8dp">
 
-                <Space
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
-
                 <ImageView
                     android:id="@+id/btnClip"
                     android:layout_width="28dp"
                     android:layout_height="26dp"
                     android:contentDescription="@string/kb_clipboard"
-                    android:paddingStart="4dp"
+                    android:paddingStart="0dp"
                     android:paddingEnd="4dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_clipboard" />
@@ -184,6 +183,11 @@
                     android:text="@string/kb_mode_keys"
                     android:textColor="@color/muted"
                     android:textSize="13sp" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
 
                 <ImageView
                     android:id="@+id/btnHide"
