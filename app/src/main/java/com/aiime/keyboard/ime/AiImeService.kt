@@ -290,7 +290,7 @@ class AiImeService : InputMethodService() {
         // 模式切换是次要动作，跟手写/工具同色，不让 accent 抢焦点；无背景
         b.btnKeyboard.setTextColor(pal.muted)
         syncModeButton(b)
-        b.btnVoice.setColorFilter(pal.muted)
+        b.btnVoice.setTextColor(pal.muted)
         b.btnSettings.setColorFilter(pal.muted)
         b.btnHide.setColorFilter(pal.muted)
 
@@ -1042,7 +1042,7 @@ class AiImeService : InputMethodService() {
     private fun updateVoiceIcon() {
         val icon = binding?.btnVoice ?: return
         val active = recorder.isRecording || recognizing
-        icon.setColorFilter(
+        icon.setTextColor(
             if (active) pal.accent else pal.muted
         )
     }

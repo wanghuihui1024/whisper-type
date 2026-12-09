@@ -163,6 +163,8 @@
     <string name="settings_title">设置</string>
     <string name="settings_ai">回复生成</string>
     <string name="kb_voice">语音输入</string>
+    <!-- 功能行入口文字：原来只放麦克风图标，认不出是干什么的，改成纯文字 -->
+    <string name="kb_voice_entry">语音转文字</string>
     <string name="kb_tools">编辑工具</string>
     <!-- 入口文字：面板标题是「编辑工具」。不用「编辑」是因为右边紧邻的模式按钮显示「建议」，
          编辑/建议只差一个字、字形也像，挨着排更容易认错；「工具」字形区分度高 -->
