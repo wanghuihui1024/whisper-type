@@ -502,7 +502,7 @@
                             <TextView
                                 android:layout_width="28dp"
                                 android:layout_height="28dp"
-                                android:background="@drawable/bg_onboard_panel"
+                                android:background="@drawable/bg_onboard_step"
                                 android:gravity="center"
                                 android:text="1"
                                 android:textColor="@color/accent"
@@ -542,7 +542,7 @@
                             <TextView
                                 android:layout_width="28dp"
                                 android:layout_height="28dp"
-                                android:background="@drawable/bg_onboard_panel"
+                                android:background="@drawable/bg_onboard_step"
                                 android:gravity="center"
                                 android:text="2"
                                 android:textColor="@color/accent"
@@ -582,7 +582,7 @@
                             <TextView
                                 android:layout_width="28dp"
                                 android:layout_height="28dp"
-                                android:background="@drawable/bg_tag"
+                                android:background="@drawable/bg_onboard_step"
                                 android:gravity="center"
                                 android:text="3"
                                 android:textColor="@color/accent"
@@ -622,7 +622,7 @@
                             <TextView
                                 android:layout_width="28dp"
                                 android:layout_height="28dp"
-                                android:background="@drawable/bg_onboard_panel"
+                                android:background="@drawable/bg_onboard_step"
                                 android:gravity="center"
                                 android:text="4"
                                 android:textColor="@color/accent"

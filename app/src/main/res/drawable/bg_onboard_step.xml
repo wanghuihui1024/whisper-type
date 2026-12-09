@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 引导页第 4 页的步骤序号底：四步统一用同一个浅圆，视觉上不打架 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/accent_soft" />
+</shape>

@@ -386,7 +386,7 @@
     <string name="onboard_start">开始使用</string>
     <string name="onboard_1_title">读懂对话，一键回复</string>
     <string name="onboard_1_body">键盘弹出时读取当前聊天内容，直接给出几条接得上的回复。点一下就上屏，不用自己组织语言。</string>
-    <string name="onboard_1_key_note">AI 功能要先配一个 API Key；内置服务商有免费额度，不配也能正常打字</string>
+    <string name="onboard_1_key_note">AI 回复、语音转文字、手写三处 Key 分开配，多半不是同一家；不配也能正常打字</string>
     <string name="onboard_2_title">说话就是打字</string>
     <string name="onboard_2_body">按住麦克风说完，文字自动上屏。方言也认，还能边说边翻成外语。</string>
     <string name="onboard_3_title">五种输入方案随你换</string>
@@ -397,8 +397,8 @@
     <string name="onboard_step1_body">系统设置 → 输入法 → 勾选「轻语输入法」</string>
     <string name="onboard_step2_title">切换到轻语</string>
     <string name="onboard_step2_body">回首页点「去切换」，选「轻语输入法」；打字时点输入法切换图标也行</string>
-    <string name="onboard_step3_title">配置 AI 账号</string>
-    <string name="onboard_step3_body">填一个 API Key，AI 回复和语音转文字才能用；内置服务商有免费额度</string>
+    <string name="onboard_step3_title">配置 API Key（按需）</string>
+    <string name="onboard_step3_body">AI 回复配模型服务商的 Key；语音转文字要带语音模型的账号；手写配百度 OCR 的 AK/SK；用不到的跳过</string>
     <string name="onboard_step4_title">开启屏幕读取（可选）</string>
     <string name="onboard_step4_body">开了 AI 才看得懂聊天内容，不开也能正常打字</string>
     <string name="onboard_step_done">已启用</string>
