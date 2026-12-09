@@ -110,15 +110,17 @@
                 android:paddingStart="14dp"
                 android:paddingEnd="8dp">
 
-                <ImageView
+                <TextView
                     android:id="@+id/btnClip"
-                    android:layout_width="28dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="26dp"
-                    android:contentDescription="@string/kb_clipboard"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
                     android:paddingStart="0dp"
-                    android:paddingEnd="4dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_clipboard" />
+                    android:paddingEnd="8dp"
+                    android:text="@string/kb_clipboard"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
 
                 <ImageView
                     android:id="@+id/btnVoice"
