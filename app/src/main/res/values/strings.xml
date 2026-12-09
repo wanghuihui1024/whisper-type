@@ -107,7 +107,7 @@
     <string name="kb_generating">正在生成…</string>
     <string name="kb_setup_model">去配置 ›</string>
     <!-- 前缀要够短：这一行右侧已经排了 5 个按钮，留给账号的只有 ~126dp，7 个字的前缀会把模型名挤成省略号 -->
-    <string name="kb_model_prefix">模型：</string>
+    <string name="kb_model_prefix">当前使用模型：</string>
     <string name="kb_model_unset">未配置 ›</string>
     <string name="kb_need_provider">还没有可用的模型，点右上角 ⚙ 或「去配置」</string>
     <string name="kb_setup_title">还没有可用的模型</string>

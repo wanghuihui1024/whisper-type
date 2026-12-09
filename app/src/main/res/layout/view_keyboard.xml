@@ -17,9 +17,11 @@
             android:background="@color/stroke" />
 
         <!--
-          顶部状态改成两行：
+          顶部状态分三行：
           第一行 = 「读到的应用 · 内容」提示，独占整行（原来被按钮挤到只剩 7 字就省略号）；
-          第二行 = 当前模型 + 语音/手写/设置/编辑/键盘/收起。
+          第二行 = 当前使用模型 + 余额，独占整行，可点（单击账号面板 / 长按设置）；
+          第三行 = 语音/手写/设置/编辑/键盘/收起。
+          模型名长度不可控，跟按钮同行在 360dp 机型上必然省略号，故单独成行。
         -->
         <LinearLayout
             android:id="@+id/statusBar"
@@ -61,11 +63,16 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- 第二行：账号在左，功能按钮靠右，按钮等高铁定，不再被提示文字挤压 -->
+            <!--
+              第二行：当前使用的模型，独占整行。
+              放在提示行和按钮行之间——模型名长度不可控，跟 6 个按钮抢一行
+              在 360dp 机型上必然省略号（iQOO Z1 实测「试用⋯」），独占一行后
+              满宽 338dp，前缀 + 模型名 + 余额都放得下。整行可点：单击开账号面板，长按进设置。
+            -->
             <LinearLayout
-                android:id="@+id/actionRow"
+                android:id="@+id/modelRow"
                 android:layout_width="match_parent"
-                android:layout_height="28dp"
+                android:layout_height="24dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="14dp"
@@ -74,7 +81,7 @@
                 <TextView
                     android:id="@+id/accText"
                     android:layout_width="0dp"
-                    android:layout_height="24dp"
+                    android:layout_height="20dp"
                     android:layout_weight="1"
                     android:autoSizeMaxTextSize="13sp"
                     android:autoSizeMinTextSize="10sp"
@@ -84,14 +91,25 @@
                     android:gravity="start|center_vertical"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:paddingEnd="6dp"
                     android:text="@string/kb_model_prefix"
                     android:textColor="@color/accent"
                     android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- 第三行：功能按钮靠右，等高铁定。模型名已上移到独立一行，这里不再和文字抢宽度 -->
+            <LinearLayout
+                android:id="@+id/actionRow"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="8dp">
 
                 <Space
                     android:layout_width="0dp"
-                    android:layout_height="1dp" />
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
 
                 <ImageView
                     android:id="@+id/btnClip"
