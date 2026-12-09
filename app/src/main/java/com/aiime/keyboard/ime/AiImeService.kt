@@ -130,6 +130,15 @@ class AiImeService : InputMethodService() {
 
     /** 上次构建键盘时用的皮肤签名；皮肤/模式变了就整块重建，避免残留旧配色 */
     private var builtSkin = ""
+
+    /**
+     * 顶部第二行是否走窄屏紧凑排版。
+     *
+     * 这一行要放「模型名 + 6 个控件」，360dp 宽（1080x2408 / 480dpi，如 iQOO Z1）
+     * 上模型名会被挤到只剩省略号；411dp（如魅族 20 Pro）放得下。
+     * 窄屏时去掉「模型：」前缀、收窄按钮内边距，把宽度还给模型名。
+     */
+    private var narrowActionRow = false
     private var generating = false
     private var lastSuggestedSignature: String? = null
     private var suggestions: List<String> = emptyList()
@@ -231,6 +240,8 @@ class AiImeService : InputMethodService() {
         lastDark = SkinManager.isDark()
         builtSkin = skinSignature()
         applyChromeSkin(b)
+        narrowActionRow = resources.configuration.screenWidthDp < 400
+        if (narrowActionRow) applyNarrowActionRow(b)
         chinese = Prefs.chineseMode
         b.btnRegenerate.setOnClickListener { generate(manual = true) }
         b.ctxText.setOnClickListener { openContextOrAccessibility() }
@@ -252,7 +263,7 @@ class AiImeService : InputMethodService() {
         updateHandwritingButton(false)
         setupVoiceHoldGesture(b)
         b.btnClip.setOnClickListener { showClipPanel() }
-        b.root.post { updateContextBar(); updateAccountBar() }
+        b.root.post { updateContextBar(); updateAccountBar(); fitActionRow(b) }
         b.toolsHint.setOnClickListener { hideToolsHint(b) }
         // 气泡要等 btnTools 量完宽高才摆得准，所以放到下一帧
         b.root.post { showToolsHintOnce(b) }
@@ -306,6 +317,40 @@ class AiImeService : InputMethodService() {
         (b.suggestHeader.getChildAt(0) as? TextView)?.setTextColor(pal.muted)
         b.btnRegenerate.setTextColor(pal.accent)
         b.progress.indeterminateTintList = ColorStateList.valueOf(pal.accent)
+    }
+
+    /**
+     * 窄屏（360dp）时给顶部第二行腾宽度。
+     *
+     * 顺序按「动了最不心疼的」来：
+     * 1. 「手写」「生成回复」内边距 6dp → 4dp；
+     * 2. 模型名前缀「模型：」去掉（颜色已经是 accent，看得出是模型位）；
+     * 3. 量完还放不下，把「工具」收成纯铅笔图标（见 [fitActionRow]）。
+     */
+    private fun applyNarrowActionRow(b: ViewKeyboardBinding) {
+        b.btnHandwriting.setPadding(dp(4), 0, dp(4), 0)
+        b.btnKeyboard.setPadding(dp(4), 0, dp(4), 0)
+        b.accText.setPadding(0, 0, dp(4), 0)
+    }
+
+    /**
+     * 布局完成后兜底：模型名仍然被 ellipsize 就再挤一点。
+     *
+     * autoSize 会先把字号压到 10sp，压完还超宽才会出现省略号；
+     * 这里用当前字号量一遍真实宽度来判断，触发时把「工具」的文字去掉只留图标。
+     */
+    private fun fitActionRow(b: ViewKeyboardBinding) {
+        if (!narrowActionRow) return
+        val text = b.accText.text ?: return
+        if (b.btnTools.text.isEmpty()) return
+        val have = b.accText.width.toFloat()
+        if (have <= 0f) return
+        val need = b.accText.paint.measureText(text, 0, text.length) +
+            b.accText.paddingStart + b.accText.paddingEnd
+        if (need <= have) return
+        b.btnTools.text = ""
+        b.btnTools.setPadding(dp(6), 0, dp(6), 0)
+        Diag.d("action row compact need=$need have=$have")
     }
 
     /** 万一布局炸了，至少给一个能用的兜底键盘，而不是整块空白。 */    private fun fallbackInputView(): View {
@@ -3714,8 +3759,8 @@ class AiImeService : InputMethodService() {
                 if (balance.isNullOrBlank()) provider.name else "${provider.name} $balance"
             }
         }
-        // 前缀只淡化颜色，字号与模型名一致
-        val prefix = getString(R.string.kb_model_prefix)
+        // 前缀只淡化颜色，字号与模型名一致；窄屏去掉前缀，把宽度留给模型名本身
+        val prefix = if (narrowActionRow) "" else getString(R.string.kb_model_prefix)
         b.accText.text = android.text.SpannableStringBuilder().apply {
             append(prefix)
             val end = length
@@ -3730,6 +3775,8 @@ class AiImeService : InputMethodService() {
         } else {
             android.graphics.Typeface.DEFAULT
         }
+        // 余额是异步回来的，长度变化后再判断一次要不要收「工具」
+        if (narrowActionRow) b.accText.post { fitActionRow(b) }
     }
 
     private fun refreshAccountQuietly() {
