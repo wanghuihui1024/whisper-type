@@ -71,7 +71,8 @@ class MainActivity : AppCompatActivity() {
 
         // 从设置页「已配置的账号」进来时给一个返回入口；直接从桌面启动时不需要
         if (isTaskRoot) {
-            binding.btnBack.visibility = android.view.View.INVISIBLE
+            // 用 GONE 而不是 INVISIBLE：不留空位，标题才能和下面的内容左对齐
+            binding.btnBack.visibility = android.view.View.GONE
         } else {
             binding.btnBack.setOnClickListener { finish() }
         }

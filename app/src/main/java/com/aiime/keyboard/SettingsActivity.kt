@@ -110,6 +110,8 @@ class SettingsActivity : AppCompatActivity() {
         window.navigationBarColor = pageBg
 
         binding.btnBack.setOnClickListener { finish() }
+        // 关于里的版本号跟上面「版本 x.y.z」同源，避免两处对不上
+        binding.tvAbout.text = getString(R.string.settings_about_text, BuildConfig.VERSION_NAME)
         renderModel()
         renderAppearance()
         renderScheme()
