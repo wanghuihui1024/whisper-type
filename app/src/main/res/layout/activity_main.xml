@@ -201,16 +201,36 @@
             android:text="@string/privacy_note"
             android:textSize="11sp" />
 
-        <TextView
+        <!-- 设置：做成卡片行 + 右侧箭头，和设置页的链接行一致，一眼能看出可点 -->
+        <LinearLayout
             android:id="@+id/btnAbout"
-            style="@style/Text.Sub"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="@string/settings_title"
-            android:textSize="12sp" />
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_card_click"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="14dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/settings_title"
+                android:textColor="@color/on_surface"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="›"
+                android:textColor="@color/muted"
+                android:textSize="20sp" />
+        </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>
