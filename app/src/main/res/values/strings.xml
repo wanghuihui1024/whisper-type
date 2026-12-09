@@ -109,8 +109,8 @@
     <string name="kb_setup_also">顺便还能在这里换输入方案、调建议条数和语气</string>
     <!-- 状态栏：无障碍已开、还没读到内容（说清读什么 + 读完做什么） -->
     <string name="kb_need_context">读聊天内容后自动生成回复</string>
-    <!-- 状态栏：无障碍没开（这是读不到的真正原因） -->
-    <string name="kb_need_accessibility">无障碍权限未获取，读取不到聊天内容 ›</string>
+    <!-- 状态栏：无障碍已启用，但还没读到界面文字 -->
+    <string name="kb_need_accessibility">暂未读取到聊天内容，请稍后重试</string>
     <!-- 候选区占位：无障碍已开的解释 -->
     <string name="kb_need_context_body">输入法会读取当前界面的对话文字，据此生成回复建议。切到微信、QQ 等聊天页即可生效。</string>
     <!-- 候选区占位：无障碍没开时的解释 -->
