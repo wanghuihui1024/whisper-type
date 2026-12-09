@@ -74,6 +74,8 @@ class MainActivity : AppCompatActivity() {
             // 用 GONE 而不是 INVISIBLE：不留空位，标题才能和下面的内容左对齐
             binding.btnBack.visibility = android.view.View.GONE
         } else {
+            // XML 里默认是 GONE，这里必须显式亮出来，否则这一路进来没有返回键
+            binding.btnBack.visibility = android.view.View.VISIBLE
             binding.btnBack.setOnClickListener { finish() }
         }
 
