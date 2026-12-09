@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 返回箭头：用矢量而不是「‹」字形，墨迹垂直中心正好落在 24dp 画布中心，
-     顶栏里和标题文字天然处在同一条水平线上 -->
+<!-- 返回箭头：用矢量而不是「‹」字形。
+     高度按 19sp 中文标题的墨迹高度（约 17dp）反推，垂直中心比行中心低 0.7dp——
+     汉字墨迹在行盒里本来就不对称，这样箭头的上下沿才和标题落在同一条线上。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -9,7 +10,7 @@
 
     <path
         android:fillColor="@android:color/transparent"
-        android:pathData="M14.5,5.5 L8.5,12 L14.5,18.5"
+        android:pathData="M15.2,5.6 L8.6,12.7 L15.2,19.8"
         android:strokeColor="@color/on_surface"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
