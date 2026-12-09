@@ -174,6 +174,7 @@ class SettingsActivity : AppCompatActivity() {
         c.removeAllViews()
 
         val active = Prefs.activeProvider()
+        bindWarn(binding.modelWarn, active == null || !active.ready) { showModelSwitch() }
         val current = when {
             active == null -> getString(R.string.model_unconfigured)
             !active.ready -> "${active.name} · ${getString(R.string.model_unconfigured)}"
@@ -634,6 +635,10 @@ class SettingsActivity : AppCompatActivity() {
     private fun renderHandwriting() {
         val c = binding.hwCard
         c.removeAllViews()
+        bindWarn(
+            binding.hwWarn,
+            Prefs.handwritingAk.isBlank() || Prefs.handwritingSk.isBlank()
+        ) { WebLink.open(this, HW_CONSOLE_URL) }
         c.addView(FormUi.textRow(this, getString(R.string.hw_ak), Prefs.handwritingAk) {
             Prefs.handwritingAk = it
             renderHandwriting()
@@ -654,19 +659,22 @@ class SettingsActivity : AppCompatActivity() {
         )
     }
 
+    /**
+     * 分组标题下的前置提示：缺条件才显示，点一下直接去补。
+     * 这些「缺了就不工作」的前提原本只在卡片里留一行字，要滚到底才看见，等于没提示。
+     */
+    private fun bindWarn(view: TextView, missing: Boolean, onFix: () -> Unit) {
+        view.visibility = if (missing) View.VISIBLE else View.GONE
+        view.setOnClickListener(if (missing) View.OnClickListener { onFix() } else null)
+    }
+
     /** 语音输入：识别语言、翻译、纠错、ASR 模型。只作用于语音这一路，与回复生成无关。 */
     private fun renderVoice() {
         val c = binding.voiceCard
         c.removeAllViews()
-        // 没配语音模型时把提示提到分组标题下面：卡片里那条要滚到最底才看见，等于没提示
         val asrProv = Prefs.asrProvider() ?: Prefs.activeProvider()
-        val warn = binding.voiceWarn
-        if (asrProv?.asrModelName.isNullOrBlank()) {
-            warn.visibility = View.VISIBLE
-            warn.setOnClickListener { showVoiceModelSetup(asrProv) }
-        } else {
-            warn.visibility = View.GONE
-            warn.setOnClickListener(null)
+        bindWarn(binding.voiceWarn, asrProv?.asrModelName.isNullOrBlank()) {
+            showVoiceModelSetup(asrProv)
         }
         c.addView(
             FormUi.switchRow(

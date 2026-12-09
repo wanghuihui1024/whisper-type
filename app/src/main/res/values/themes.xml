@@ -47,6 +47,19 @@
         <item name="android:textColor">@color/muted</item>
     </style>
 
+    <!-- 分组标题下的前置提示：只在缺条件时出现，统一 accent 小字，点一下去补 -->
+    <style name="Text.Warn" parent="Text.Sub">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
     <style name="Widget.Key" parent="">
         <item name="android:layout_height">40dp</item>
         <item name="android:layout_width">0dp</item>

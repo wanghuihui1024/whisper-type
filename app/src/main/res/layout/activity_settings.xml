@@ -112,6 +112,12 @@
             android:layout_marginTop="32dp"
             android:text="@string/settings_model_section" />
 
+        <!-- 整个 AI 回复链的前提：当前账号不可用时，键盘里点 AI 只会没反应 -->
+        <TextView
+            android:id="@+id/modelWarn"
+            style="@style/Text.Warn"
+            android:text="@string/settings_model_warn" />
+
         <LinearLayout
             android:id="@+id/modelCard"
             android:layout_width="match_parent"
@@ -128,6 +134,12 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="32dp"
             android:text="@string/settings_handwriting" />
+
+        <!-- 手写要走百度 OCR，AK/SK 缺一个就画不出字 -->
+        <TextView
+            android:id="@+id/hwWarn"
+            style="@style/Text.Warn"
+            android:text="@string/settings_hw_no_key" />
 
         <LinearLayout
             android:id="@+id/hwCard"
@@ -160,16 +172,8 @@
         <!-- 语音这一路的前提：没配带语音模型的账号，按键只会一直报错，先把坑摆在分组标题下面 -->
         <TextView
             android:id="@+id/voiceWarn"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:lineSpacingExtra="2dp"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:text="@string/settings_voice_no_model"
-            android:textColor="@color/accent"
-            android:textSize="11sp"
-            android:visibility="gone" />
+            style="@style/Text.Warn"
+            android:text="@string/settings_voice_no_model" />
 
         <LinearLayout
             android:id="@+id/voiceCard"
