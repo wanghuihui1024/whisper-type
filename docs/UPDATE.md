@@ -25,21 +25,22 @@
 - 版本源：编译进 `BuildConfig.UPDATE_MANIFEST_URL`，默认
   `https://gitee.com/api/v5/repos/junjie2048/aiime/releases/latest`（空壳公开仓库）
 
-## 二、仓库怎么放（已采用空壳方案）
+## 二、仓库怎么放
 
-**发行版接口要求仓库公开**：私有仓库对匿名请求返回 403/404，要读就得带 token，而 token 打进 apk 等于把仓库写权限公开。所以拆成两个仓库：
+**发行版接口要求仓库公开**：私有仓库对匿名请求返回 403/404，要读就得带 token，而 token 打进 apk 等于把仓库写权限公开。所以仓库本身公开，源码和发行版放在一起：
 
-| 仓库 | 可见性 | 内容 |
-| --- | --- | --- |
-| `whisper-type` | 私有 | 全部源码 |
-| `aiime` | 公开 | 只有 README + Release + apk，**不推源码** |
+```
+junjie2048/whisper-type  公开  源码 + Release + apk
+```
 
-建空壳仓库的注意点：
+权限上别人只能 Fork、提 Issue、发 PR，**合并权在你手上**，非协作者没有 push 权限，也改不了发行版和附件。
 
-1. 网页新建仓库，勾「初始化 README」，第一次提交只有 README
-2. **不要把私有仓库 push 或 fork 过去**——git 历史会携带全部源码，公开后翻 commit 就能看到
-3. 关掉 Issue（设置 → 仓库设置 → 关闭 Issue），PR 合并权本来就在你手上
-4. 不要给任何人协作者权限
+公开前已确认过的两件事：
+
+1. git 历史里从没提交过 `local.properties` / `*.jks` / 密钥文件（137 个提交全量扫过）
+2. 代码里没有硬编码的 API Key（`AI_BUILTIN_KEY` 等一律从 `local.properties` 注入）
+
+而且这个仓库本来就该公开：`liblibrime_jni.so` 由 Trime 构建、含 GPL-3.0 代码，闭源分发整个 APK 违反 GPL。仓库以 GPL-3.0 授权，正好履行义务。
 
 换成别的仓库不用改代码，`local.properties` 覆盖地址即可（见第五节）。
 

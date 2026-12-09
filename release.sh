@@ -19,7 +19,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-REPO="${GITEE_REPO:-junjie2048/aiime}"
+REPO="${GITEE_REPO:-junjie2048/whisper-type}"
 APK=app/build/outputs/apk/release/app-release.apk
 GRADLE=app/build.gradle.kts
 
@@ -102,7 +102,7 @@ if [ "$PUBLISH" -eq 0 ]; then
   3. 附件上传 $(basename "$APK")
   4. 发布
 
-注意：空壳仓库只放 apk 和 README，不要把源码 push 过去。
+注意：仓库同时存放源码和发行版，tag 打在 master 上。
 EOF
   exit 0
 fi

@@ -3,6 +3,9 @@
 Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 → 点选直接上屏。
 界面极简：一条状态栏 + 竖排回复卡片。**默认不显示键盘**，只给回复；要自己打字时点右上角「键盘」切回来。
 
+许可证：[GPL-3.0](LICENSE)。本项目内置的 `liblibrime_jni.so` 由 Trime 构建、含 GPL-3.0 代码，
+第三方组件与词库的许可情况见 [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md)。
+
 ## 功能
 
 | 能力 | 说明 |
@@ -104,22 +107,21 @@ bash release.sh -m "..." --publish       # 再自动建 Release 并上传附件�
 
 更新链路：键盘每次弹出 / 主界面回前台时静默检查（12 小时节流）→ 有新版本在键盘顶部出「有新版本 vX 可用 · 去更新」→ 点击进主界面弹窗 → 下载 → **校验签名** → 拉起系统安装器。用户点「稍后再说」后该版本不再打扰。
 
-#### 为什么用「空壳公开仓库」
+#### 为什么仓库是公开的
 
-Gitee / GitHub 的发行版接口对**私有仓库**匿名返回 403/404，要读就得带 token，而 token 打进 APK 等于把仓库权限公开。所以：
+Gitee / GitHub 的发行版接口对**私有仓库**匿名返回 403/404，要读就得带 token，而 token 打进 APK 等于把仓库权限公开。所以仓库本身就是公开的，源码和发行版放在一起：
 
-| 仓库 | 可见性 | 内容 |
-|---|---|---|
-| `whisper-type` | 私有 | 全部源码 |
-| `aiime` | 公开 | **只有 README 和 Release 附件**，不推任何源码 |
+```
+junjie2048/whisper-type  公开  源码 + Release + apk
+```
 
-已有仓库的人想改你的东西，最多只能 fork 一个空 README 或提 PR——合并权始终在你手上，非协作者没有 push 权限。
+别人能做的只有 Fork、提 Issue、发 PR（**合并不合并始终由你决定**），非协作者没有 push 权限，也改不了你的发行版和附件。不需要额外维护一个只放 apk 的空壳仓库。
 
-> 建空壳仓库时第一次提交只放 README。**不要把私有仓库 push/fork 过去**，git 历史会带着全部源码。
+而且这个仓库本来就该公开：`jniLibs` 里的 `liblibrime_jni.so` 由 Trime 构建、含 **GPL-3.0** 代码，闭源分发整个 APK 会违反 GPL。本仓库以 GPL-3.0 授权（见 [LICENSE](LICENSE)），第三方组件清单在 [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md)。
 
 ```properties
 # local.properties（可选，覆盖编译进包的版本源；多个源用 ; 分隔）
-UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/你的账号/aiime/releases/latest
+UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/你的账号/你的仓库/releases/latest
 ```
 
 完整流程与常见问题见 [docs/UPDATE.md](docs/UPDATE.md)。

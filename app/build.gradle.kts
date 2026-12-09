@@ -53,11 +53,11 @@ android {
         // UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/you/aiime/releases/latest
         //
         // 注意：私有仓库的发行版接口匿名读不到（要 token，而 token 打进 APK 等于公开），
-        // 所以这里指向的是「只放 apk 的空壳公开仓库」，源码仓库保持私有。
+        // 所以仓库是公开的——源码、发行版、apk 都放在同一个仓库里。
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"${cfg("UPDATE_MANIFEST_URL", "https://gitee.com/api/v5/repos/junjie2048/aiime/releases/latest")}\""
+            "\"${cfg("UPDATE_MANIFEST_URL", "https://gitee.com/api/v5/repos/junjie2048/whisper-type/releases/latest")}\""
         )
     }
 
