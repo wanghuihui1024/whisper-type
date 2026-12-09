@@ -354,6 +354,7 @@
     <!-- 语音输入 -->
     <string name="settings_voice">语音输入</string>
     <string name="settings_voice_hint">按住语音键说话，先转成文字再上屏。上面的选项只影响语音识别这一路，与回复生成无关。</string>
+    <string name="settings_voice_no_model">当前账号没配语音模型，按语音键只会一直报错 · 点这里去配（智谱 GLM、硅基流动）</string>
 
     <!-- 版本更新 -->
     <string name="settings_version">版本 %1$s</string>

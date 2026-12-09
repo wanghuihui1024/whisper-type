@@ -157,6 +157,20 @@
             android:layout_marginTop="32dp"
             android:text="@string/settings_voice" />
 
+        <!-- 语音这一路的前提：没配带语音模型的账号，按键只会一直报错，先把坑摆在分组标题下面 -->
+        <TextView
+            android:id="@+id/voiceWarn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:lineSpacingExtra="2dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/settings_voice_no_model"
+            android:textColor="@color/accent"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/voiceCard"
             android:layout_width="match_parent"

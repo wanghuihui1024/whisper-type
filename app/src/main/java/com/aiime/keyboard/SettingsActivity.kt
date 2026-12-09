@@ -658,6 +658,16 @@ class SettingsActivity : AppCompatActivity() {
     private fun renderVoice() {
         val c = binding.voiceCard
         c.removeAllViews()
+        // 没配语音模型时把提示提到分组标题下面：卡片里那条要滚到最底才看见，等于没提示
+        val asrProv = Prefs.asrProvider() ?: Prefs.activeProvider()
+        val warn = binding.voiceWarn
+        if (asrProv?.asrModelName.isNullOrBlank()) {
+            warn.visibility = View.VISIBLE
+            warn.setOnClickListener { showVoiceModelSetup(asrProv) }
+        } else {
+            warn.visibility = View.GONE
+            warn.setOnClickListener(null)
+        }
         c.addView(
             FormUi.switchRow(
                 this,
@@ -734,7 +744,7 @@ class SettingsActivity : AppCompatActivity() {
             ) { Prefs.voiceFixSuggest = it }
         )
         // 语音识别模型快捷切换：不同模型准确率差别明显，方便当场对比
-        val ap = Prefs.asrProvider() ?: Prefs.activeProvider()
+        val ap = asrProv
         val curAsr = ap?.asrModelName.orEmpty()
         c.addView(FormUi.divider(this))
         if (curAsr.isNotBlank()) {
