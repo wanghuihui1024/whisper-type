@@ -28,6 +28,22 @@ fun cfg(name: String, def: String = ""): String {
 val releaseKeyStore = rootProject.file("keystore/aiime-release.jks")
 val hasReleaseKey = releaseKeyStore.exists()
 
+/**
+ * 发版包绝不能退回 debug 签名：证书一变，所有已装用户都装不上新版本
+ * （Flyme 会报「安装包无效或不兼容」，实为 INSTALL_FAILED_UPDATE_INCOMPATIBLE）。
+ * 所以缺 keystore 时只拦「release 相关任务」，assembleDebug 照常能编。
+ */
+val wantsRelease = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true) || it.contains("bundle", ignoreCase = true)
+}
+if (wantsRelease && !hasReleaseKey) {
+    throw GradleException(
+        "缺少正式签名文件 keystore/aiime-release.jks，拒绝打 release 包。\n" +
+            "换电脑时必须先把 keystore/ 和 local.properties 里的 RELEASE_STORE_PASSWORD / RELEASE_KEY_PASSWORD 拷过来。\n" +
+            "证书指纹应为 SHA-256: 8d7abb84824723d74f7ef1901da647416fc6da7cad27f6d50e8933e5d03fa5e0"
+    )
+}
+
 android {
     namespace = "com.aiime.keyboard"
     compileSdk = 34
@@ -76,11 +92,8 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (hasReleaseKey) {
-                signingConfigs.getByName("aiime")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // 上面已经拦过「无 keystore 打 release」，这里不会走到 null
+            signingConfig = signingConfigs.findByName("aiime")
         }
         debug {
             // 与 release 同签名：真机上可以直接用 debug 包验证升级链路

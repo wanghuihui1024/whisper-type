@@ -270,3 +270,55 @@ adb $D shell "settings put secure enabled_accessibility_services com.aiime.keybo
 ```
 
 魅族这台分辨率 1440x3200：`screencap` 回来的图显示宽度 483，换算比例 ≈2.98，`input tap` 坐标要乘这个系数。
+
+## 10. 换电脑构建 / 发版
+
+发版包必须用同一张证书签，否则所有已装用户都会遇到 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`（Flyme 显示「安装包无效或不兼容」）。
+
+### 必须带走的两样东西
+
+| 文件 | 内容 | 现在在哪 |
+|---|---|---|
+| `keystore/aiime-release.jks` | 正式签名密钥库（alias `aiime`） | 仓库根目录，**已 gitignore** |
+| `local.properties` 里的三项 | `RELEASE_STORE_PASSWORD` / `RELEASE_KEY_PASSWORD` / `RELEASE_KEY_ALIAS` | 仓库根目录，**已 gitignore** |
+
+证书指纹（核对基准）：
+
+```
+SHA-256: 8d7abb84824723d74f7ef1901da647416fc6da7cad27f6d50e8933e5d03fa5e0
+DN:      CN=Junjie, OU=AiIme, O=AiIme, L=Beijing, ST=Beijing, C=CN
+```
+
+传输建议：`7z a -p -mhe=on aiime-signing.7z keystore local.properties`，密码单独记在密码管理器里。
+**不要**放进仓库、不要走聊天工具明文发。
+
+### 两道自动闸门（已内置）
+
+1. **Gradle**：缺 `keystore/aiime-release.jks` 时，任何 release 任务直接失败，不再静默退回 debug 签名：
+
+   ```
+   缺少正式签名文件 keystore/aiime-release.jks，拒绝打 release 包。
+   ```
+
+   `assembleDebug` 不受影响，新电脑上照样能编着调试。
+
+2. **release.sh**：打完包比对证书指纹，不一致就中止，不发版：
+
+   ```
+   证书: CN=Junjie, OU=AiIme, ...
+   SHA-256: 8d7abb84...
+     ✓ 与正式证书一致
+   ```
+
+   指纹可用 `EXPECTED_CERT_SHA256=...` 覆盖，仅换证书时才会用到。
+
+### 证书丢了会怎样
+
+没有任何补救手段。签名不同的包装不上，只能让用户卸载重装，本地数据（配置、rime 用户词典）全部丢失，
+且客户端 `Updater.verifySigner` 会把新包当成「被替换的包」直接拒绝。
+所以 `aiime-release.jks` 至少要有两份离线备份（U 盘 / 加密网盘 / 密码管理器附件）。
+
+### 顺带：构建不可复现
+
+同一份代码两次 `assembleRelease`，APK 的 sha256 不同（zip 时间戳 + 签名块随机）。
+改完代码重新构建后必须重新发版、重新贴哈希，不能沿用旧说明里的 sha256。

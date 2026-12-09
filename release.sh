@@ -65,13 +65,33 @@ env -i \
 [ -f "$APK" ] || { echo "✗ 编译失败，没有产出 $APK"; exit 1; }
 
 # ---------- 2. 校验签名 ----------
+# 发版包的证书必须和 keystore/aiime-release.jks 一致。
+# 换了电脑、忘了拷 keystore、或者退回了 debug 签名，都会在这里被拦住——
+# 否则发出去的包老用户一律 INSTALL_FAILED_UPDATE_INCOMPATIBLE（Flyme 显示「安装包无效或不兼容」）。
 echo "→ 校验签名…"
+EXP_SHA="${EXPECTED_CERT_SHA256:-8d7abb84824723d74f7ef1901da647416fc6da7cad27f6d50e8933e5d03fa5e0}"
 BT=$(ls -d "${ANDROID_HOME:-$HOME/AndroidSdk}"/build-tools/* 2>/dev/null | tail -1)
-if [ -n "${BT:-}" ] && [ -f "$BT/apksigner.bat" ]; then
-  "$BT/apksigner.bat" verify --print-certs "$APK" | head -3
-elif [ -n "${BT:-}" ] && [ -f "$BT/apksigner" ]; then
-  "$BT/apksigner" verify --print-certs "$APK" | head -3
+AS=""
+[ -n "${BT:-}" ] && [ -f "$BT/apksigner.bat" ] && AS="$BT/apksigner.bat"
+[ -z "$AS" ] && [ -n "${BT:-}" ] && [ -f "$BT/apksigner" ] && AS="$BT/apksigner"
+[ -n "$AS" ] || { echo "✗ 找不到 apksigner（build-tools 目录：${BT:-未找到}）"; exit 1; }
+
+CERTS=$("$AS" verify --print-certs "$APK" 2>&1 | tr -d '\r')
+ACT_SHA=$(printf '%s\n' "$CERTS" | grep -m1 'SHA-256 digest' | grep -oE '[0-9a-f]{64}')
+DN=$(printf '%s\n' "$CERTS" | grep -m1 'certificate DN' | sed 's/.*DN: //')
+echo "  证书: ${DN:-未知}"
+echo "  SHA-256: ${ACT_SHA:-未取到}"
+if [ "$ACT_SHA" != "$EXP_SHA" ]; then
+  cat <<EOF
+✗ 签名证书不匹配，已中止发版。
+  期望: $EXP_SHA
+  实际: ${ACT_SHA:-未取到}
+原因多半是：换电脑没拷 keystore/aiime-release.jks 与 local.properties 里的密码，
+或者被人改成了 debug 签名。这样发出去老用户一定装不上。
+EOF
+  exit 1
 fi
+echo "  ✓ 与正式证书一致"
 
 # ---------- 3. 说明 + 哈希 ----------
 SIZE=$(stat -c %s "$APK" 2>/dev/null || echo 0)
