@@ -16,4 +16,6 @@
     <color name="success">#3AD29F</color>
     <color name="danger">#FF6B6B</color>
     <color name="shadow">#33000000</color>
+    <!-- 引导页未选中页码点 -->
+    <color name="onboard_dot">#3A404A</color>
 </resources>

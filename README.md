@@ -23,6 +23,7 @@ Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 
 | 键盘布局 | ✅ 全键盘 / 九宫格拼音 / 九宫格五笔（设置 → 键盘布局，自动切到对应 Rime 方案） |
 | 皮肤 / 明暗 | ✅ 4 款皮肤（晴空、墨玉、青竹、暖沙），每款自带白天 + 夜间两套配色；明暗可选「跟随系统 / 白天 / 夜间」，切换即时生效 |
 | 手写输入 | ✅ 键盘右上角「手写」，画完点识别；走百度手写 OCR，需在 设置 → 手写输入 填 API Key / Secret Key |
+| 首次引导 | ✅ 装好后第一次打开应用，4 张可左右滑动的图讲清「能干什么 / 怎么开始打字」，最后一张是「开始使用」；看过一次不再出现 |
 | 版本更新 | ✅ 打开应用自动检查（12 小时一次），有新版弹窗显示更新说明 + 「立即更新」，应用内下载并拉起系统安装器；设置页可看当前版本、手动检查 |
 
 ## 安装（Android 8.0+）
@@ -50,6 +51,7 @@ Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 
 ```
 app/src/main/java/com/aiime/keyboard/
 ├── MainActivity.kt              首页：启用状态 / 账号卡片 / 偏好
+├── OnboardingActivity.kt        首次启动引导：4 张可滑动的功能图 + 开始使用
 ├── SettingsActivity.kt          设置：当前模型切换、生成参数、上下文、系统入口
 ├── VendorPickerActivity.kt      模型服务商目录（21 家，分组 + 免费/付费标签）
 ├── ProviderEditActivity.kt      账号编辑 + 连接测试
@@ -65,6 +67,7 @@ app/src/main/java/com/aiime/keyboard/
 ├── theme/SkinManager.kt         皮肤 + 明暗模式解析、变更通知（AppCompat 夜间模式同步）
 ├── theme/SkinDrawables.kt       按皮肤现画键盘背景（按键 / 胶囊 / 卡片 / 圆角底板）
 ├── ui/UpdatePrompt.kt           新版本弹窗 + 下载进度
+├── ui/SnapPager.kt              整页吸附的横向容器（引导页翻页用，无额外依赖）
 └── ui/FormUi.kt                 表单行组件
 ```
 

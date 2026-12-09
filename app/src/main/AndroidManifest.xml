@@ -34,6 +34,11 @@
         </activity>
 
         <activity android:name=".ProviderEditActivity" android:exported="false" />
+        <!-- 首次启动的功能引导；首页在它结束后把首页拉起来 -->
+        <activity
+            android:name=".OnboardingActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AiIme" />
         <activity android:name=".VendorPickerActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <!-- 划词处理：出现在任意应用的文字选择菜单里 -->

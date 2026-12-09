@@ -52,8 +52,18 @@ class MainActivity : AppCompatActivity() {
     private var checkingUpdate = false
     private var accAsked = false
 
+    /** 本次启动交给了引导页，binding 没初始化，后续生命周期全部跳过 */
+    private var redirectedToOnboarding = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 首次打开：先让位给引导页，它讲完「开始使用」再把这里拉起来
+        if (!Prefs.onboardDone) {
+            redirectedToOnboarding = true
+            startActivity(Intent(this, OnboardingActivity::class.java))
+            finish()
+            return
+        }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -124,6 +134,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (redirectedToOnboarding) return
         renderProviders()
         renderPrefs()
         refreshAccounts()

@@ -304,6 +304,14 @@ object Prefs {
         get() = sp.getBoolean(KEY_SELFTEST, false)
         set(v) = sp.edit().putBoolean(KEY_SELFTEST, v).apply()
 
+    /**
+     * 首次启动的功能引导（几张可左右滑动的图）已经看过。
+     * 第一次打开应用时先展示，之后不再打扰；清数据或重装会重新出现。
+     */
+    var onboardDone: Boolean
+        get() = sp.getBoolean("onboard_done", false)
+        set(v) = sp.edit().putBoolean("onboard_done", v).apply()
+
     // region 版本更新
 
     /** 上次检查更新的时间戳，用来做节流（默认 12 小时一次）。 */
