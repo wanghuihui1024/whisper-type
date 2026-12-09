@@ -234,3 +234,39 @@ adb exec-out run-as com.aiime.keyboard tar -cf - . > backup_aiime_data.tar
 adb push backup_aiime_data.tar /data/local/tmp/aiime_data.tar
 adb shell "cat /data/local/tmp/aiime_data.tar | run-as com.aiime.keyboard tar -xf -"
 ```
+
+### 2026-12-09 魅族 20 Pro（Android 16 / API 36）：升级到 v1.2.0 报「安装包无效或不兼容」
+
+现象：App 内更新能下载完、能拉起安装器，但系统弹「安装包无效或不兼容」。`adb install -r` 还原出真实错误：
+
+```
+INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.aiime.keyboard
+signatures do not match newer version; ignoring!
+```
+
+原因：机上装的是**别处编的 debug 包**（证书 `CN=Android Debug`, SHA-256 `8a47b82c…`），
+新发版用 `keystore/aiime-release.jks`（`8d7abb84…`），两张证书不同，覆盖不了。
+注意 Flyme 把签名冲突笼统显示成「安装包无效或不兼容」，别被文案带偏，先 `adb install -r` 拿错误码。
+
+坑点：**正式包不可调试，装完 `run-as` 就失效了**，数据没法再还原。
+所以不能「卸载 → 直接装 release → 想还原」，必须借道 debug 包：
+
+```bash
+D="-s <序列号>"
+# 1) 备份（此时机上还是 debuggable 的旧包）
+adb $D exec-out "run-as com.aiime.keyboard tar -cf - ." > backup_meizu.tar
+# 2) 卸载 + 装 debug 包（与 release 同证书，见 build.gradle.kts 注释）
+adb $D uninstall com.aiime.keyboard
+adb $D install app/build/outputs/apk/debug/app-debug.apk
+# 3) 还原
+adb $D push backup_meizu.tar /data/local/tmp/aiime_data.tar
+adb $D shell "run-as com.aiime.keyboard tar -xf /data/local/tmp/aiime_data.tar -C /data/data/com.aiime.keyboard"
+# 4) 同证书同 versionCode，直接覆盖成正式包，数据原样保留
+adb $D install -r app/build/outputs/apk/release/app-release.apk
+# 5) 重设输入法（必须 ime enable，光 ime set 会报 Unknown input method）
+adb $D shell "ime enable com.aiime.keyboard/.ime.AiImeService"
+adb $D shell "ime set com.aiime.keyboard/.ime.AiImeService"
+adb $D shell "settings put secure enabled_accessibility_services com.aiime.keyboard/com.aiime.keyboard.context.ScreenReaderService; settings put secure accessibility_enabled 1"
+```
+
+魅族这台分辨率 1440x3200：`screencap` 回来的图显示宽度 483，换算比例 ≈2.98，`input tap` 坐标要乘这个系数。
