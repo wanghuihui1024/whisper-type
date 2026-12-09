@@ -140,7 +140,7 @@ adb pull /sdcard/ui.xml
 | 输入法被系统自动切回 / 键盘闪退 | Flyme 后台限制：应用管理 → 轻语输入法 → 允许后台运行，关闭「应用速冻」 |
 | 键盘列表里没有「轻语输入法」 | `adb shell ime list -a`；确认 APK 装的是当前版本 |
 | 切换后仍是系统键盘 | 重新 `ime set`；或重启当前聊天应用 |
-| 状态栏提示「输入法未开无障碍权限，读不到聊天」（无障碍没授权时是「点此开启」） | 无障碍没连上：`adb shell dumpsys accessibility | findstr aiime`；也可点状态栏文字直接跳系统无障碍设置 |
+| 状态栏提示「无障碍权限未获取，读不到聊天」（无障碍没授权时是「点此开启」） | 无障碍没连上：`adb shell dumpsys accessibility | findstr aiime`；也可点状态栏文字直接跳系统无障碍设置 |
 | 读到的内容不对（标题、时间、按钮混进来） | 正常范围，`ScreenTextExtractor.noise` 里加词；或改用日志 tail 判断是否只是尾部噪声 |
 | 点「换一批」没反应 | 正在请求中（`generating` 期间按钮无效），或上次 prompt 完全相同被去重 |
 | 生成失败 401 | Key 无效；日志里有接口返回体 |
@@ -173,7 +173,7 @@ adb pull /sdcard/ui.xml
 
 开启后系统还会弹一次权限确认，选「允许」（部分机型要再点「仍然允许」或验证锁屏密码）。
 
-> **魅族 / Flyme 实测（2026-12，MEIZU 20 Pro / Android 16）**：早前版本用 `settings put secure enabled_accessibility_services` 写进去会被系统立刻移除；2026-12-08 复测**该命令已生效**（`dumpsys accessibility` 能看到 Bound services = 轻语 · 屏幕内容读取）。但 `am force-stop` 或 `install -r` / 卸载重装之后，Flyme 一定会把读屏从启用列表摘掉，看着就是键盘顶栏变成「输入法未开无障碍权限」，重写一次即可，别以为是代码坏了。
+> **魅族 / Flyme 实测（2026-12，MEIZU 20 Pro / Android 16）**：早前版本用 `settings put secure enabled_accessibility_services` 写进去会被系统立刻移除；2026-12-08 复测**该命令已生效**（`dumpsys accessibility` 能看到 Bound services = 轻语 · 屏幕内容读取）。但 `am force-stop` 或 `install -r` / 卸载重装之后，Flyme 一定会把读屏从启用列表摘掉，看着就是键盘顶栏变成「无障碍权限未获取」，重写一次即可，别以为是代码坏了。
 
 命令行等价操作（无线调试连上后）：
 
@@ -225,3 +225,12 @@ MSYS_NO_PATHCONV=1 adb shell "settings put secure enabled_accessibility_services
 ```
 
 要点：`install -r` 会重置默认输入法和无障碍绑定；重装后第一次唤起键盘偶尔不弹，再点一次输入框、或 `ime set` 一次即可。
+
+2026-12-09 实测补充：手机上原包（v1.1.0）是从 Gitee Release 下载安装的，签名与本机 `~/.android/debug.keystore` 不同，所以本机 `assembleDebug` 一定装不上，报的就是这个错。Git Bash 下整包备份一条命令即可（119MB 含 rime 词典，二进制重定向安全），比 `push` 往返更省事：
+
+```bash
+adb exec-out run-as com.aiime.keyboard tar -cf - . > backup_aiime_data.tar
+# 还原：cat 由 shell 用户读 /data/local/tmp，管道喂给 run-as，绕开目录权限
+adb push backup_aiime_data.tar /data/local/tmp/aiime_data.tar
+adb shell "cat /data/local/tmp/aiime_data.tar | run-as com.aiime.keyboard tar -xf -"
+```
