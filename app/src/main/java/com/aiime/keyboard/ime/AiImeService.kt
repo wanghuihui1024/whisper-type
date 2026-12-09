@@ -351,7 +351,10 @@ class AiImeService : InputMethodService() {
         updateContextBar()
         updateAccountBar()
         refreshAccountQuietly()
-        if (Prefs.autoSuggest) {
+        notifyAccessEnabled()
+        // 首次使用先问一次无障碍授权，问完这轮不自动生成（面板挡着，生成了也看不见）
+        if (maybePromptAccessFirstRun()) return
+        if (Prefs.autoSuggest && !accPromptPending) {
             handler.postDelayed({ generate(manual = false) }, 700)
         }
     }
@@ -1987,6 +1990,11 @@ class AiImeService : InputMethodService() {
     /** 仅调试用：打开编辑工具面板（含「问一下 AI」）。 */
     fun debugOpenTools() {
         showEditTools()
+    }
+
+    /** 仅调试用：等同于点首次询问里的「允许」，验证能否一步跳到无障碍开关页。 */
+    fun debugOpenAccessSettings() {
+        openAccessibilitySettings()
     }
 
     /** 仅调试用：直接打开问 AI 面板。 */
@@ -3651,6 +3659,8 @@ class AiImeService : InputMethodService() {
         updateContextBar()
         if (!isVisible || ctx == null || generating) return
         if (!Prefs.autoSuggest) return
+        // 首次授权询问还开着：先让用户把话看完，别被自动生成抢了层
+        if (accPromptPending) return
         if (ctx.signature == lastSuggestedSignature) return
         handler.postDelayed({
             val latest = ScreenContextStore.current
@@ -3767,22 +3777,69 @@ class AiImeService : InputMethodService() {
         )
     }
 
-    private fun openAccessibilitySettings() {
-        val component = android.content.ComponentName(this, ScreenReaderService::class.java)
-        // 与 SettingsActivity 里同一个私有 action（系统没有公开常量）
-        val detail = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra("android.provider.extra.COMPONENT_NAME", component.flattenToString())
-            putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
+    /**
+     * 首次弹键盘时主动问一次「允许轻语输入法获取无障碍权限？」。
+     *
+     * 系统不允许应用自己打开这个开关（WRITE_SECURE_SETTINGS 是系统签名权限），
+     * 所以「同意」做成一步到位：直接跳到轻语这一条的详情页，用户打开开关、
+     * 按返回就回到键盘 —— 不用自己在一层层设置里找。
+     * 点了「暂不」同样记下，不再反复打扰；键盘里原有的
+     * 「无障碍权限未获取，点此开启」提示保持不变。
+     *
+     * @return true 表示这次弹了询问面板，调用方应跳过自动生成
+     */
+    private fun maybePromptAccessFirstRun(): Boolean {
+        if (Prefs.accPromptAnswered) return false
+        if (ScreenReaderService.isEnabled(this)) {
+            Prefs.accPromptAnswered = true
+            return false
         }
-        if (runCatching { startActivity(detail) }.isFailure) {
-            runCatching {
-                startActivity(
-                    Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (binding == null) return false
+        accPromptPending = true
+        handler.postDelayed({
+            if (!isVisible || binding == null) {
+                accPromptPending = false
+                return@postDelayed
+            }
+            Prefs.accPromptAnswered = true
+            Diag.d("acc prompt show")
+            showPanelDialog(
+                getString(R.string.acc_first_title),
+                getString(R.string.acc_first_body),
+                listOf(
+                    // 与首页那个同文案的系统对话框保持同一顺序：左「暂不」右「允许」
+                    getString(R.string.acc_first_later) to {
+                        accPromptPending = false
+                        closePanel()
+                    },
+                    getString(R.string.acc_first_allow) to {
+                        accPromptPending = false
+                        closePanel()
+                        // 立刻跳，不要延迟：拉设置页会让键盘收起，
+                        // onFinishInputView 里的 removeCallbacksAndMessages 会把延迟任务清掉
+                        openAccessibilitySettings()
+                    }
                 )
-            }.onFailure { toast(getString(R.string.acc_guide_title)) }
-        }
+            )
+        }, 260)
+        return true
+    }
+
+    /** 上一次看到的授权状态；null 表示还没观测过，避免首次弹键盘就误报「已开启」。 */
+    private var lastAccEnabled: Boolean? = null
+
+    /** 首次授权询问还挂在屏幕上：这段时间不自动生成，面板会被候选盖掉。 */
+    private var accPromptPending = false
+
+    /** 从设置页返回后发现权限已打开，给一句确认，省得用户怀疑有没有生效。 */
+    private fun notifyAccessEnabled() {
+        val now = ScreenReaderService.isEnabled(this)
+        if (lastAccEnabled == false && now) toast(getString(R.string.acc_enabled_toast))
+        lastAccEnabled = now
+    }
+
+    private fun openAccessibilitySettings() {
+        if (!ScreenReaderService.openSettings(this)) toast(getString(R.string.acc_guide_title))
     }
 
     private fun showContextPanel() {

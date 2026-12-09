@@ -28,6 +28,13 @@
     <string name="acc_still_generate">仍然生成</string>
     <string name="ctx_need_access">无障碍权限未获取，点此开启 ›</string>
 
+    <!-- 首次使用时主动问一次：同意就跳到轻语这一条的开关页，不让用户自己去设置里翻 -->
+    <string name="acc_first_title">允许轻语输入法获取无障碍权限？</string>
+    <string name="acc_first_body">读取聊天内容靠的是系统里的「无障碍」权限（有的手机叫「屏幕读取」）。有了它，轻语才看得懂对方说了什么，才能写出接得上的回复。\n\n· 只在键盘弹出时读取当前界面文字，读完只放在手机内存里，不上传、不保存\n· 不会模拟点击，也不会改动你的任何操作\n\n点「允许」会直接打开轻语这一条的开关页，打开开关后返回即可。不授权也能正常打字，只是没有 AI 回复建议。</string>
+    <string name="acc_first_allow">允许</string>
+    <string name="acc_first_later">暂不</string>
+    <string name="acc_enabled_toast">无障碍权限已开启，现在能读取聊天内容了</string>
+
     <string name="account_section">AI 账号</string>
     <string name="account_add">+ 添加模型服务商</string>
     <string name="account_empty">还没有配置账号。点下方按钮挑选服务商，免费的和付费的都支持</string>

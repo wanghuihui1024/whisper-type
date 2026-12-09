@@ -60,6 +60,9 @@ class ScreenReaderService : AccessibilityService() {
     }
 
     companion object {
+        /** 系统没有公开这个 action 常量，但各家 ROM 都认 */
+        const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+
         @Volatile
         var instance: ScreenReaderService? = null
             private set
@@ -73,6 +76,28 @@ class ScreenReaderService : AccessibilityService() {
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ) ?: return false
             return enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
+        }
+
+        /**
+         * 一步跳到本服务的无障碍开关页。
+         *
+         * 系统不允许应用自己改这个开关（WRITE_SECURE_SETTINGS 是系统签名权限），
+         * 能做的极限是「不再让用户去设置里一层层找」：优先直接打开轻语这一条的详情页，
+         * 失败再退到无障碍列表，最后退到系统设置首页。返回 true 表示已经跳出去了。
+         */
+        fun openSettings(context: Context): Boolean {
+            val component = ComponentName(context, ScreenReaderService::class.java)
+            val detail = Intent(ACTION_ACCESSIBILITY_DETAILS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra("android.provider.extra.COMPONENT_NAME", component.flattenToString())
+                putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
+            }
+            if (runCatching { context.startActivity(detail) }.isSuccess) return true
+            val list = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { context.startActivity(list) }.isSuccess) return true
+            val root = Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return runCatching { context.startActivity(root) }.isSuccess
         }
     }
 }

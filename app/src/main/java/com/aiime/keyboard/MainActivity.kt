@@ -1,7 +1,6 @@
 package com.aiime.keyboard
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -39,7 +38,6 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
 
     private companion object {
-        const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
         const val REQ_MIC = 1001
 
         /** 自动检查节流：12 小时内只查一次，避免每次回前台都发请求 */
@@ -50,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var refreshing = false
     private var checkingUpdate = false
+    private var accAsked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +69,8 @@ class MainActivity : AppCompatActivity() {
             != PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+        } else {
+            maybeAskAccessibility()
         }
         binding.btnAdd.setOnClickListener {
             startActivity(Intent(this, VendorPickerActivity::class.java))
@@ -129,6 +130,16 @@ class MainActivity : AppCompatActivity() {
         maybeCheckUpdate()
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // 系统权限弹窗关掉之后再问无障碍，别两个弹窗叠在一起
+        if (requestCode == REQ_MIC) maybeAskAccessibility()
+    }
+
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
@@ -177,17 +188,33 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** 优先跳到本服务的无障碍详情页，很多 ROM 的「无障碍」入口藏得深。 */
-    private fun openAccessibilitySettings() {
-        val component = ComponentName(this, ScreenReaderService::class.java)
-        val detail = Intent(ACTION_ACCESSIBILITY_DETAILS).apply {
-            putExtra("android.provider.extra.COMPONENT_NAME", component.flattenToString())
-            putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
+    /**
+     * 首次打开时主动问一次无障碍授权。同意就直接跳到轻语这一条的开关页，
+     * 不再让用户自己去设置里一层层找（系统不允许应用直接改这个开关）。
+     * 拒绝后不再弹，状态卡的「未授权 / 去授权」照旧保留。
+     */
+    private fun maybeAskAccessibility() {
+        if (accAsked) return
+        accAsked = true
+        if (Prefs.accPromptAnswered) return
+        if (ScreenReaderService.isEnabled(this)) {
+            Prefs.accPromptAnswered = true
+            return
         }
-        val opened = runCatching { startActivity(detail) }.isSuccess
-        if (opened) return
-        val list = runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }.isSuccess
-        if (!list) runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+        Prefs.accPromptAnswered = true
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.acc_first_title)
+            .setMessage(R.string.acc_first_body)
+            .setNegativeButton(R.string.acc_first_later, null)
+            .setPositiveButton(R.string.acc_first_allow) { _, _ -> openAccessibilitySettings() }
+            .show()
+    }
+
+    /** 直接跳到本服务的无障碍详情页，不成功再退到列表 / 系统设置。 */
+    private fun openAccessibilitySettings() {
+        if (!ScreenReaderService.openSettings(this)) {
+            android.widget.Toast.makeText(this, R.string.acc_guide_title, android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     // endregion

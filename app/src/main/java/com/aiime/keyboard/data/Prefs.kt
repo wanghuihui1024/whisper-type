@@ -316,6 +316,15 @@ object Prefs {
         get() = sp.getBoolean("tools_hint_seen", false)
         set(v) = sp.edit().putBoolean("tools_hint_seen", v).apply()
 
+    /**
+     * 首次使用时的「允许获取无障碍权限？」已经问过一次。
+     * 无论用户点了允许还是暂不都置 true：拒绝后不再反复弹，键盘里的
+     * 「无障碍权限未获取，点此开启」提示照旧保留。
+     */
+    var accPromptAnswered: Boolean
+        get() = sp.getBoolean("acc_prompt_answered", false)
+        set(v) = sp.edit().putBoolean("acc_prompt_answered", v).apply()
+
     /** 用户点了「稍后再说」的版本号，同一版本不再反复弹窗。 */
     var updateSkippedVersion: String
         get() = sp.getString("update_skipped_version", "") ?: ""

@@ -1,6 +1,5 @@
 package com.aiime.keyboard
 
-import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -49,7 +48,6 @@ const val SETTINGS_ANCHOR_HW = "handwriting"
 class SettingsActivity : AppCompatActivity() {
 
     private companion object {
-        const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
 
         /** 百度智能云 OCR 控制台：手写识别用的 API Key / Secret Key 在这里拿。 */
         const val HW_CONSOLE_URL = "https://console.bce.baidu.com/ai-engine/old/#/ai/ocr/overview/index"
@@ -981,14 +979,7 @@ class SettingsActivity : AppCompatActivity() {
                     .setMessage(R.string.acc_guide_body)
                     .setNegativeButton(R.string.dialog_cancel, null)
                     .setPositiveButton(R.string.acc_guide_go) { _, _ ->
-                        val component = ComponentName(this, ScreenReaderService::class.java)
-                        val detail = Intent(ACTION_ACCESSIBILITY_DETAILS).apply {
-                            putExtra("android.provider.extra.COMPONENT_NAME", component.flattenToString())
-                            putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
-                        }
-                        if (runCatching { startActivity(detail) }.isFailure) {
-                            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                        }
+                        ScreenReaderService.openSettings(this)
                     }
                     .show()
             }
