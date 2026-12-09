@@ -291,7 +291,7 @@ class AiImeService : InputMethodService() {
         b.btnKeyboard.setTextColor(pal.muted)
         syncModeButton(b)
         b.btnVoice.setTextColor(pal.muted)
-        b.btnSettings.setColorFilter(pal.muted)
+        b.btnSettings.setTextColor(pal.muted)
         b.btnHide.setColorFilter(pal.muted)
 
         b.panelTitle.setTextColor(pal.accent)

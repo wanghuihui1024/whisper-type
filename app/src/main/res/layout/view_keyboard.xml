@@ -147,16 +147,20 @@
                     android:textColor="@color/muted"
                     android:textSize="12sp" />
 
-                <ImageView
+                <!-- 原为齿轮图标，语义不如文字直白；与剪贴板/工具同款纯文字 -->
+                <TextView
                     android:id="@+id/btnSettings"
-                    android:layout_width="28dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="26dp"
                     android:layout_marginEnd="2dp"
                     android:contentDescription="@string/kb_settings"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
                     android:paddingStart="4dp"
-                    android:paddingEnd="4dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_settings" />
+                    android:paddingEnd="6dp"
+                    android:text="@string/kb_settings"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
 
                 <!-- 原为「⋯」，语义不明；改成纯文字「工具」，与面板标题「编辑工具」对上 -->
                 <TextView
