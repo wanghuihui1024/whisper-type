@@ -155,16 +155,13 @@
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_settings" />
 
-                <!-- 原为「⋯」，语义不明；改成「铅笔 + 工具」，与面板标题「编辑工具」对上 -->
+                <!-- 原为「⋯」，语义不明；改成纯文字「工具」，与面板标题「编辑工具」对上 -->
                 <TextView
                     android:id="@+id/btnTools"
                     android:layout_width="wrap_content"
                     android:layout_height="26dp"
                     android:layout_marginEnd="2dp"
                     android:contentDescription="@string/kb_tools"
-                    android:drawableStart="@drawable/ic_edit"
-                    android:drawablePadding="3dp"
-                    android:drawableTint="@color/muted"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:paddingStart="4dp"

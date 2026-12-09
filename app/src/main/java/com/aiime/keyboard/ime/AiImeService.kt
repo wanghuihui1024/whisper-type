@@ -284,8 +284,6 @@ class AiImeService : InputMethodService() {
         b.accText.setTextColor(pal.accent)
         b.btnHandwriting.setTextColor(pal.muted)
         b.btnTools.setTextColor(pal.muted)
-        // 铅笔图标跟着皮肤走，TextColor 管不到 compound drawable
-        b.btnTools.setCompoundDrawableTintList(ColorStateList.valueOf(pal.muted))
         b.toolsHintText.setTextColor(pal.accent)
         b.toolsHintText.background = SkinDrawables.hintBubble(pal)
         b.toolsHintCaret.setColorFilter(pal.accentSoft)
