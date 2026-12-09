@@ -188,7 +188,7 @@
                     android:paddingEnd="6dp"
                     android:text="@string/kb_mode_keys"
                     android:textColor="@color/muted"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <Space
                     android:layout_width="0dp"
