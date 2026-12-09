@@ -81,21 +81,48 @@ app/src/main/java/com/aiime/keyboard/
 
 ```bash
 ./gradlew assembleDebug      # 产物 app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease    # 当前用 debug 签名，正式发布请配置自己的 keystore
+./gradlew assembleRelease    # 产物 app/build/outputs/apk/release/app-release.apk
 ```
+
+签名：`keystore/aiime-release.jks` + `local.properties` 里的 `RELEASE_STORE_PASSWORD` / `RELEASE_KEY_PASSWORD`。
+debug 和 release **用同一张证书**，手机上才能用 debug 包验证「下载新版本 → 覆盖安装」。
+keystore 和密码都不入库，**必须单独备份**——丢了就再也发不出能覆盖安装的新版本。
+keystore 缺失时编译会退回 debug 签名（仍能编译，但别拿去发布）。
 
 环境：JDK 17、Android SDK 34、Gradle 8.9（wrapper 已带）。
 
 ### 发版要给老用户推更新
 
-改 `versionCode` / `versionName` → 打包 → 在 Gitee 建 Release（tag 如 `v1.1.1`，把 apk 作为附件上传），装过旧版的用户打开应用就会看到更新弹窗。版本取自 tag、说明取自发行版正文、安装包取自附件，不用维护额外清单。完整流程与常见问题见 [docs/UPDATE.md](docs/UPDATE.md)。
+一条命令：
 
-> 前提：仓库必须公开，私有仓库的发行版接口对 App 返回 403。
+```bash
+bash release.sh -m "本次更新说明"        # 编译 + 算 sha256 + 生成发行版说明
+bash release.sh -m "..." --publish       # 再自动建 Release 并上传附件（需 GITEE_TOKEN）
+```
+
+发版前只改 `app/build.gradle.kts` 的 `versionCode`（必须 +1）和 `versionName`，客户端靠这两个值判断要不要提示。
+
+更新链路：键盘每次弹出 / 主界面回前台时静默检查（12 小时节流）→ 有新版本在键盘顶部出「有新版本 vX 可用 · 去更新」→ 点击进主界面弹窗 → 下载 → **校验签名** → 拉起系统安装器。用户点「稍后再说」后该版本不再打扰。
+
+#### 为什么用「空壳公开仓库」
+
+Gitee / GitHub 的发行版接口对**私有仓库**匿名返回 403/404，要读就得带 token，而 token 打进 APK 等于把仓库权限公开。所以：
+
+| 仓库 | 可见性 | 内容 |
+|---|---|---|
+| `whisper-type` | 私有 | 全部源码 |
+| `aiime` | 公开 | **只有 README 和 Release 附件**，不推任何源码 |
+
+已有仓库的人想改你的东西，最多只能 fork 一个空 README 或提 PR——合并权始终在你手上，非协作者没有 push 权限。
+
+> 建空壳仓库时第一次提交只放 README。**不要把私有仓库 push/fork 过去**，git 历史会带着全部源码。
 
 ```properties
 # local.properties（可选，覆盖编译进包的版本源；多个源用 ; 分隔）
-UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/你的账号/你的仓库/releases/latest
+UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/你的账号/aiime/releases/latest
 ```
+
+完整流程与常见问题见 [docs/UPDATE.md](docs/UPDATE.md)。
 
 ## 已知边界
 

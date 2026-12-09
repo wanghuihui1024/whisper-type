@@ -20,6 +20,9 @@ class DebugPanelsReceiver : BroadcastReceiver() {
             ACTION_EXPAND -> AiImeService.instance?.debugToggleExpand()
             ACTION_DUMP -> AiImeService.instance?.debugDumpBar()
             ACTION_ACC -> AiImeService.instance?.debugOpenAccessSettings()
+            ACTION_UPDATE -> AiImeService.instance?.debugShowUpdate(
+                intent.getStringExtra("version").orEmpty()
+            )
         }
         Diag.d("debug broadcast ${intent.action} svc=${AiImeService.instance != null}")
     }
@@ -34,5 +37,6 @@ class DebugPanelsReceiver : BroadcastReceiver() {
         const val ACTION_DUMP = "com.aiime.keyboard.DEBUG_DUMP"
         const val ACTION_EXPAND = "com.aiime.keyboard.DEBUG_EXPAND"
         const val ACTION_ACC = "com.aiime.keyboard.DEBUG_ACC"
+        const val ACTION_UPDATE = "com.aiime.keyboard.DEBUG_UPDATE"
     }
 }

@@ -7,48 +7,65 @@
 ## 一、机制
 
 ```
-发版：打 tag v1.1.1 → 建 Release → 上传 apk 附件 → 发布
+发版：bash release.sh -m "说明" → 建 Release（tag v1.1.1）→ 上传 apk 附件
                     │
-用户侧：启动 MainActivity ──► GET /repos/{owner}/{repo}/releases/latest（12 小时节流）
+用户侧：键盘弹出 / 主界面回前台 ──► GET /repos/{owner}/{repo}/releases/latest（12 小时节流）
                     │              │
-                    │              ├─ tag 比本机版本新 → 弹更新窗（说明 + 体积 + 立即更新）
-                    │              └─ 相同/更旧 → 静默
-                    └─ 点「立即更新」→ 下载附件到 Android/data/<包名>/files/update/ → 系统安装器
+                    │              ├─ tag 比本机版本新 → 键盘顶部「有新版本 vX 可用 · 去更新」
+                    │              │   点击 → 主界面弹窗（说明 + 体积 + 立即更新 / 稍后再说）
+                    │              └─ 相同/更旧/已点过稍后 → 静默
+                    └─ 点「立即更新」→ 下载到 Android/data/<包名>/files/update/
+                                       → 校验 sha256（有的话）+ 校验签名
+                                       → 系统安装器
 ```
 
-- 自动检查：`MainActivity.onResume`，12 小时一次（`MainActivity.UPDATE_CHECK_INTERVAL` 可调）
+- 键盘内：`AiImeService.onStartInputView` / `onCreateInputView`，查出结果显示顶部更新条
+- 主界面：`MainActivity.onResume` 弹窗；键盘条点进来时用已缓存结果，不重复请求
 - 手动检查：设置页最下方「版本 1.1.0 · 检查更新」
 - 版本源：编译进 `BuildConfig.UPDATE_MANIFEST_URL`，默认
-  `https://gitee.com/api/v5/repos/junjie2048/whisper-type/releases/latest`
+  `https://gitee.com/api/v5/repos/junjie2048/aiime/releases/latest`（空壳公开仓库）
 
-## 二、前置条件（重要）
+## 二、仓库怎么放（已采用空壳方案）
 
-**仓库必须是公开的。** 私有仓库的发行版接口对 App 返回 `403`，匿名客户端读不到任何版本信息。当前 `junjie2048/whisper-type` 实测就是 403，三选一：
+**发行版接口要求仓库公开**：私有仓库对匿名请求返回 403/404，要读就得带 token，而 token 打进 apk 等于把仓库写权限公开。所以拆成两个仓库：
 
-| 做法 | 说明 |
-| --- | --- |
-| 仓库转公开 | 网页 仓库设置 → 基本信息 → 是否开源/公开。最省事 |
-| 另建公开「发布仓库」 | 只放 apk 与 Release，源码仍私有；清单地址改指向它 |
-| 加 access_token | 不建议：token 打进 apk 等于公开泄露 |
+| 仓库 | 可见性 | 内容 |
+| --- | --- | --- |
+| `whisper-type` | 私有 | 全部源码 |
+| `aiime` | 公开 | 只有 README + Release + apk，**不推源码** |
+
+建空壳仓库的注意点：
+
+1. 网页新建仓库，勾「初始化 README」，第一次提交只有 README
+2. **不要把私有仓库 push 或 fork 过去**——git 历史会携带全部源码，公开后翻 commit 就能看到
+3. 关掉 Issue（设置 → 仓库设置 → 关闭 Issue），PR 合并权本来就在你手上
+4. 不要给任何人协作者权限
 
 换成别的仓库不用改代码，`local.properties` 覆盖地址即可（见第五节）。
 
-## 三、发版四步
+## 三、发版（一条命令）
 
-1. 改 `app/build.gradle.kts`，和 tag 保持一致：
-   ```kotlin
-   versionCode = 3          // 安装包里记录的整数版本，递增
-   versionName = "1.1.1"    // 与 tag 一致，设置页显示它
-   ```
-2. 打包：`./gradlew assembleRelease`（或 `assembleDebug`），产物 `app/build/outputs/apk/release/app-release.apk`，重命名成 `AiIme-1.1.1.apk`
-3. Gitee：仓库 → 发行版 → 新建发行版
-   - 版本号 / tag：`v1.1.1`（**必须能解析成数字版本**，`v` 前缀可有可无）
-   - 发行版说明：写更新内容（Markdown 会被转成纯文本显示在弹窗里）
-   - 附件：上传 `AiIme-1.1.1.apk`
-   - 勾选「设为最新发行版」后发布
-4. 验证：手机装旧版 → 打开应用 → 应看到弹窗；或设置页点「检查更新」
+```bash
+bash release.sh -m "修复状态栏间距；新增 XX"      # 编译 + 签名校验 + 生成说明
+bash release.sh -m "..." --publish               # 再自动建 Release 并上传（需 GITEE_TOKEN）
+```
 
-> 签名必须和用户手机里已装的那份一致，否则安装器报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。当前 release 用 debug 签名，正式对外前请换成自己的 keystore，并让用户卸载重装一次。
+脚本做的事：读版本号 → `assembleRelease` → `apksigner verify` → 算 sha256 → 生成
+`build/release-notes-vX.md`（自动带 `versionCode: N` 和 `sha256:`，客户端优先按整数比较）→ 可选发布。
+
+发版前只改两个值：
+
+```kotlin
+versionCode = 3          // 必须递增，否则老用户收不到提示
+versionName = "1.1.1"
+```
+
+手动发布（不想给 token 时）：Gitee → 发行版 → 新建，tag 填 `v1.1.1`，说明粘贴 `release-notes` 内容，附件传 apk。
+
+> **签名**：已切到正式证书 `keystore/aiime-release.jks`（debug 与 release 共用）。
+> 换签名后老用户必须卸载重装一次（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`）。
+> keystore 和 `local.properties` 里的密码都不入库，**丢了就永远发不出能覆盖安装的新版本**。
+> 客户端下载完会校验新包签名与已装包是否一致，不一致直接拒绝安装——这条用来挡"别人重新打包的冒充包"。
 
 ## 四、版本号与说明的约定
 

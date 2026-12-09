@@ -2,6 +2,7 @@ package com.aiime.keyboard.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -50,6 +51,13 @@ object Updater {
     /** 已下载、等用户授权「安装未知应用」后续装的包 */
     @Volatile
     var pendingApk: File? = null
+
+    /**
+     * 最近一次检查到的新版本。键盘里查过一次后存这里，
+     * 主界面（同一个进程）拿到就直接弹窗，不必重复请求接口。
+     */
+    @Volatile
+    var cachedLatest: Info? = null
 
     /** 支持多个源，用 ; 或 , 分隔，按顺序尝试。 */
     fun manifestUrls(): List<String> =
@@ -273,8 +281,39 @@ object Updater {
                 throw IOException("安装包校验失败，请重试")
             }
         }
+        // 终极校验：签名证书必须与已装应用一致。
+        // 指望 sha256 挡不住捣乱——哈希就写在发行版说明里，能改说明的人也能换包；
+        // 而签名没法伪造，别人重新打包的包名相同但证书不同，直接拒绝。
+        if (!verifySigner(context, target)) {
+            target.delete()
+            throw IOException("安装包签名与当前版本不一致，已阻止安装")
+        }
         Diag.d("update: downloaded ${target.absolutePath} ${target.length()} bytes")
         return target
+    }
+
+    /**
+     * 下载到的 apk 是否由同一张证书签名。返回 false 说明包被替换过（或本机装的是别处来源的包）。
+     * 不写死指纹：跟当前安装的包即时比对，换签名重新发版也不会误判。
+     */
+    fun verifySigner(context: Context, apk: File): Boolean {
+        if (!apk.exists() || apk.length() <= 0) return false
+        val pm = context.packageManager
+        val self = runCatching {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+                .signatures?.map { sha256Of(it.toByteArray()) }?.toSet()
+        }.getOrNull()
+        if (self.isNullOrEmpty()) return false
+        val target = runCatching {
+            @Suppress("DEPRECATION")
+            pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNATURES)
+                ?.signatures?.map { sha256Of(it.toByteArray()) }?.toSet()
+        }.getOrNull()
+        if (target.isNullOrEmpty()) return false
+        val same = self == target
+        if (!same) Diag.e("update: signer mismatch self=$self target=$target")
+        return same
     }
 
     fun canInstall(context: Context): Boolean =
@@ -362,4 +401,7 @@ object Updater {
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+
+    private fun sha256Of(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }

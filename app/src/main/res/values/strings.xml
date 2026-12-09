@@ -358,6 +358,9 @@
     <!-- 版本更新 -->
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_version_sub">检查更新</string>
+    <!-- 键盘顶部的更新条 -->
+    <string name="kb_update_text">有新版本 %1$s 可用</string>
+    <string name="kb_update_go">去更新</string>
     <string name="update_title">发现新版本 %1$s</string>
     <string name="update_size">安装包 %1$s</string>
     <string name="update_no_changelog">新版本已准备好，建议更新后使用。</string>

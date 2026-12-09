@@ -35,8 +35,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MainActivity : AppCompatActivity() {
+/** 键盘顶部更新条点进来时带这个标记：跳过节流，直接弹更新窗 */
+const val EXTRA_OPEN_UPDATE = "open_update"
 
+class MainActivity : AppCompatActivity() {
     private companion object {
         const val REQ_MIC = 1001
 
@@ -127,7 +129,20 @@ class MainActivity : AppCompatActivity() {
         refreshAccounts()
         loadStatus()
         UpdatePrompt.resumePendingInstall(this)
-        maybeCheckUpdate()
+        if (!consumeOpenUpdate()) maybeCheckUpdate()
+    }
+
+    /**
+     * 从键盘顶部更新条进来：直接用键盘查到的结果弹窗，不再请求一次接口。
+     * 返回 true 表示已经处理过，本次不再走常规的节流检查。
+     */
+    private fun consumeOpenUpdate(): Boolean {
+        if (!intent.getBooleanExtra(EXTRA_OPEN_UPDATE, false)) return false
+        intent.removeExtra(EXTRA_OPEN_UPDATE)
+        val info = Updater.cachedLatest ?: return false
+        if (!Updater.isNewer(info)) return false
+        UpdatePrompt.show(this, info)
+        return true
     }
 
     override fun onRequestPermissionsResult(
@@ -235,6 +250,7 @@ class MainActivity : AppCompatActivity() {
             }
             checkingUpdate = false
             if (info == null) return@launch
+            Updater.cachedLatest = info
             if (info.displayName == Prefs.updateSkippedVersion) return@launch
             if (isFinishing || isDestroyed) return@launch
             UpdatePrompt.show(this@MainActivity, info)

@@ -31,7 +31,9 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.aiime.keyboard.R
 import com.aiime.keyboard.Diag
+import com.aiime.keyboard.EXTRA_OPEN_UPDATE
 import com.aiime.keyboard.EXTRA_SETTINGS_SCROLL_TO
+import com.aiime.keyboard.MainActivity
 import com.aiime.keyboard.SETTINGS_ANCHOR_AI
 import com.aiime.keyboard.SETTINGS_ANCHOR_HW
 import com.aiime.keyboard.SETTINGS_ANCHOR_MODEL
@@ -54,6 +56,7 @@ import com.aiime.keyboard.data.ClipItem
 import com.aiime.keyboard.data.Phrase
 import com.aiime.keyboard.data.PhraseStore
 import com.aiime.keyboard.data.Prefs
+import com.aiime.keyboard.data.Updater
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
 import com.aiime.keyboard.ui.HandwritingView
 import com.aiime.keyboard.theme.SkinDrawables
@@ -79,6 +82,9 @@ class AiImeService : InputMethodService() {
     companion object {
         @Volatile
         var instance: AiImeService? = null
+
+        /** 键盘内检查更新的节流间隔，与主界面保持一致 */
+        private const val UPDATE_CHECK_INTERVAL = 12 * 60 * 60 * 1000L
 
         @Volatile
         var isVisible: Boolean = false
@@ -118,6 +124,9 @@ class AiImeService : InputMethodService() {
     private var binding: ViewKeyboardBinding? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
+
+    /** 键盘内更新检查：12 小时最多发一次请求，与主界面共用同一条时间戳 */
+    private var updateChecking = false
 
     private var page: Page = Page.LETTERS
     private var layout: String = Prefs.LAYOUT_QWERTY
@@ -255,6 +264,10 @@ class AiImeService : InputMethodService() {
         b.btnClip.setOnClickListener { showClipPanel() }
         b.root.post { updateContextBar(); updateAccountBar() }
         b.toolsHint.setOnClickListener { hideToolsHint(b) }
+        // 顶部更新条：默认隐藏，只有真检测到新版本才出现
+        b.updateBar.setOnClickListener { openUpdatePage() }
+        b.btnUpdateGo.setOnClickListener { openUpdatePage() }
+        b.root.post { maybeCheckUpdate(b) }
         // 气泡要等 btnTools 量完宽高才摆得准，所以放到下一帧
         b.root.post { showToolsHintOnce(b) }
         setupCandidateBar(b)
@@ -348,6 +361,7 @@ class AiImeService : InputMethodService() {
         updateMode()
         updateContextBar()
         updateAccountBar()
+        binding?.let { maybeCheckUpdate(it) }
         refreshAccountQuietly()
         notifyAccessEnabled()
         // 首次使用先问一次无障碍授权，问完这轮不自动生成（面板挡着，生成了也看不见）
@@ -2036,6 +2050,23 @@ class AiImeService : InputMethodService() {
             "debugPick $index committed='$undoText' predict=${predictList.size} " +
                 "composing=${RimeEngine.isComposing()}"
         )
+    }
+
+    /** 仅调试用：模拟检测到新版本，验证顶部更新条的排版；不发网络请求。 */
+    fun debugShowUpdate(version: String) {
+        val b = binding ?: return
+        val fake = Updater.Info(
+            versionCode = 999,
+            versionName = version.ifBlank { "9.9.9" },
+            apkUrl = "",
+            changelog = "调试用更新条",
+            force = false,
+            sizeBytes = 0,
+            sha256 = ""
+        )
+        Updater.cachedLatest = fake
+        handler.post { renderUpdateBar(b, fake) }
+        Diag.d("debug update bar shown ${fake.displayName}")
     }
 
     /** 仅调试用：把候选栏的显隐与各行高度打到 logcat，免截图判断有没有残留空行。 */
@@ -3959,6 +3990,59 @@ class AiImeService : InputMethodService() {
         setTextColor(color)
         setLineSpacing(dp(2).toFloat(), 1f)
     }
+
+    // region 版本更新
+
+    /**
+     * 键盘里静默检查更新：有新版就在顶部出一行「有新版本 vX 可用 · 去更新」。
+     * 12 小时一次，和主界面共用 Prefs.updateLastCheck，不额外增加请求量。
+     */
+    private fun maybeCheckUpdate(b: ViewKeyboardBinding) {
+        Updater.cachedLatest?.let {
+            renderUpdateBar(b, it)
+            return
+        }
+        if (updateChecking) return
+        if (Updater.manifestUrl().isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (now - Prefs.updateLastCheck < UPDATE_CHECK_INTERVAL) return
+        Prefs.updateLastCheck = now
+        updateChecking = true
+        scope.launch {
+            val info = withContext(Dispatchers.IO) {
+                runCatching { Updater.checkForUpdate() }
+                    .onFailure { Diag.d("update(svc) failed: ${it.message}") }
+                    .getOrNull()
+            }
+            updateChecking = false
+            if (info == null) return@launch
+            Updater.cachedLatest = info
+            binding?.let { renderUpdateBar(it, info) }
+        }
+    }
+
+    private fun renderUpdateBar(b: ViewKeyboardBinding, info: Updater.Info) {
+        // 点过「暂不更新」的版本不在键盘里反复提
+        if (info.displayName == Prefs.updateSkippedVersion) {
+            if (b.updateBar.visibility != View.GONE) b.updateBar.visibility = View.GONE
+            return
+        }
+        b.updateText.text = getString(R.string.kb_update_text, info.displayName)
+        b.updateText.setTextColor(pal.accent)
+        b.btnUpdateGo.setTextColor(pal.accent)
+        if (b.updateBar.visibility != View.VISIBLE) b.updateBar.visibility = View.VISIBLE
+    }
+
+    /** 输入法服务弹不了系统安装器，跳主界面走「弹窗 → 下载 → 安装」整条流程。 */
+    private fun openUpdatePage() {
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(EXTRA_OPEN_UPDATE, true)
+        runCatching { startActivity(intent) }
+        requestHideSelf(0)
+    }
+
+    // endregion
 
     private fun openSettings(scrollTo: String = "") {
         val intent = Intent(this, SettingsActivity::class.java)

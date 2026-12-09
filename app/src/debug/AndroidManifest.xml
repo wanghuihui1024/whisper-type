@@ -20,6 +20,7 @@
                 <action android:name="com.aiime.keyboard.DEBUG_DUMP" />
                 <action android:name="com.aiime.keyboard.DEBUG_EXPAND" />
                 <action android:name="com.aiime.keyboard.DEBUG_ACC" />
+                <action android:name="com.aiime.keyboard.DEBUG_UPDATE" />
             </intent-filter>
         </receiver>
     </application>

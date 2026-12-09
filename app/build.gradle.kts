@@ -19,6 +19,15 @@ fun cfg(name: String, def: String = ""): String {
     return raw.replace("\\", "\\\\").replace("\"", "\\\"")
 }
 
+/**
+ * 正式签名：keystore/aiime-release.jks + local.properties 里的密码。
+ * 存在就 release 和 debug 都用它签——两边签名一致，手机上才能用 debug 包
+ * 验证「下载新版本 → 覆盖安装」这条链路，不会互相顶掉。
+ * 文件缺失（换了台机器没拷 keystore）时退回 debug 签名，保证还能编译。
+ */
+val releaseKeyStore = rootProject.file("keystore/aiime-release.jks")
+val hasReleaseKey = releaseKeyStore.exists()
+
 android {
     namespace = "com.aiime.keyboard"
     compileSdk = 34
@@ -30,8 +39,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 发版只改这两个数字：versionCode 必须递增，否则老版本收不到更新提示
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         resourceConfigurations += listOf("zh", "en")
 
         // 默认 AI 通道：建议指向自建转发代理（Key 存代理侧），而不是把厂商 Key 打进 APK
@@ -42,18 +51,40 @@ android {
         // 版本来源：发行版 API（Gitee / GitHub 的 releases/latest）。
         // 多个地址用 ; 分隔，按顺序尝试；可在 local.properties 覆盖：
         // UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/you/aiime/releases/latest
+        //
+        // 注意：私有仓库的发行版接口匿名读不到（要 token，而 token 打进 APK 等于公开），
+        // 所以这里指向的是「只放 apk 的空壳公开仓库」，源码仓库保持私有。
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"${cfg("UPDATE_MANIFEST_URL", "https://gitee.com/api/v5/repos/junjie2048/whisper-type/releases/latest")}\""
+            "\"${cfg("UPDATE_MANIFEST_URL", "https://gitee.com/api/v5/repos/junjie2048/aiime/releases/latest")}\""
         )
+    }
+
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("aiime") {
+                storeFile = releaseKeyStore
+                storePassword = cfg("RELEASE_STORE_PASSWORD")
+                keyAlias = cfg("RELEASE_KEY_ALIAS", "aiime")
+                keyPassword = cfg("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("aiime")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+        debug {
+            // 与 release 同签名：真机上可以直接用 debug 包验证升级链路
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("aiime")
         }
     }
 
