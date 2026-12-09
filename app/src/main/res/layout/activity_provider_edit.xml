@@ -14,14 +14,13 @@
         android:paddingStart="20dp"
         android:paddingEnd="20dp">
 
-        <TextView
+        <ImageView
             android:id="@+id/btnBack"
-            android:layout_width="32dp"
+            android:layout_width="24dp"
             android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            android:text="‹"
-            android:textColor="@color/on_surface"
-            android:textSize="26sp" />
+            android:contentDescription="@string/back"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_chevron_left" />
 
         <TextView
             android:id="@+id/title"

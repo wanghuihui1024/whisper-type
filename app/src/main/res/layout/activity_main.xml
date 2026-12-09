@@ -15,16 +15,13 @@
         android:paddingEnd="20dp">
 
         <!-- 返回箭头只在从设置页进来时出现，隐藏时用 GONE 不占位，标题始终与内容左对齐 -->
-        <TextView
+        <ImageView
             android:id="@+id/btnBack"
             android:layout_width="24dp"
             android:layout_height="match_parent"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:paddingEnd="4dp"
-            android:text="‹"
-            android:textColor="@color/on_surface"
-            android:textSize="26sp"
+            android:contentDescription="@string/back"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_chevron_left"
             android:visibility="gone" />
 
         <TextView

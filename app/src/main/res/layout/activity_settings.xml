@@ -14,17 +14,14 @@
         android:paddingStart="20dp"
         android:paddingEnd="20dp">
 
-        <!-- 返回箭头与标题共用同一行高、同一垂直中心，间距压到最小 -->
-        <TextView
+        <!-- 返回箭头用矢量图：墨迹在 24dp 画布里居中，与标题文字同一条水平线（「‹」字形会偏低 3dp） -->
+        <ImageView
             android:id="@+id/btnBack"
-            android:layout_width="wrap_content"
+            android:layout_width="24dp"
             android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            android:includeFontPadding="false"
-            android:paddingEnd="10dp"
-            android:text="‹"
-            android:textColor="@color/on_surface"
-            android:textSize="26sp" />
+            android:contentDescription="@string/back"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_chevron_left" />
 
         <TextView
             android:layout_width="wrap_content"

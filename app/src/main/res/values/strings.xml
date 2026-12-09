@@ -7,6 +7,7 @@
 
     <string name="accessibility_desc">开启后可读取当前聊天界面的文字，用于生成回复建议。内容仅在内存中处理，仅在生成回复时发送给你配置的 AI 服务。</string>
 
+    <string name="back">返回</string>
     <string name="main_title">轻语输入法</string>
     <string name="main_subtitle">读懂当前对话，一键给出回复</string>
 
