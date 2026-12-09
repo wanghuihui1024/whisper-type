@@ -1,7 +1,6 @@
 package com.aiime.keyboard.theme
 
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -72,14 +71,6 @@ object SkinDrawables {
     fun rowSelected(p: SkinPalette): Drawable = ripple(p, body(p.accentSoft, 14f))
 
     fun dot(p: SkinPalette): Drawable = body(p.success, 0f, oval = true)
-
-    /**
-     * 只有描边、不填色的小胶囊。
-     * 「生成回复」是进 AI 模式的入口，得有个边界感，但又不能像主操作那样占满色块，
-     * 所以描边取强调色的 30%，在深色皮肤上也看得见。
-     */
-    fun ghostOutline(p: SkinPalette): Drawable =
-        ripple(p, body(Color.TRANSPARENT, 8f, (p.accent and 0x00FFFFFF) or 0x4D000000))
 
     fun tag(p: SkinPalette): Drawable = body(p.accentSoft, 6f)
 

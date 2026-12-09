@@ -289,8 +289,7 @@ class AiImeService : InputMethodService() {
         b.toolsHintText.setTextColor(pal.accent)
         b.toolsHintText.background = SkinDrawables.hintBubble(pal)
         b.toolsHintCaret.setColorFilter(pal.accentSoft)
-        // 模式切换是次要动作，跟手写/工具同色，不让 accent 抢焦点；
-        // 描边只在「生成回复」这个状态下给，由 syncModeButton() 统一管
+        // 模式切换是次要动作，跟手写/工具同色，不让 accent 抢焦点；无背景
         b.btnKeyboard.setTextColor(pal.muted)
         syncModeButton(b)
         b.btnVoice.setColorFilter(pal.muted)
@@ -3641,15 +3640,16 @@ class AiImeService : InputMethodService() {
 
     /**
      * 状态栏右侧那个模式按钮，内容随模式走：
-     * 键盘模式下是「生成回复」——AI 入口，给一圈浅描边当视觉锚点；
-     * 建议列表模式下是「切回键盘」——纯出口，不描边，别抢戏。
+     * 键盘模式下是「生成回复」——AI 入口；
+     * 建议列表模式下是「切回键盘」——纯出口。
+     * 两种状态都只有文字，不加背景/描边。
      */
     private fun syncModeButton(b: ViewKeyboardBinding) {
         val ai = keyboardVisible
         b.btnKeyboard.text = getString(
             if (ai) R.string.kb_mode_suggest else R.string.kb_mode_keys
         )
-        b.btnKeyboard.background = if (ai) SkinDrawables.ghostOutline(pal) else null
+        b.btnKeyboard.background = null
     }
 
     // endregion
