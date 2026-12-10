@@ -1600,12 +1600,22 @@ class AiImeService : InputMethodService() {
         }
         var handled = false
         text.forEach { ch ->
-            if (RimeEngine.input(RimeEngine.keyCodeOf(ch))) handled = true
+            if (RimeEngine.typeChar(ch)) handled = true
         }
         val committed = RimeEngine.takeCommit()
         when {
             committed != null -> commit(committed)
-            !handled -> commit(text)
+            !handled -> {
+                // Rime 不认这个键。组合态下必须先把它手里那半截拼音上屏，
+                // 否则组合串留在引擎里、后面的字母再也拼不进去，整串就散成原文
+                if (RimeEngine.isComposing()) {
+                    RimeEngine.commitComposition()
+                    RimeEngine.takeCommit()?.let { commit(it) }
+                }
+                // punctuator 漏掉了分号（逗号句号都正常），中文模式下自己补全角，
+                // 否则中文里会蹦出半角 ;
+                commit(if (text == ";") "；" else text)
+            }
         }
         Diag.d(
             "onText '$text' ready=${RimeEngine.isReady} chinese=$chinese handled=$handled " +

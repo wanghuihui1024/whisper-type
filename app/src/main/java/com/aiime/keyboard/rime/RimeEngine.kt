@@ -317,6 +317,49 @@ object RimeEngine {
 
     // endregion
 
+    /**
+     * 当前方案里「ing」落在哪个键上。
+     *
+     * 分号是双拼最常见的 ing 韵母键（微软/搜狗/四通/紫光），但小鹤、自然码、智能 ABC、
+     * 拼音加加各用 k / y / y / q。方案表里没写对就会变成「按分号没反应」。
+     */
+    private fun ingKey(schema: String): Char? = when {
+        schema.startsWith("double_pinyin_sogou") ||
+            schema.startsWith("double_pinyin_mspy") ||
+            schema.startsWith("double_pinyin_st") ||
+            schema.startsWith("double_pinyin_ziguang") -> ';'
+        schema.startsWith("double_pinyin_flypy") -> 'k'   // 小鹤：k = ing / uai
+        schema.startsWith("double_pinyin_abc") -> 'y'     // 智能 ABC：y = ing
+        schema.startsWith("double_pinyin_pyjj") -> 'q'    // 拼音加加：q = ing
+        schema.startsWith("double_pinyin") -> 'y'         // 自然码：y = ing / uai
+        else -> null
+    }
+
+    /** 纯全拼方案：没有 ing 韵母键，分号得按字母展开。 */
+    private fun isFullPinyin(schema: String): Boolean =
+        schema == "luna_pinyin" || schema == "pinyin_simp"
+
+    /**
+     * 输入一个字符，分号单独处理。
+     *
+     * 分号在键盘上只有一个键位（左下角组合态 / 底行），用户按它就是想打 ing：
+     * - 双拼：换成该方案真正的 ing 韵母键
+     * - 全拼：没有韵母键，展开成 i n g（b;zi → bingzi，出「并字」这类候选）
+     * - 五笔等形码：原样送进去，仍是标点
+     * 未处于组合态时一律原样送进去，交给 punctuator 上屏「；」，不抢标点。
+     */
+    fun typeChar(char: Char): Boolean {
+        if (char != ';') return input(keyCodeOf(char))
+        if (!isComposing()) return input(keyCodeOf(';'))
+        val schema = currentSchema()
+        val key = ingKey(schema)
+        if (key != null) return input(keyCodeOf(key))
+        if (!isFullPinyin(schema)) return input(keyCodeOf(';'))
+        var handled = false
+        "ing".forEach { handled = input(keyCodeOf(it)) }
+        return handled
+    }
+
     /** 键盘码：Rime 用 X11 keysym，ASCII 字符直接取码。 */
     fun keyCodeOf(char: Char): Int = when (char) {
         in 'a'..'z', in 'A'..'Z' -> char.lowercaseChar().code
