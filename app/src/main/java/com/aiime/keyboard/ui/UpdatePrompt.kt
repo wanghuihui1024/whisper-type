@@ -25,9 +25,22 @@ object UpdatePrompt {
 
     private var busy = false
 
+    /** 去掉发行版说明里的 versionCode / sha256 等技术字段，只给用户看人话。 */
+    private val TECH_LINE = Regex(
+        "^\\s*(versionCode|version_code|sha256|SHA256)\\s*[:：]",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun sanitize(text: String): String = text.lineSequence()
+        .filterNot { TECH_LINE.containsMatchIn(it) }
+        .joinToString("\n")
+        .replace(Regex("\n{3,}"), "\n\n")
+        .trim()
+
     fun show(activity: AppCompatActivity, info: Updater.Info) {
+        val changelog = sanitize(info.changelog)
         val body = buildString {
-            if (info.changelog.isNotBlank()) append(info.changelog.trim())
+            if (changelog.isNotBlank()) append(changelog)
             if (info.sizeBytes > 0) {
                 if (isNotEmpty()) append("\n\n")
                 append(activity.getString(R.string.update_size, readableSize(info.sizeBytes)))
