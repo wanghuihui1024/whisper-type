@@ -11,6 +11,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -22,6 +23,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.ImageView
@@ -147,8 +149,27 @@ class AiImeService : InputMethodService() {
     /** 上屏后的联想候选（由 PredictEngine 提供），与拼音候选是两套东西 */
     private var predictList: List<String> = emptyList()
 
-    /** 左下角是否正显示分号（组合态）；用于避免每次都重建键盘 */
+    /** 左下角是否正显示分号（组合态）；只换这个键的文字，不再重建整块键盘 */
     private var semiSlotActive = false
+
+    /** 左下角那颗「⇧ / ;」键的视图引用 */
+    private var semiSlotView: TextView? = null
+
+    /** Rime 部署期间攒下的按键，就绪后一次性补喂，避免拼音被当英文上屏 */
+    private val pendingKeys = StringBuilder()
+
+    private fun flushPendingKeys() {
+        if (pendingKeys.isEmpty()) return
+        if (!RimeEngine.isReady) return
+        val buffered = pendingKeys.toString()
+        pendingKeys.setLength(0)
+        buffered.forEach { onText(it.toString()) }
+    }
+
+    /** 按键音走系统音效通道，系统关掉「触摸提示音」时自动静音 */
+    private val audioManager: android.media.AudioManager? by lazy {
+        runCatching { getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager }.getOrNull()
+    }
 
     private var hwPane: android.widget.FrameLayout? = null
     private var hwView: HandwritingView? = null
@@ -214,6 +235,9 @@ class AiImeService : InputMethodService() {
     private val keyRowHeightDp = 42
     private val candidateRowHeightDp = 34
 
+    /** 按下时键位缩到多小：足够明显，又不至于让键面上的字跟着糊掉 */
+    private val PRESS_SCALE = 0.94f
+
     /** 当前皮肤取色表：每次都按「皮肤 + 明暗模式」实时解析，换肤后立即生效。 */
     private val pal get() = SkinManager.palette()
 
@@ -278,6 +302,7 @@ class AiImeService : InputMethodService() {
         showPlaceholder(contextPlaceholderHint())
         RimeEngine.prepareAsync(this) { ok ->
             Diag.d("rime prepare done ok=$ok")
+            if (ok) flushPendingKeys()
             refreshCandidates()
         }
         Diag.d("onCreateInputView done")
@@ -355,8 +380,9 @@ class AiImeService : InputMethodService() {
         predictList = emptyList()
         layout = Prefs.keyboardLayout
         applyLayoutSchema()
-        RimeEngine.prepareAsync(this) { refreshCandidates() }
+        RimeEngine.prepareAsync(this) { ok -> if (ok) flushPendingKeys(); refreshCandidates() }
         ScreenContextStore.listener = { ctx -> onContextChanged(ctx) }
+        semiSlotActive = false
         renderKeyboard()
         updateMode()
         updateContextBar()
@@ -378,6 +404,7 @@ class AiImeService : InputMethodService() {
         predictList = emptyList()
         ScreenContextStore.listener = null
         handler.removeCallbacksAndMessages(null)
+        pendingKeys.setLength(0)
         RimeEngine.clearComposition()
         // 这里不再 refreshCandidates：收键盘时去读候选，
         // Rime 正处于清空过渡态，数组可能是 null（曾因此崩过进程）。
@@ -1080,6 +1107,7 @@ class AiImeService : InputMethodService() {
         val b = binding ?: run { Diag.e("renderKeyboard: binding=null"); return }
         b.keyboardPane.removeAllViews()
         deleteKeyView = null
+        semiSlotView = null
         val rows = when (page) {
             Page.LETTERS -> if (layout == Prefs.LAYOUT_QWERTY) letterRows() else t9Rows()
             Page.SYMBOLS -> symbolRows()
@@ -1111,6 +1139,7 @@ class AiImeService : InputMethodService() {
             }
             b.keyboardPane.addView(row)
         }
+        updateSemiSlot()
     }
 
     private fun buildKey(spec: KeySpec): TextView {
@@ -1124,13 +1153,8 @@ class AiImeService : InputMethodService() {
             TextView(this)
         }
         key.apply {
+            // 不留 margin：留白交给背景的 InsetDrawable，整格都是可点区域
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, spec.weight)
-                .apply {
-                    marginStart = dp(2)
-                    marginEnd = dp(2)
-                    topMargin = dp(3)
-                    bottomMargin = dp(3)
-                }
             gravity = Gravity.CENTER
             text = spec.label
             setTextSize(TypedValue.COMPLEX_UNIT_SP, spec.textSize)
@@ -1138,9 +1162,9 @@ class AiImeService : InputMethodService() {
             isClickable = true
             isFocusable = false
             background = when {
-                spec.accent -> SkinDrawables.keyAccent(pal)
-                spec.highlight -> SkinDrawables.pillAccent(pal)
-                else -> SkinDrawables.key(pal)
+                spec.accent -> SkinDrawables.keyAccentInset(pal)
+                spec.highlight -> SkinDrawables.pillAccentInset(pal)
+                else -> SkinDrawables.keyInset(pal)
             }
             setTextColor(
                 when {
@@ -1150,30 +1174,88 @@ class AiImeService : InputMethodService() {
                     }
             )
         }
+        if (spec.action is KeyAction.Shift) semiSlotView = key
+        if (spec.action is KeyAction.Delete) deleteKeyView = key
+        // 无障碍点击（TalkBack）走这条；手指触摸在 ACTION_DOWN 里就已经出字，不会落到这里
         key.setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            onKey(spec.action)
+            tapFeedback(it)
+            onKey(tapActionOf(spec))
         }
-        if (spec.action is KeyAction.Delete) {
-            deleteKeyView = key
-            // 长按删除键直接清空整个输入框，比一个个删快得多
-            key.setOnLongClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                clearAllText()
-                true
-            }
-        }
-        if (spec.action is KeyAction.Space) {
-            setupSpaceCursorDrag(key)
-        }
-        if (spec.action is KeyAction.ToggleChinese) {
-            key.setOnLongClickListener {
+        when (spec.action) {
+            // 空格要保留点按出空格 + 长按拖光标，中英键长按是切方案，都不能按下即触发
+            is KeyAction.Space -> setupSpaceCursorDrag(key)
+            is KeyAction.ToggleChinese -> key.setOnLongClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 showSchemaPanel()
                 true
             }
+            else -> bindPressToType(key, spec)
         }
         return key
+    }
+
+    /**
+     * 键位触摸：按下（ACTION_DOWN）即出字，不等抬起。
+     *
+     * 原来走 setOnClickListener，要等手指抬起才响应，有两个毛病：
+     * 一是每一下都比主流输入法慢半拍，打字像隔着层棉花；
+     * 二是抬起前手指只要滑出 touchSlop，整次点击就被取消 —— 快速连打时
+     * 手指出字后顺势滑向下一键，这一次按键就整颗丢了。
+     *
+     * 现在 DOWN 阶段直接出字并吃掉这次触摸：滑动只影响视觉回弹，不影响输入。
+     */
+    private fun bindPressToType(key: TextView, spec: KeySpec) {
+        // 长按语义：⌫ 清空整个输入框（和改造前一致，走的是长按而不是抬起后的 click）
+        var held = false
+        val longPress: Runnable? = if (spec.action is KeyAction.Delete) Runnable {
+            if (held) {
+                key.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                clearAllText()
+            }
+        } else null
+        val longPressDelay = ViewConfiguration.getLongPressTimeout().toLong()
+        key.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    held = true
+                    // 手动置 pressed：消费掉事件后 View 自己不再更新状态，涟漪得自己踢一脚
+                    v.isPressed = true
+                    v.scaleX = PRESS_SCALE
+                    v.scaleY = PRESS_SCALE
+                    tapFeedback(v)
+                    onKey(tapActionOf(spec))
+                    longPress?.let { handler.postDelayed(it, longPressDelay) }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    held = false
+                    longPress?.let { handler.removeCallbacks(it) }
+                    v.isPressed = false
+                    v.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(90)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .start()
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    /** 左下角那个键在组合态下变成「;」，点它要出分号而不是切 shift。 */
+    private fun tapActionOf(spec: KeySpec): KeyAction =
+        if (spec.action is KeyAction.Shift && semiSlotActive) KeyAction.Text(";") else spec.action
+
+    /**
+     * 按键反馈：震动 + 按键音。
+     * 两者都遵循系统开关（「触摸提示音」「触摸震动」），加了也不会在静音场景里乱叫。
+     * 之前的实现只在抬起时抖一下，且没有按键音，敲起来就是「闷」的。
+     */
+    private fun tapFeedback(v: View) {
+        runCatching {
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+        runCatching { audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK) }
     }
 
     /**
@@ -1276,13 +1358,24 @@ class AiImeService : InputMethodService() {
     /**
      * 左下角那个键：还没开始输入时是 ⇧，一旦开始组合就把位置让给分号。
      * 双拼打 ing 要按分号，字母区腾不出稳定位置，借这个不常用的键最划算。
+     *
+     * 这里固定按 ⇧ 建键，组合态只改这一格的文字和点击语义（见 [updateSemiSlot]），
+     * 不能再靠重建整块键盘去换字——重建会拆掉正在按的键，正是丢键的来源之一。
      */
     private fun shiftSlotKey(): KeySpec =
-        if (chinese && RimeEngine.isComposing() && !shift) {
-            KeySpec(";", 1.3f, KeyAction.Text(";"), textSize = 21f)
+        KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 17f)
+
+    /** 组合态开始/结束时，只把左下角那格在 ⇧ 和 ; 之间换掉。 */
+    private fun updateSemiSlot() {
+        val key = semiSlotView ?: return
+        if (semiSlotActive) {
+            key.text = ";"
+            key.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
         } else {
-            KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 17f)
+            key.text = "⇧"
+            key.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
         }
+    }
 
     private fun charKey(c: Char): KeySpec {
         val label = if (shift) c.uppercaseChar().toString() else c.toString()
@@ -1540,7 +1633,10 @@ class AiImeService : InputMethodService() {
             KeyAction.Space -> onSpace()
             KeyAction.Shift -> {
                 shift = !shift
+                // 切换大小写时先退出分号位，重建后再由 refreshCandidates 决定要不要换回来
+                semiSlotActive = false
                 renderKeyboard()
+                refreshCandidates()
             }
             KeyAction.Delete -> deleteBackward()
             KeyAction.Enter -> {
@@ -1583,7 +1679,13 @@ class AiImeService : InputMethodService() {
                 RimeEngine.setAscii(!chinese)
                 if (!chinese) {
                     RimeEngine.clearComposition()
+                    // 切到英文时缓存里的字母就该原样上屏
+                    if (pendingKeys.isNotEmpty()) {
+                        commit(pendingKeys.toString())
+                        pendingKeys.setLength(0)
+                    }
                 }
+                semiSlotActive = false
                 renderKeyboard()
                 refreshCandidates()
             }
@@ -1594,6 +1696,13 @@ class AiImeService : InputMethodService() {
     /** 字母/标点：中文模式先喂给 Rime，未被吞掉才原样上屏。 */
     private fun onText(text: String) {
         binding?.let { hideToolsHint(it) }
+        // 引擎还在部署：先把字母攒起来。直接 commit 会把拼音当英文上屏，
+        // 用户看到的就是「敲了字，出来一串字母」，和丢键一样糟。
+        if (chinese && !RimeEngine.isReady && RimeEngine.state == RimeEngine.State.PREPARING) {
+            pendingKeys.append(text)
+            refreshCandidates()
+            return
+        }
         if (!chinese || !RimeEngine.isReady || shift) {
             commit(text)
             return
@@ -1625,6 +1734,12 @@ class AiImeService : InputMethodService() {
     }
 
     private fun onSpace() {
+        // 引擎还没就绪：空格先记下来，等 flush 时按正常空格语义选首候选
+        if (pendingKeys.isNotEmpty()) {
+            pendingKeys.append(' ')
+            refreshCandidates()
+            return
+        }
         if (chinese && RimeEngine.isReady && RimeEngine.isComposing()) {
             val comp = RimeEngine.composition()
             // 候选顺序被「上次选过的词」重排过：空格必须跟上屏时看到的第一项一致，
@@ -1720,7 +1835,7 @@ class AiImeService : InputMethodService() {
         val key = deleteKeyView ?: return
         if (!key.isAttachedToWindow) return
         deletePulse?.cancel()
-        key.background = SkinDrawables.keyAccent(pal)
+        key.background = SkinDrawables.keyAccentInset(pal)
         key.setTextColor(pal.onAccent)
         // 透明度呼吸 + 轻微放大，比单纯闪一下更容易被捕捉到
         val alphaAnim = android.animation.ObjectAnimator.ofFloat(key, "alpha", 1f, 0.72f, 1f)
@@ -1739,7 +1854,7 @@ class AiImeService : InputMethodService() {
                 key.alpha = 1f
                 key.scaleX = 1f
                 key.scaleY = 1f
-                key.background = SkinDrawables.key(pal)
+                key.background = SkinDrawables.keyInset(pal)
                 key.setTextColor(pal.onSurface)
             }
         })
@@ -1749,6 +1864,12 @@ class AiImeService : InputMethodService() {
 
     private fun deleteBackward() {
         countDeleteForHint()
+        // 引擎就绪前的缓存：退格先退缓存里的字母
+        if (pendingKeys.isNotEmpty()) {
+            pendingKeys.setLength(pendingKeys.length - 1)
+            refreshCandidates()
+            return
+        }
         if (askMode && !RimeEngine.isComposing()) {
             deleteFromAskInput()
             return
@@ -2570,15 +2691,26 @@ class AiImeService : InputMethodService() {
         // 默认不露「展开」，只有拼音候选多的时候才在下面那个分支里打开
         gridBtnRef?.visibility = View.GONE
 
-        // 组合开始/结束时左下角要在 ⇧ 和 ; 之间切换，状态变了才重建键盘
+        // 组合开始/结束时左下角要在 ⇧ 和 ; 之间切换：只改这一格，不重建键盘。
+        // 重建会把正在按的键连同触屏目标一起拆掉，快速连打时就会出现「按键了没反应」。
         val wantSemi = keyboardVisible && chinese && !shift && RimeEngine.isComposing()
         if (wantSemi != semiSlotActive) {
             semiSlotActive = wantSemi
-            renderKeyboard()
+            updateSemiSlot()
         }
 
         if (!keyboardVisible || !chinese || !RimeEngine.isReady) {
-            bar.visibility = View.GONE
+            // 引擎还在部署：把攒下的字母先显示出来，让用户看到「键盘收到了」
+            if (pendingKeys.isNotEmpty() && keyboardVisible && chinese) {
+                bar.visibility = View.VISIBLE
+                updatePageButtons(0, true, hasCandidates = false)
+                preedit.text = pendingKeys.toString()
+                preedit.visibility = View.VISIBLE
+                row.removeAllViews()
+                layoutCandidateBar(bar, preedit, row)
+            } else {
+                bar.visibility = View.GONE
+            }
             return
         }
 

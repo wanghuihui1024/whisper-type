@@ -3,6 +3,7 @@ package com.aiime.keyboard.theme
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 
 /**
@@ -35,6 +36,16 @@ object SkinDrawables {
     private fun ripple(p: SkinPalette, content: Drawable): Drawable =
         RippleDrawable(ColorStateList.valueOf(p.ripple), content, null)
 
+    /**
+     * 键位之间的呼吸缝用 InsetDrawable 画，而不是给每个键加 margin。
+     *
+     * 加 margin 的话键与键之间那 4dp、行与行之间那 6dp 是「没有主人的地块」，
+     * 手指落在缝里就什么都不发生 —— 这正是「明明按了却没输入」的主因之一。
+     * 改成 inset 后，每个像素都归属于某个键，缝只是视觉上的留白。
+     */
+    private fun inset(d: Drawable, hDp: Float = 2f, vDp: Float = 3f): Drawable =
+        InsetDrawable(d, dp(hDp).toInt(), dp(vDp).toInt(), dp(hDp).toInt(), dp(vDp).toInt())
+
     /** 键盘底板：顶部两个大圆角，和手机输入法常见形态一致。 */
     fun keyboardBg(p: SkinPalette): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
@@ -47,6 +58,13 @@ object SkinDrawables {
 
     /** 主操作键（回车 / 发送），用强调色填充 */
     fun keyAccent(p: SkinPalette): Drawable = ripple(p, body(p.accent, 9f))
+
+    /** 键盘键位专用：带内缩留白，让整格都可点（见 [inset]）。 */
+    fun keyInset(p: SkinPalette): Drawable = inset(ripple(p, body(p.keyBg, 9f)))
+
+    fun keyAccentInset(p: SkinPalette): Drawable = inset(ripple(p, body(p.accent, 9f)))
+
+    fun pillAccentInset(p: SkinPalette): Drawable = inset(ripple(p, body(p.accentSoft, 999f)))
 
     /** 胶囊：选中态、小标签的背景 */
     fun pillSoft(p: SkinPalette): Drawable = ripple(p, body(p.surfaceVariant, 999f))
