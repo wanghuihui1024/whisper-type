@@ -150,4 +150,4 @@ curl -sS -X POST "https://gitee.com/api/v5/repos/$REPO/releases/$ID/attach_files
   -F "file=@$APK" | head -c 300
 echo
 echo "✓ 已发布 https://gitee.com/$REPO/releases/tag/v$NAME"
-echo "  客户端下次打开键盘/主界面即会提示更新（12 小时节流）"
+echo "  客户端下次打开键盘/主界面即会实时检查更新"
