@@ -15,6 +15,7 @@
                 <action android:name="com.aiime.keyboard.DEBUG_TOOLS" />
                 <action android:name="com.aiime.keyboard.DEBUG_ASK" />
                 <action android:name="com.aiime.keyboard.DEBUG_TYPE" />
+                <action android:name="com.aiime.keyboard.DEBUG_COMMIT" />
                 <action android:name="com.aiime.keyboard.DEBUG_PICK" />
                 <action android:name="com.aiime.keyboard.DEBUG_CLEAR" />
                 <action android:name="com.aiime.keyboard.DEBUG_DUMP" />

@@ -73,7 +73,9 @@ object PredictMemory {
         if (cache.isEmpty()) return emptyList()
         val counter = HashMap<String, Int>()
         cache.values.forEach { m ->
-            m.forEach { (word, count) ->
+            m.forEach { (raw, count) ->
+                // 联想词可能带前导空格（用户打字时常先敲空格），热词要去掉
+                val word = raw.trim()
                 if (word.length in 2..8) counter[word] = (counter[word] ?: 0) + count
             }
         }

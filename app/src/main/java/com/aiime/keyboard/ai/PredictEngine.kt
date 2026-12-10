@@ -38,34 +38,29 @@ object PredictEngine {
     fun suggest(committed: String, limit: Int = 6): List<String> {
         if (committed.isBlank()) return emptyList()
         val text = committed.trim()
-        // 优先最后 2 字，退最后 1 字
-        val keys = ArrayList<String>(2)
+        // 先查完整上屏词，再退最后 2 字、最后 1 字（兼容旧记忆与语料索引）
+        val keys = LinkedHashSet<String>()
+        keys.add(text)
         if (text.length >= 2) keys.add(text.substring(text.length - 2))
-        keys.add(text.substring(text.length - 1))
+        if (text.isNotEmpty()) keys.add(text.substring(text.length - 1))
         for (key in keys) {
-            val base = index[key] ?: continue
-            if (base.isEmpty()) continue
-
-            // 用户习惯排最前，其余保持语料顺序
+            // 用户习惯必须能独立浮上来：词表里没有这个 key 时也要返回
             val picked = PredictMemory.topPicks(key, limit)
-            val merged = ArrayList<String>(picked)
-            for (w in base) {
-                if (merged.size >= limit) break
-                if (w !in merged) merged.add(w)
-            }
-            if (merged.isNotEmpty()) return merged
+            val base = index[key].orEmpty()
+            val merged = LinkedHashSet<String>()
+            picked.forEach { if (it.isNotBlank()) merged.add(it) }
+            base.forEach { if (merged.size < limit && it.isNotBlank()) merged.add(it) }
+            if (merged.isNotEmpty()) return merged.take(limit).toList()
         }
         return emptyList()
     }
 
     /**
-     * 记录一次用户选择：前文 [committed] 后选了 [word]。
-     * 前缀 key 用与 suggest 相同的「最后 2 字」规则。
+     * 记录一次上屏：前文 [committed] 后上了 [word]。
+     * 用完整上屏词作 key（短于完整词的后缀 key 仍由 suggest 兜底查询）。
      */
     fun record(committed: String, word: String) {
         if (committed.isBlank() || word.isBlank()) return
-        val text = committed.trim()
-        val key = if (text.length >= 2) text.substring(text.length - 2) else text
-        PredictMemory.record(key, word)
+        PredictMemory.record(committed.trim(), word)
     }
 }

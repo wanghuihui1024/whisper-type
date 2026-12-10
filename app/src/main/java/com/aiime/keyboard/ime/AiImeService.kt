@@ -157,6 +157,12 @@ class AiImeService : InputMethodService() {
     /** 上屏后的联想候选（由 PredictEngine 提供），与拼音候选是两套东西 */
     private var predictList: List<String> = emptyList()
 
+    /** 上屏学习：最近一次有效上屏的词，作为下一次上屏的前文 */
+    private var lastCommittedWord: String? = null
+
+    /** 两次上屏之间敲过空格：学到的联想词要带上这个空格 */
+    private var spaceBeforeNext = false
+
     /** 左下角是否正显示分号（组合态）；只换这个键的文字，不再重建整块键盘 */
     private var semiSlotActive = false
 
@@ -386,6 +392,8 @@ class AiImeService : InputMethodService() {
         chinese = Prefs.chineseMode
         // 新的输入会话不继承上次的联想
         predictList = emptyList()
+        lastCommittedWord = null
+        spaceBeforeNext = false
         layout = Prefs.keyboardLayout
         applyLayoutSchema()
         RimeEngine.prepareAsync(this) { ok -> if (ok) flushPendingKeys(); refreshCandidates() }
@@ -410,6 +418,8 @@ class AiImeService : InputMethodService() {
         // 离开输入框（例如退出聊天页）后联想必须失效，
         // 否则下次进来会看到上一条消息末尾词的下文联想
         predictList = emptyList()
+        lastCommittedWord = null
+        spaceBeforeNext = false
         ScreenContextStore.listener = null
         handler.removeCallbacksAndMessages(null)
         pendingKeys.setLength(0)
@@ -1768,14 +1778,21 @@ class AiImeService : InputMethodService() {
         }
     }
 
+    /** 只从汉字上屏里学习联想，避免拼音散字/标点/语音长句污染用户习惯。 */
+    private fun isLearnableWord(s: String): Boolean =
+        s.length in 1..8 && s.all { ch ->
+            ch in '\u3400'..'\u9fff' || ch in '\uF900'..'\uFAFF'
+        }
+
     private fun commit(text: String) {
         if (askMode) {
             insertIntoAskInput(text)
             return
         }
         currentInputConnection?.commitText(text, 1)
+        val blank = text.isEmpty() || text.all { it.isWhitespace() }
         // 记录可撤销内容：太短的不值得记，长按删除也能删
-        if (text.isNotEmpty() && !text.all { it.isWhitespace() }) {
+        if (!blank) {
             undoText = text
             undoAt = System.currentTimeMillis()
             Diag.d("undo armed: \"$text\"")
@@ -1784,9 +1801,30 @@ class AiImeService : InputMethodService() {
         } else {
             undoText = null
         }
+
+        if (!chinese) {
+            lastCommittedWord = null
+            spaceBeforeNext = false
+        } else if (blank) {
+            // 空格只是分隔符：不清掉前文，并让下一次学到的候选带上它
+            if (text.isNotEmpty()) spaceBeforeNext = true
+        } else {
+            val word = text.trim()
+            if (isLearnableWord(word)) {
+                val prev = lastCommittedWord
+                if (prev != null && prev != word && isLearnableWord(prev)) {
+                    val learned = if (spaceBeforeNext && !word.startsWith(" ")) " $word" else word
+                    PredictEngine.record(prev, learned)
+                    Diag.d("predict learn '$prev' -> '$learned'")
+                }
+                lastCommittedWord = word
+                spaceBeforeNext = false
+            }
+        }
+
         // 上屏后触发下文联想（开关控制）
-        if (chinese && Prefs.predictEnabled && text.isNotBlank() && !text.all { it.isWhitespace() }) {
-            predictList = PredictEngine.suggest(text, Prefs.predictCount)
+        if (chinese && Prefs.predictEnabled && !blank) {
+            predictList = PredictEngine.suggest(text.trim(), Prefs.predictCount)
             Diag.d("commit \"$text\" predict=${predictList.joinToString("|")}")
         } else {
             predictList = emptyList()
@@ -2161,6 +2199,12 @@ class AiImeService : InputMethodService() {
     /** 仅调试用：绕开触摸注入限制，直接喂按键（等同依次点按字母键）。 */
     fun debugType(text: String) {
         text.forEach { onText(it.toString()) }
+    }
+
+    /** 仅调试用：直接上屏一段文字，用来复现上屏序列（空格也算一次上屏）。 */
+    fun debugCommit(text: String) {
+        commit(text)
+        refreshCandidates()
     }
 
     /** 仅调试用：清空组合串（配合 debugPick 做「选字 → 重打」的验证）。 */
@@ -2926,9 +2970,7 @@ class AiImeService : InputMethodService() {
         setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             if (isPredict) {
-                // 联想候选：记录用户选择，再上屏
-                val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString()?.trim().orEmpty()
-                if (before.isNotBlank()) PredictEngine.record(before, text)
+                // 联想候选直接上屏；习惯记录统一在 commit 里做，避免同一次选择计两次
                 commit(text)
             } else if (RimeEngine.isComposing()) {
                 // 拼音候选：记下这次选择，再交给 Rime 上屏
