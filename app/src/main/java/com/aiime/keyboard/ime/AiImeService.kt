@@ -2775,12 +2775,13 @@ class AiImeService : InputMethodService() {
         setTextColor(pal.onSurface)
         gravity = Gravity.CENTER
         maxLines = 1
-        setPadding(dp(10), 0, dp(10), 0)
+        // 左右留白 + 最小宽度决定相邻候选的间距，收紧到 8dp/32dp
+        setPadding(dp(8), 0, dp(8), 0)
         // 按内容宽度排，长候选（整句）也完整显示，不再被等分挤压
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.MATCH_PARENT
-        ).apply { minimumWidth = dp(52) }
+        ).apply { minimumWidth = dp(32) }
         isClickable = true
         setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
