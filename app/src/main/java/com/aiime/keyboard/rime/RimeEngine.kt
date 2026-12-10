@@ -349,7 +349,9 @@ object RimeEngine {
      * 未处于组合态时一律原样送进去，交给 punctuator 上屏「；」，不抢标点。
      */
     fun typeChar(char: Char): Boolean {
-        if (char != ';') return input(keyCodeOf(char))
+        // 全角分号的码位是 U+FF1B，正好撞上 X11 的 Escape keysym，绝不能原样送进引擎
+        val ch = if (char == '；') ';' else char
+        if (ch != ';') return input(keyCodeOf(ch))
         if (!isComposing()) return input(keyCodeOf(';'))
         val schema = currentSchema()
         val key = ingKey(schema)
