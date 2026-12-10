@@ -93,7 +93,7 @@ EOF
 fi
 echo "  ✓ 与正式证书一致"
 
-# ---------- 3. 说明 + 哈希 ----------
+# ---------- 3. 说明（不放 versionCode/sha256，技术字段不进发行说明） ----------
 SIZE=$(stat -c %s "$APK" 2>/dev/null || echo 0)
 HASH=$(sha256sum "$APK" | cut -d' ' -f1)
 OUT="build/release-notes-v$NAME.md"
@@ -102,9 +102,6 @@ cat >"$OUT" <<EOF
 ## 轻语输入法 v$NAME
 
 ${NOTE:-常规更新。}
-
-versionCode: $CODE
-sha256: $HASH
 
 安装包大小：$(awk -v s="$SIZE" 'BEGIN{printf "%.1f MB", s/1048576}')
 EOF
