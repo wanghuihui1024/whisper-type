@@ -42,8 +42,11 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val REQ_MIC = 1001
 
-        /** 自动检查节流：12 小时内只查一次，避免每次回前台都发请求 */
-        const val UPDATE_CHECK_INTERVAL = 12 * 60 * 60 * 1000L
+        /** 自动检查节流：1 小时内只查一次，避免每次回前台都发请求（原先 12 小时，发版当天收不到提示） */
+        const val UPDATE_CHECK_INTERVAL = 60 * 60 * 1000L
+
+        /** 请求失败的重试间隔：网络抖动不该把检查推迟一整个周期 */
+        const val UPDATE_RETRY_INTERVAL = 5 * 60 * 1000L
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -250,20 +253,28 @@ class MainActivity : AppCompatActivity() {
 
     // region 版本更新
 
-    /** 回前台时静默检查：12 小时一次，发现新版本才弹窗。 */
+    /** 回前台时静默检查：1 小时一次，发现新版本才弹窗。 */
     private fun maybeCheckUpdate() {
         if (checkingUpdate) return
         if (Updater.manifestUrl().isEmpty()) return
         val now = System.currentTimeMillis()
-        if (now - Prefs.updateLastCheck < UPDATE_CHECK_INTERVAL) return
+        // 时间戳为 0（没查过）或落在未来（用户改过时钟）都要放行
+        val elapsed = now - Prefs.updateLastCheck
+        if (elapsed in 0 until UPDATE_CHECK_INTERVAL) return
         Prefs.updateLastCheck = now
         checkingUpdate = true
         scope.launch {
-            val info = withContext(Dispatchers.IO) {
-                runCatching { Updater.checkForUpdate() }.onFailure { Diag.d("update check failed: ${it.message}") }.getOrNull()
+            val result = withContext(Dispatchers.IO) {
+                runCatching { Updater.checkForUpdate() }
+                    .onFailure { Diag.d("update check failed: ${it.message}") }
             }
             checkingUpdate = false
-            if (info == null) return@launch
+            result.onFailure {
+                // 失败不锁死整个周期，5 分钟后允许重试
+                Prefs.updateLastCheck =
+                    System.currentTimeMillis() - UPDATE_CHECK_INTERVAL + UPDATE_RETRY_INTERVAL
+            }
+            val info = result.getOrNull() ?: return@launch
             Updater.cachedLatest = info
             if (info.displayName == Prefs.updateSkippedVersion) return@launch
             if (isFinishing || isDestroyed) return@launch

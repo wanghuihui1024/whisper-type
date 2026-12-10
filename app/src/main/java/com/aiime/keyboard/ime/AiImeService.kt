@@ -85,8 +85,16 @@ class AiImeService : InputMethodService() {
         @Volatile
         var instance: AiImeService? = null
 
-        /** 键盘内检查更新的节流间隔，与主界面保持一致 */
-        private const val UPDATE_CHECK_INTERVAL = 12 * 60 * 60 * 1000L
+        /**
+         * 键盘内检查更新的节流间隔，与主界面保持一致。
+         *
+         * 从 12 小时压到 1 小时：发版当天用户当天已经检查过一次（那时还没新版本），
+         * 12 小时内都不会再问，表现就是「明明发了新版却收不到提示」。
+         */
+        private const val UPDATE_CHECK_INTERVAL = 60 * 60 * 1000L
+
+        /** 请求失败的重试间隔：网络抖一下不该把检查推迟一整个周期 */
+        private const val UPDATE_RETRY_INTERVAL = 5 * 60 * 1000L
 
         @Volatile
         var isVisible: Boolean = false
@@ -4138,7 +4146,7 @@ class AiImeService : InputMethodService() {
 
     /**
      * 键盘里静默检查更新：有新版就在顶部出一行「有新版本 vX 可用 · 去更新」。
-     * 12 小时一次，和主界面共用 Prefs.updateLastCheck，不额外增加请求量。
+     * 1 小时一次，和主界面共用 Prefs.updateLastCheck，不额外增加请求量。
      */
     private fun maybeCheckUpdate(b: ViewKeyboardBinding) {
         Updater.cachedLatest?.let {
@@ -4148,17 +4156,24 @@ class AiImeService : InputMethodService() {
         if (updateChecking) return
         if (Updater.manifestUrl().isEmpty()) return
         val now = System.currentTimeMillis()
-        if (now - Prefs.updateLastCheck < UPDATE_CHECK_INTERVAL) return
+        // 时间戳为 0（没查过）或落在未来（用户改过时钟）都要放行，
+        // 只有「确实在节流窗口内」才跳过
+        val elapsed = now - Prefs.updateLastCheck
+        if (elapsed in 0 until UPDATE_CHECK_INTERVAL) return
         Prefs.updateLastCheck = now
         updateChecking = true
         scope.launch {
-            val info = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 runCatching { Updater.checkForUpdate() }
                     .onFailure { Diag.d("update(svc) failed: ${it.message}") }
-                    .getOrNull()
             }
             updateChecking = false
-            if (info == null) return@launch
+            result.onFailure {
+                // 请求失败不该锁死一整个检查周期，5 分钟后就允许重试
+                Prefs.updateLastCheck =
+                    System.currentTimeMillis() - UPDATE_CHECK_INTERVAL + UPDATE_RETRY_INTERVAL
+            }
+            val info = result.getOrNull() ?: return@launch
             Updater.cachedLatest = info
             binding?.let { renderUpdateBar(it, info) }
         }
