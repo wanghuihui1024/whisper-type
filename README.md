@@ -115,8 +115,13 @@ bash release.sh -m "..." --publish       # 再自动建 Release 并上传附件�
 版本信息取自 `BuildConfig.UPDATE_MANIFEST_URL`，可用 `local.properties` 覆盖（多个源用 `;` 分隔，按顺序尝试）：
 
 ```properties
-UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/junjie2048/whisper-type/releases/latest
+UPDATE_MANIFEST_URL=https://gitee.com/junjie2048/whisper-type/raw/master/update.json;https://gitee.com/api/v5/repos/junjie2048/whisper-type/releases/latest
 ```
+
+第一源是仓库里的静态 `update.json`（raw 直链，不占 API 配额）；
+第二源是发行版 API 兜底。**不要只配 API**：Gitee 匿名接口限额 60 次/小时/IP，
+超限返回 `403 Rate Limit Exceeded`，客户端会静默拿不到版本号，表现为「发了新版但老用户不提示更新」。
+每发一版都必须把 `build/update.json` 提交进 master（`release.sh` 会生成草案并打印命令）。
 
 完整流程与常见问题见 [docs/UPDATE.md](docs/UPDATE.md)。
 

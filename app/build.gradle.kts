@@ -64,16 +64,18 @@ android {
         buildConfigField("String", "AI_BUILTIN_BASE", "\"${cfg("AI_BUILTIN_BASE")}\"")
         buildConfigField("String", "AI_BUILTIN_MODEL", "\"${cfg("AI_BUILTIN_MODEL")}\"")
 
-        // 版本来源：发行版 API（Gitee / GitHub 的 releases/latest）。
-        // 多个地址用 ; 分隔，按顺序尝试；可在 local.properties 覆盖：
-        // UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/you/aiime/releases/latest
+        // 版本来源：多源，; 分隔按顺序尝试，可在 local.properties 覆盖。
+        // 第一源为仓库内静态 update.json（raw 直链，不占 API 配额）；
+        // 第二源为发行版 API 兜底。别只用 api/v5/releases/latest：
+        // Gitee 匿名 API 限流 60 次/小时，超限返回 403，客户端会静默收不到更新提示。
+        // UPDATE_MANIFEST_URL=https://gitee.com/junjie2048/whisper-type/raw/master/update.json;https://gitee.com/api/v5/repos/junjie2048/whisper-type/releases/latest
         //
         // 注意：私有仓库的发行版接口匿名读不到（要 token，而 token 打进 APK 等于公开），
         // 所以仓库是公开的——源码、发行版、apk 都放在同一个仓库里。
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"${cfg("UPDATE_MANIFEST_URL", "https://gitee.com/api/v5/repos/junjie2048/whisper-type/releases/latest")}\""
+            "\"${cfg("UPDATE_MANIFEST_URL", "https://gitee.com/junjie2048/whisper-type/raw/master/update.json;https://gitee.com/api/v5/repos/junjie2048/whisper-type/releases/latest")}\""
         )
     }
 

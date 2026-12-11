@@ -120,6 +120,28 @@ echo "→ 说明文件：$OUT"
 echo "  sha256 $HASH"
 mkdir -p .debug && echo "$CODE" >.debug/last_release_code
 
+# ---------- 3.2 更新清单 update.json ----------
+# 客户端第一版本源读 GitHub/Gitee 的 raw 静态 JSON，不占 API 配额：
+#   https://gitee.com/<repo>/raw/master/update.json
+# 只在「发行版附件上传完之后」提交它，否则客户端会拿到新版号但下载 404。
+python - "$CODE" "$NAME" "$REPO" "$OUT" "$SIZE" "$HASH" <<'PY'
+import json, os, sys
+code, name, repo, notes, size, sha = sys.argv[1:7]
+data = {
+    "versionCode": int(code),
+    "versionName": name,
+    "apkUrl": f"https://gitee.com/{repo}/releases/download/v{name}/qingyu_type_v{name}.apk",
+    "changelog": open(notes, encoding="utf-8").read().split("\n", 2)[2].rsplit("安装包大小", 1)[0].strip(),
+    "sha256": sha,
+    "size": int(size),
+}
+os.makedirs("build", exist_ok=True)
+with open("build/update.json", "w", encoding="utf-8", newline="\n") as f:
+    json.dump(data, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+PY
+echo "→ 版本清单草案：build/update.json（发布完附件后再提交到 master）"
+
 # ---------- 4. 发布 ----------
 if [ "$PUBLISH" -eq 0 ]; then
   cat <<EOF
@@ -129,6 +151,10 @@ if [ "$PUBLISH" -eq 0 ]; then
   2. 标签填 v$NAME，标题填 v$NAME，说明粘贴 $OUT 的内容
   3. 附件上传 $DIST
   4. 发布
+  5. 附件确认可下载后，把清单提交进 master：
+       cp build/update.json update.json
+       git commit -am "chore(release): update.json 指向 v$NAME" && git push origin master
+     （顺序不能反——客户端第一源就是 raw 的 update.json，附件没传完会下载 404）
 
 注意：仓库同时存放源码和发行版，tag 打在 master 上。
 EOF
@@ -162,3 +188,7 @@ curl -sS -X POST "https://gitee.com/api/v5/repos/$REPO/releases/$ID/attach_files
 echo
 echo "✓ 已发布 https://gitee.com/$REPO/releases/tag/v$NAME"
 echo "  客户端下次打开键盘/主界面即会实时检查更新"
+echo
+echo "最后一步（必做，否则客户端更新源仍是旧版本号）："
+echo "  cp build/update.json update.json"
+echo "  git add update.json && git commit -m \"chore(release): update.json 指向 v$NAME\" && git push origin master"

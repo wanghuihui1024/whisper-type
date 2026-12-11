@@ -1,0 +1,8 @@
+{
+  "versionCode": 9,
+  "versionName": "1.2.6",
+  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.6/qingyu_type_v1.2.6.apk",
+  "changelog": "1. 修复编码行与删除提示文字被截断\n2. SwapHost 增加兜底，避免切换后偶发空白\n3. 上屏与联想路径细分打点，削减两处性能开销\n4. 候选栏改为 alpha 叠层切换，编码行与候选行两行结构\n5. 候选栏空闲收起改为顶掉状态区，窗口高度全程不变\n6. 修复打字卡顿：候选栏常驻、chip 复用、字体预热",
+  "sha256": "01c2456db19b18ea8be85441d868ddeb6d90fc45902bff6ba4bd072a858249b1",
+  "size": 55825723
+}
