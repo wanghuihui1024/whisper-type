@@ -503,6 +503,14 @@ class SettingsActivity : AppCompatActivity() {
             if (v <= 0) getString(R.string.pref_key_mute) else getString(R.string.pref_key_percent, v)
         }
 
+        // 拖到 0 = 关，拖离 0 = 重新开。走静默同步，不打断正在拖的滑条
+        val syncSwitch = { row: View?, on: Boolean, set: (Boolean) -> Unit ->
+            set(on)
+            if (row != null) FormUi.setCheckedSilent(row, on)
+        }
+        var soundSwitch: View? = null
+        var hapticSwitch: View? = null
+
         c.addView(
             FormUi.switchRow(
                 this,
@@ -513,7 +521,7 @@ class SettingsActivity : AppCompatActivity() {
                 Prefs.keySoundEnabled = it
                 renderFeedback()
                 if (it) KeyFeedback.playSound(this)
-            }
+            }.also { soundSwitch = it }
         )
         c.addView(FormUi.divider(this))
         c.addView(
@@ -521,12 +529,12 @@ class SettingsActivity : AppCompatActivity() {
                 this,
                 getString(R.string.pref_key_sound_level),
                 Prefs.keySoundVolume,
-                enabled = Prefs.keySoundEnabled,
                 format = volText
             ) { v ->
                 // 拖到哪儿存到哪儿，同时立刻发声，强弱当场就能听出来
                 Prefs.keySoundVolume = v
-                KeyFeedback.playSound(this)
+                syncSwitch(soundSwitch, v > 0) { Prefs.keySoundEnabled = it }
+                if (v > 0) KeyFeedback.playSound(this)
             }
         )
         c.addView(FormUi.divider(this))
@@ -540,7 +548,7 @@ class SettingsActivity : AppCompatActivity() {
                 Prefs.keyHapticEnabled = it
                 renderFeedback()
                 if (it) KeyFeedback.vibrate(this)
-            }
+            }.also { hapticSwitch = it }
         )
         c.addView(FormUi.divider(this))
         c.addView(
@@ -548,11 +556,11 @@ class SettingsActivity : AppCompatActivity() {
                 this,
                 getString(R.string.pref_key_haptic_level),
                 Prefs.keyHapticStrength,
-                enabled = Prefs.keyHapticEnabled,
                 format = volText
             ) { v ->
                 Prefs.keyHapticStrength = v
-                KeyFeedback.vibrate(this)
+                syncSwitch(hapticSwitch, v > 0) { Prefs.keyHapticEnabled = it }
+                if (v > 0) KeyFeedback.vibrate(this)
             }
         )
         // 没马达的设备怎么调都不会有感觉，直接说清楚，别让用户以为是设置没生效

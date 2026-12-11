@@ -36,13 +36,36 @@ object FormUi {
             })
         }
         row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(MaterialSwitch(activity).apply {
+        val switch = MaterialSwitch(activity).apply {
             isChecked = checked
             isEnabled = enabled
-            setOnCheckedChangeListener { _, value -> onChange(value) }
-        })
+        }
+        // listener 挂到 switch 的 tag 上，之后才能「静默改勾选状态」再原样挂回去
+        val listener = android.widget.CompoundButton.OnCheckedChangeListener { _, value -> onChange(value) }
+        switch.setOnCheckedChangeListener(listener)
+        switch.tag = listener
+        row.addView(switch)
         return row
     }
+
+    /**
+     * 静默改开关的勾选状态，不触发 onChange。
+     * 用于滑条把开关同步过来：onChange 里往往是整卡重绘，
+     * 会把用户正拖着的滑条刷掉，一次拖动就断了。
+     */
+    fun setCheckedSilent(row: View, checked: Boolean) {
+        val sw = switchIn(row) ?: return
+        val listener = sw.tag as? android.widget.CompoundButton.OnCheckedChangeListener
+        sw.setOnCheckedChangeListener(null)
+        sw.isChecked = checked
+        sw.setOnCheckedChangeListener(listener)
+    }
+
+    /** 从 switchRow 返回的行里就地取出那颗开关。 */
+    fun switchIn(row: View): MaterialSwitch? =
+        (row as? LinearLayout)?.let { l ->
+            (1 until l.childCount).firstNotNullOfOrNull { l.getChildAt(it) as? MaterialSwitch }
+        }
 
     fun optionRow(
         activity: AppCompatActivity,

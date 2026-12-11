@@ -56,7 +56,7 @@
     <string name="settings_system">系统设置</string>
     <!-- 按键反馈：声音与震动的开关和强度 -->
     <string name="settings_feedback">按键反馈</string>
-    <string name="settings_feedback_hint">声音和震动各自独立开关。拖动滑条就能当场听到、感觉到强弱，不用回键盘试。</string>
+    <string name="settings_feedback_hint">声音和震动各自独立开关，拖动滑条当场就能听到、感觉到强弱，不用回键盘试。强度拖到 0 会直接关掉对应开关，再拖回去就重新打开。</string>
     <string name="pref_key_sound">按键音</string>
     <string name="pref_key_sound_sub">每次按键播一声轻响，跟着媒体音量走</string>
     <string name="pref_key_sound_level">按键音强度</string>
