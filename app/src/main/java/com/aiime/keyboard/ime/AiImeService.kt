@@ -3141,10 +3141,14 @@ class AiImeService : InputMethodService() {
         })
         b.panelContent.addView(askRow)
         b.panelContent.addView(
-            panelText(getString(R.string.ask_ai_howto), R.color.muted, 11f)
+            panelText(getString(R.string.ask_ai_howto), pal.muted, 11f)
                 .apply { setPadding(dp(4), dp(6), dp(4), 0) }
         )
 
+        b.panelContent.addView(
+            panelText(getString(R.string.tools_section_basic), pal.muted, 11f)
+                .apply { setPadding(0, dp(14), 0, dp(6)) }
+        )
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -3192,6 +3196,22 @@ class AiImeService : InputMethodService() {
         }
         b.panelContent.addView(aiRow)
         // 剪贴板不在这里重复放：工具栏已有独立图标入口
+
+        // 底部留一块弹性空白 + 使用提示：短屏时贴底，长屏时吃掉多余高度，
+        // 不再是一大片没有信息的空地。
+        b.panelContent.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        })
+        b.panelContent.addView(
+            panelText(getString(R.string.tools_footer_hint), pal.muted, 11f)
+                .apply { setPadding(dp(4), dp(12), dp(4), dp(2)) }
+        )
+        // ScrollView 里的 wrap_content 不会把 weight 撑开，给内容一个最小高度，
+        // spacer 才能把提示推到面板底部。
+        b.panelContent.post {
+            val target = b.panelScroll.height - b.panelScroll.paddingTop - b.panelScroll.paddingBottom
+            if (target > 0) b.panelContent.minimumHeight = target
+        }
     }
 
     /**
@@ -3208,11 +3228,11 @@ class AiImeService : InputMethodService() {
         val items = ClipHistory.allItems()
         if (items.isEmpty()) {
             b.panelContent.addView(
-                panelText(getString(R.string.clip_empty), R.color.on_surface, 13f)
+                panelText(getString(R.string.clip_empty), pal.onSurface, 13f)
                     .apply { setPadding(0, dp(12), 0, dp(4)) }
             )
             b.panelContent.addView(
-                panelText(getString(R.string.clip_empty_sub), R.color.muted, 11.5f)
+                panelText(getString(R.string.clip_empty_sub), pal.muted, 11.5f)
             )
             return
         }
@@ -3223,7 +3243,7 @@ class AiImeService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
         }
         topRow.addView(
-            panelText("共 ${items.size} 条 · 点击粘贴，长按管理", R.color.muted, 11f),
+            panelText("共 ${items.size} 条 · 点击粘贴，长按管理", pal.muted, 11f),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
         topRow.addView(toolButton(getString(R.string.clip_clear_unpinned)) {
@@ -3389,7 +3409,7 @@ class AiImeService : InputMethodService() {
             setPadding(0, 0, 0, dp(6))
         }
         switchRow.addView(
-            panelText(getString(R.string.ask_thinking_switch), R.color.on_surface, 12.5f),
+            panelText(getString(R.string.ask_thinking_switch), pal.onSurface, 12.5f),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
         val thinkingSwitch = android.widget.Switch(this).apply {
@@ -3541,7 +3561,7 @@ class AiImeService : InputMethodService() {
         openPanel(b, title)
         if (!message.isNullOrBlank()) {
             b.panelContent.addView(
-                panelText(message, R.color.on_surface, 12.5f)
+                panelText(message, pal.onSurface, 12.5f)
                     .apply { setPadding(0, dp(6), 0, dp(10)) }
             )
         }
@@ -3611,7 +3631,7 @@ class AiImeService : InputMethodService() {
             layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
                 .apply { marginEnd = dp(8) }
         })
-        row.addView(panelText(getString(R.string.cand_loading), R.color.muted, 12f))
+        row.addView(panelText(getString(R.string.cand_loading), pal.muted, 12f))
         return row
     }
 

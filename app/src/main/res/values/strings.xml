@@ -251,6 +251,8 @@
     <string name="privacy_ok">知道了</string>
     <string name="privacy_body">【只在你手机上】\n· 输入内容与词库：由本地 Rime 引擎处理，按键不上传\n· 联想记忆：你选过的词存在本机，用于优化候选排序\n· 剪贴板历史：只在内存保留，退出即清空，不写磁盘\n· 语音原始录音：识别完即丢弃，不保存音频文件\n\n【会发到服务器，仅在你开启对应功能时】\n· AI 联想 / 回复建议：把前文和屏幕上的聊天内容发给所选模型服务商\n· 语音转文字：把录音片段发给智谱 ASR 接口\n· 标点整理 / AI 改写：把对应文字发给所选模型服务商\n\n【怎么关掉】\n· 设置 → 回复生成 / 递给 AI 的上下文 → 关闭\n· 键盘状态栏的模型名 → 可切换或停用通道\n· 不点麦克风就不会录音\n\n所有请求只发往你自己配置的服务商（默认智谱），不经第三方中转。</string>
     <string name="tools_title">编辑工具</string>
+    <string name="tools_section_basic">基础编辑</string>
+    <string name="tools_footer_hint">提示：选中文字后 AI 改写更准 · 面板内输入不进聊天框</string>
     <string name="tools_select_all">全选</string>
     <string name="tools_copy">复制</string>
     <string name="tools_paste">粘贴</string>
