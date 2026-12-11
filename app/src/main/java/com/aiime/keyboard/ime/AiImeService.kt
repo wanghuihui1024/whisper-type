@@ -2520,11 +2520,13 @@ class AiImeService : InputMethodService() {
     private fun renderAskPanel() {
         askInput?.hint = getString(R.string.ask_ai_hint)
         val hasAnswer = askAnswerText.isNotBlank()
-        askAnswerView?.visibility = if (askBusy || hasAnswer) View.VISIBLE else View.GONE
+        // 思考区已经在显示「正在思考…」了，回答区就别再来一条同样的占位
+        val thinkShowing = askPanelThinkBox?.visibility == View.VISIBLE
+        val showPlaceholder = askBusy && !hasAnswer && !thinkShowing
+        askAnswerView?.visibility = if (hasAnswer || showPlaceholder) View.VISIBLE else View.GONE
         askAnswerView?.text = when {
-            // 已有流式正文就显示正文，「正在思考…」只在还没吐出任何字时占位
             hasAnswer -> askAnswerText
-            askBusy -> getString(R.string.ask_ai_thinking)
+            showPlaceholder -> getString(R.string.ask_ai_thinking)
             else -> ""
         }
         askInsertRow?.visibility = if (hasAnswer && !askBusy) View.VISIBLE else View.GONE
@@ -2640,7 +2642,7 @@ class AiImeService : InputMethodService() {
         if (think.isNotBlank()) {
             askPanelThink?.apply {
                 tag = think.trim()
-                text = getString(R.string.ask_ai_thinking_done) + getString(R.string.ask_ai_thinking_expand)
+                text = getString(R.string.ask_ai_thinking_done) + " · " + getString(R.string.ask_ai_thinking_expand)
             }
             askPanelThinkBox?.visibility = View.VISIBLE
             setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -2688,9 +2690,9 @@ class AiImeService : InputMethodService() {
         }
         v.text = getString(R.string.ask_ai_thinking_done) +
             if (askPanelThinkExpanded) {
-                getString(R.string.ask_ai_thinking_collapse) + "\n" + full
+                " · " + getString(R.string.ask_ai_thinking_collapse) + "\n" + full
             } else {
-                getString(R.string.ask_ai_thinking_expand)
+                " · " + getString(R.string.ask_ai_thinking_expand)
             }
     }
 
@@ -3921,7 +3923,8 @@ class AiImeService : InputMethodService() {
         askThinkView?.tag = null
         askThinkView?.visibility = if (showThinking) View.VISIBLE else View.GONE
         askThinkView?.text = if (showThinking) getString(R.string.ask_ai_thinking) else ""
-        askBodyView?.text = getString(R.string.ask_ai_connecting)
+        // 思考区已经在提示了，正文区就空着，别两处一起闪「正在…」
+        askBodyView?.text = if (showThinking) "" else getString(R.string.ask_ai_connecting)
 
         val ask = question.take(500)
         askJob = scope.launch {
@@ -3985,7 +3988,7 @@ class AiImeService : InputMethodService() {
             askThinkView?.apply {
                 tag = think.trim()
                 visibility = View.VISIBLE
-                text = getString(R.string.ask_ai_thinking_done) + getString(R.string.ask_ai_thinking_expand)
+                text = getString(R.string.ask_ai_thinking_done) + " · " + getString(R.string.ask_ai_thinking_expand)
             }
         }
         askBodyView?.text = answer
@@ -4000,9 +4003,9 @@ class AiImeService : InputMethodService() {
         askThinkExpanded = !askThinkExpanded
         v.text = getString(R.string.ask_ai_thinking_done) +
             if (askThinkExpanded) {
-                getString(R.string.ask_ai_thinking_collapse) + "\n" + full
+                " · " + getString(R.string.ask_ai_thinking_collapse) + "\n" + full
             } else {
-                getString(R.string.ask_ai_thinking_expand)
+                " · " + getString(R.string.ask_ai_thinking_expand)
             }
         followAskStream(askThinkExpanded)
     }

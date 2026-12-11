@@ -229,8 +229,8 @@
     <string name="ask_ai_connecting">正在连接…</string>
     <string name="ask_ai_thinking_label">思考中</string>
     <string name="ask_ai_thinking_done">思考过程 · 已完成</string>
-    <string name="ask_ai_thinking_expand"> 点击展开</string>
-    <string name="ask_ai_thinking_collapse"> 点击收起</string>
+    <string name="ask_ai_thinking_expand">展开</string>
+    <string name="ask_ai_thinking_collapse">收起</string>
     <string name="pref_ask_thinking">显示 AI 思考过程</string>
     <string name="pref_ask_thinking_sub">开启后提问时会实时滚动模型的想法，答完保留；推理模型会明显变慢，普通模型会先写思路再给答案</string>
     <string name="ask_ai_thinking">正在思考…</string>
