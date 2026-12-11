@@ -1,8 +1,8 @@
 {
-  "versionCode": 10,
-  "versionName": "1.2.7",
-  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.7/qingyu_type_v1.2.7.apk",
-  "changelog": "1. 修复「发了新版但老用户收不到更新提示」：更新源改用仓库内静态清单，避开 Gitee 匿名 API 限流（403）\n2. 更新源改为双源：静态清单优先，发行版接口兜底，单一源挂掉不再导致整条更新链路静默失效\n3. 其余同 1.2.6：编码行/删除提示截断修复、候选栏 alpha 叠层切换、打字卡顿优化",
-  "sha256": "9a859fc38242954cdf6d50d24ca1297e3bd172f93d742b383d1166d4cbd407fc",
-  "size": 55825723
+  "versionCode": 11,
+  "versionName": "1.2.8",
+  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.8/qingyu_type_v1.2.8.apk",
+  "changelog": "按键音与震动强度可调：滑条拖动即时试听，拖到 0 自动关掉对应开关。问 AI 体验优化：等待提示只显示一次、思考区高度按内容自适应、发送走流式输出。",
+  "sha256": "5c6e46ba5251ac2efc794617b24510b9ce04d10b139d0702422b12034d900acc",
+  "size": 55791487
 }
