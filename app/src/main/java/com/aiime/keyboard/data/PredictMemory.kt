@@ -27,6 +27,17 @@ object PredictMemory {
     // key -> 词 -> 次数
     private val cache = HashMap<String, MutableMap<String, Int>>()
 
+    /**
+     * 保护 [cache] 的锁。
+     *
+     * 上屏时 `record()` 在主线程改 map，落盘线程要遍历整张表做快照。
+     * 无锁的话会撞 ConcurrentModificationException；而把「快照拷贝」留在主线程做
+     * （旧实现 `cache.mapValues { HashMap(it.value) }`）在重度用户身上是
+     * 2000 key × 8 词 ≈ 1.6 万个条目的深拷贝，每次上屏都要付一次。
+     * 现在改由落盘线程持锁拷贝，主线程只在写入那一瞬间持锁。
+     */
+    private val lock = Any()
+
     fun init(context: Context) {
         if (::sp.isInitialized) return
         sp = context.applicationContext.getSharedPreferences("aiime_predict_memory", Context.MODE_PRIVATE)
@@ -34,23 +45,27 @@ object PredictMemory {
     }
 
     private fun load() {
-        cache.clear()
         val raw = sp.getString("memory", "{}") ?: "{}"
-        runCatching {
-            val obj = JSONObject(raw)
-            obj.keys().forEach { key ->
-                val inner = obj.optJSONObject(key) ?: return@forEach
-                val m = HashMap<String, Int>()
-                inner.keys().forEach { w -> m[w] = inner.optInt(w) }
-                if (m.isNotEmpty()) cache[key] = m
+        synchronized(lock) {
+            cache.clear()
+            runCatching {
+                val obj = JSONObject(raw)
+                obj.keys().forEach { key ->
+                    val inner = obj.optJSONObject(key) ?: return@forEach
+                    val m = HashMap<String, Int>()
+                    inner.keys().forEach { w -> m[w] = inner.optInt(w) }
+                    if (m.isNotEmpty()) cache[key] = m
+                }
             }
         }
     }
 
     private fun save() {
-        // 快照后丢到后台线程：2000 个 key 的 JSON 拼装放在上屏那一帧会明显卡手
-        val snapshot = cache.mapValues { HashMap(it.value) }
+        // 快照交给落盘线程：主线程上屏那一帧不做任何 O(n) 遍历
         SAVER.execute {
+            val snapshot = synchronized(lock) {
+                cache.mapValues { HashMap(it.value) }
+            }
             runCatching {
                 val obj = JSONObject()
                 // 只存 top N 个 key，控制体积
@@ -71,8 +86,10 @@ object PredictMemory {
     /** 记录一次选择：前文 [prefix] 后选了 [word]。 */
     fun record(prefix: String, word: String) {
         if (prefix.isBlank() || word.isBlank()) return
-        val m = cache.getOrPut(prefix) { HashMap() }
-        m[word] = (m[word] ?: 0) + 1
+        synchronized(lock) {
+            val m = cache.getOrPut(prefix) { HashMap() }
+            m[word] = (m[word] ?: 0) + 1
+        }
         save()
     }
 

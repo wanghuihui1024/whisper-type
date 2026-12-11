@@ -1814,15 +1814,22 @@ class AiImeService : InputMethodService() {
             insertIntoAskInput(text)
             return
         }
+        val tIpc = System.nanoTime()
         currentInputConnection?.commitText(text, 1)
+        Perf.mark("commit.ipc", tIpc)
         val blank = text.isEmpty() || text.all { it.isWhitespace() }
         // 记录可撤销内容：太短的不值得记，长按删除也能删
         if (!blank) {
             undoText = text
             undoAt = System.currentTimeMillis()
             Diag.d("undo armed: \"$text\"")
-            // 3 秒后自动收起撤销键，避免长期占位
-            handler.postDelayed({ if (!canUndoNow()) refreshCandidates() }, 3100)
+            // 这里原来还有一句 handler.postDelayed({ refreshCandidates() }, 3100)，
+            // 意图是「撤销有效期过后把候选栏刷一下」。但撤销按钮早已从候选栏挪进
+            // 编辑工具面板（面板打开时现建的，自己会判断 canUndoNow），候选栏上根本没有
+            // 依赖撤销状态的元素——这次刷新纯属空转，而且正好落在用户上屏后 3.1 秒
+            // （往往就是下一个词打到一半）的时候，白白多一次 refreshCandidates
+            // （实测 1~3ms，冷路径可到 10ms）。删掉。
+            // undoText/undoAt 仍然保留，tools 面板的「撤销」照旧可用。
         } else {
             undoText = null
         }
@@ -1839,7 +1846,9 @@ class AiImeService : InputMethodService() {
                 val prev = lastCommittedWord
                 if (prev != null && prev != word && isLearnableWord(prev)) {
                     val learned = if (spaceBeforeNext && !word.startsWith(" ")) " $word" else word
+                    val tRec = System.nanoTime()
                     PredictEngine.record(prev, learned)
+                    Perf.mark("commit.record", tRec)
                     Diag.d("predict learn '$prev' -> '$learned'")
                 }
                 lastCommittedWord = word
@@ -1849,7 +1858,9 @@ class AiImeService : InputMethodService() {
 
         // 上屏后触发下文联想（开关控制）
         if (chinese && Prefs.predictEnabled && !blank) {
+            val tPred = System.nanoTime()
             predictList = PredictEngine.suggest(text.trim(), Prefs.predictCount)
+            Perf.mark("commit.predict", tPred)
             Diag.d("commit \"$text\" predict=${predictList.joinToString("|")}")
         } else {
             predictList = emptyList()
@@ -2281,40 +2292,52 @@ class AiImeService : InputMethodService() {
         Diag.d("debug update bar shown ${fake.displayName}")
     }
 
-    /** 仅调试用：把候选栏的显隐与各行高度打到 logcat，免截图判断有没有残留空行。 */
+    /**
+     * 仅调试用：把候选栏的显隐与各行高度打出来，免截图判断有没有残留空行。
+     *
+     * 除了写 logcat，还会落到 files/bar.txt —— 本机（iQOO Z1）的 logcat 是空的，
+     * 只写日志等于什么都看不到，排布局问题只能靠 run-as 读文件。
+     */
     fun debugDumpBar() {
         val bar = candidateBar ?: return
+        val lines = StringBuilder()
         // 顺便打出「重排后」的候选顺序，验证记忆有没有把上次选的字提到第一位
         RimeEngine.composition()?.let { comp ->
             val pickCode = RimeEngine.rawInput()
             val ordered = orderCandidates(comp.candidates, pickCode)
-            Diag.d(
-                "ORDER code='$pickCode' → " +
-                    ordered.take(8).joinToString("|") { "${it.text}@${it.pageIndex}" }
-            )
+            lines.append("ORDER code='").append(pickCode).append("' → ")
+                .append(ordered.take(8).joinToString("|") { "${it.text}@${it.pageIndex}" })
+                .append('\n')
         }
         val kids = (0 until bar.childCount).joinToString(" | ") { i ->
             val c = bar.getChildAt(i)
             "#$i ${c.javaClass.simpleName} vis=${c.visibility} h=${c.height}"
         }
-        Diag.d(
-            "BAR vis=${bar.visibility} h=${bar.height} [$kids] " +
-                "swapActive=$barSwapActive hostH=${swapHost?.height} " +
-                "rowKids=${candidateRow?.childCount} pageRowVis=${pageRow?.visibility} " +
-                "preeditVis=${preeditView?.visibility} preedit='${preeditView?.text}' " +
-                "scrollVis=${candidateScroll?.visibility}"
-        )
+        lines.append("BAR vis=${bar.visibility} h=${bar.height} [$kids] ")
+            .append("swapActive=$barSwapActive hostH=${swapHost?.height} ")
+            .append("rowKids=${candidateRow?.childCount} pageRowVis=${pageRow?.visibility} ")
+            .append("preeditVis=${preeditView?.visibility} preedit='${preeditView?.text}' ")
+            .append("scrollVis=${candidateScroll?.visibility}")
+            .append('\n')
         // 顶部两行状态栏：确认提示行拿到的宽度够、没被省略号吃掉
         val sb = binding
         if (sb != null) {
             val ctx = sb.ctxText
             val cut = ctx.layout?.let { if (it.lineCount > 0) it.getEllipsisCount(0) else 0 } ?: -1
-            Diag.d(
-                "STATUS h=${sb.statusBar.height} hintH=${sb.hintRow.height} " +
-                    "actionH=${sb.actionRow.height} ctxW=${ctx.width} " +
-                    "ctxLen=${ctx.text.length} ellipsis=$cut accW=${sb.accText.width}"
+            lines.append("STATUS h=${sb.statusBar.height} hintH=${sb.hintRow.height} ")
+                .append("actionH=${sb.actionRow.height} ctxW=${ctx.width} ")
+                .append("ctxLen=${ctx.text.length} ellipsis=$cut accW=${sb.accText.width}\n")
+            // 密度和两块层的实测高度：换布局后核对「48dp 是否真的等于两块内容之和」
+            lines.append(
+                "GEOM density=${resources.displayMetrics.density} " +
+                    "swapTop=${swapHost?.top} swapH=${swapHost?.height} " +
+                    "stateH=${swapHost?.getChildAt(0)?.height} " +
+                    "barH=${swapHost?.getChildAt(1)?.height} " +
+                    "rootH=${sb.root.height} kbH=${sb.kbColumn.height}\n"
             )
         }
+        Diag.d(lines.toString())
+        runCatching { java.io.File(filesDir, "bar.txt").writeText(lines.toString()) }
     }
 
     // region 问 AI 面板（输入框放在键盘里，不弹对话框）
@@ -2721,19 +2744,21 @@ class AiImeService : InputMethodService() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(pal.muted)
             maxLines = 1
-            // 编码从左边开始敲，截断时保留右端更贴近当前输入
+            // 编码从左边开始敲，超长截断时保留右端（最新那个键）
             ellipsize = TextUtils.TruncateAt.START
-            // 独占一行了可以放宽到 120dp；再长就截断，右端始终是最新键
-            maxWidth = dp(120)
+            // 不加 maxWidth：这一行是整条独占的（342dp），宽松到能放下 28 个 12sp 汉字宽度。
+            // 旧单行布局留的 maxWidth=120dp 会让 `nihaoshijie` 只显示成「…o sang chan che」，
+            // 长按删除提示「提示：长按删除键可一次清空输入框」也会被砍掉最关键的前半句。
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setPadding(dp(2), 0, dp(4), 0)
             visibility = View.GONE
         }
         preeditRow.addView(
             preeditView,
+            // 宽度铺满整行：TextView 自己有 ellipsize=START，超长会自然从头部截断
             LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
         bar.addView(preeditRow)
@@ -2874,6 +2899,13 @@ class AiImeService : InputMethodService() {
 
 
     private fun refreshCandidates(pageTurn: Boolean = false, forward: Boolean = true) {
+        // 打点包一层：内部有 6 个 return，逐个加 mark 容易漏，这里用 wrapper 保证覆盖全部分支。
+        val tAll = System.nanoTime()
+        refreshCandidatesInner(pageTurn, forward)
+        Perf.mark("ui.refresh", tAll)
+    }
+
+    private fun refreshCandidatesInner(pageTurn: Boolean, forward: Boolean) {
         val bar = candidateBar ?: return
         val row = candidateRow ?: return
         val preedit = preeditView ?: return
@@ -2975,8 +3007,12 @@ class AiImeService : InputMethodService() {
             val raw = comp.candidates
             // 同编码下用户上次点过的词提到最前；pageIndex 不动，点击仍然选得准。
             // 记忆 key 用原始按键串，不用 preedit（preedit 会插音节分隔，不同方案还不一样）
+            val tRaw = System.nanoTime()
             val pickCode = RimeEngine.rawInput()
+            Perf.mark("ui.raw", tRaw)
+            val tOrder = System.nanoTime()
             val list = orderCandidates(raw, pickCode)
+            Perf.mark("ui.order", tOrder)
             updatePageButtons(comp.pageNumber, comp.isLastPage, list.isNotEmpty())
             if (list.isEmpty()) {
                 // 非法拼音（比如连打错键）也要把组合串显示出来，否则用户以为键盘没反应
@@ -3073,6 +3109,7 @@ class AiImeService : InputMethodService() {
      * 保证输入法窗口高度在「空闲」和「打字」之间不变。
      */
     private fun layoutCandidateBar(bar: LinearLayout, preedit: TextView, row: LinearLayout) {
+        val tLayout = System.nanoTime()
         val hasPreedit = preedit.visibility == View.VISIBLE && preedit.text.isNotBlank()
         // chip 是复用的，用不到的会置 GONE，所以不能只看 childCount
         val hasCandidates = (0 until row.childCount)
@@ -3085,6 +3122,7 @@ class AiImeService : InputMethodService() {
         candidateScroll?.visibility = View.VISIBLE
         buttons?.visibility = if (hasButtons) View.VISIBLE else View.GONE
         applyBarSwap(keyboardVisible && chinese && (hasPreedit || hasCandidates || hasButtons))
+        Perf.mark("ui.layout", tLayout)
     }
 
     /** 只有真的有上一页/下一页才显示箭头，避免按了没反应。 */
@@ -3181,6 +3219,7 @@ class AiImeService : InputMethodService() {
      * 改成复用后，只有文本或类型真的变了才动 View。
      */
     private fun bindChips(row: LinearLayout, specs: List<ChipSpec>) {
+        val tBind = System.nanoTime()
         // 冷路径（重试 / 纠错提示）塞进去的是一次性 View，先清掉非池成员
         for (i in row.childCount - 1 downTo 0) {
             val child = row.getChildAt(i)
@@ -3210,6 +3249,7 @@ class AiImeService : InputMethodService() {
             val tv = chipPool[i]
             if (tv.visibility != View.GONE) tv.visibility = View.GONE
         }
+        Perf.mark("ui.chips", tBind)
     }
 
     /** 冷路径（部署失败/纠错/空态）用一次性 View，先把复用池摘下来再清空。 */

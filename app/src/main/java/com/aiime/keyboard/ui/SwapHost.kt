@@ -54,6 +54,9 @@ class SwapHost @JvmOverloads constructor(
      */
     private var gestureLayer = -1
 
+    /** 状态层量出来是 0 时的兜底高度：正常情况下状态层 = 提示行 24dp + 模型行 24dp = 48dp */
+    private val fallbackHeightPx = (48 * resources.displayMetrics.density).toInt()
+
     /**
      * 层切换。只改 alpha，绝不碰 visibility / layoutParams / 高度。
      *
@@ -118,7 +121,10 @@ class SwapHost @JvmOverloads constructor(
             MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(heightMeasureSpec), MeasureSpec.AT_MOST)
         }
         stateLayer?.measure(childWidthSpec, stateHeightSpec)
-        val measuredHeight = stateLayer?.measuredHeight ?: 0
+        // 兜底：万一将来有代码把 hintRow / modelRow 置 GONE，状态层高度会变成 0，
+        // 候选层就被 EXACTLY 约束成 0 → 候选栏 alpha=1 时高度为 0，用户看到空条且不报错。
+        // 取 max(实测, 48dp) 保证这一块永远有正常高度。
+        val measuredHeight = maxOf(stateLayer?.measuredHeight ?: 0, fallbackHeightPx)
 
         // 候选层拿精确高度：它内部是线性布局，内容不够就居中、多了就裁，绝不会撑高容器
         swapLayer?.measure(
@@ -149,6 +155,11 @@ class SwapHost @JvmOverloads constructor(
      * 空闲态点状态行会被上面的候选层截胡，组合态点候选会被下面的状态层截胡。
      *
      * 一个手势内层号固定（见 [gestureLayer]），避免点击候选上屏、当帧就切层导致 UP 丢给另一层。
+     *
+     * DOWN 没被任何子 View 消费时（点在 16dp 编码行空白、行间留白）故意返回 true：
+     * 返回 false 的话父容器（statusBar LinearLayout）会认为整块区域没人要，
+     * 后续 MOVE / UP 就不再派给 SwapHost，「从空白处起手再拖到候选上」整段手势丢失。
+     * 这里把整个手势收归本容器，成本只是一次布尔判断。
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (childCount < 2) {
@@ -164,9 +175,13 @@ class SwapHost @JvmOverloads constructor(
             gestureLayer >= 0 -> gestureLayer
             else -> activeIndex
         }
-        val target = getChildAt(index) ?: return false
+        val target = getChildAt(index) ?: return super.dispatchTouchEvent(ev)
         // 两层坐标完全一致（都在 0,0 且同尺寸），事件不需要做坐标偏移
         val handled = target.dispatchTouchEvent(ev)
+        if (action == MotionEvent.ACTION_DOWN && !handled) {
+            // 点的是空白处：认领这个手势，但不改 gestureLayer（后续 MOVE/UP 仍走同一层判定）
+            return true
+        }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             gestureLayer = -1
         }
