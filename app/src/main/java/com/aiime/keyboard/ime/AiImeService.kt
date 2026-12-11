@@ -281,6 +281,14 @@ class AiImeService : InputMethodService() {
         }
         ClipHistory.attach(this)
         b.panelClose.setOnClickListener { closePanel() }
+        // 面板内容按实际可用高度撑开：不同分辨率/密度/字号下，
+        // 底部提示都能贴底；onLayout 保证高度量完才设置，不受 post 时序影响。
+        b.panelScroll.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val target = v.height - v.paddingTop - v.paddingBottom
+            if (target > 0 && b.panelContent.minimumHeight != target) {
+                b.panelContent.minimumHeight = target
+            }
+        }
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
         b.btnVoice.setOnClickListener { toggleVoiceInput() }
@@ -3206,12 +3214,6 @@ class AiImeService : InputMethodService() {
             panelText(getString(R.string.tools_footer_hint), pal.muted, 11f)
                 .apply { setPadding(dp(4), dp(12), dp(4), dp(2)) }
         )
-        // ScrollView 里的 wrap_content 不会把 weight 撑开，给内容一个最小高度，
-        // spacer 才能把提示推到面板底部。
-        b.panelContent.post {
-            val target = b.panelScroll.height - b.panelScroll.paddingTop - b.panelScroll.paddingBottom
-            if (target > 0) b.panelContent.minimumHeight = target
-        }
     }
 
     /**
