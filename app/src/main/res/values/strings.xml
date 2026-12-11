@@ -171,7 +171,7 @@
     <string name="settings_title">设置</string>
     <string name="settings_ai">回复生成</string>
     <string name="settings_ask">问一下 AI</string>
-    <string name="settings_ask_hint">键盘里「工具 → 问一下 AI」用的就是这条通道，与上面的回复生成共用同一个模型</string>
+    <string name="settings_ask_hint">键盘里「工具 → 问一下 AI」用的就是这条通道，与下面的「回复生成」共用同一个模型</string>
     <string name="kb_voice">语音输入</string>
     <!-- 功能行入口文字：原来只放麦克风图标，认不出是干什么的，改成纯文字 -->
     <string name="kb_voice_entry">语音转文字</string>
