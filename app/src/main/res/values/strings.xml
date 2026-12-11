@@ -279,6 +279,9 @@
     <string name="voice_fix_keep">保留原文</string>
     <string name="voice_fix_skipped">文字已改动，未替换</string>
     <string name="hint_long_press_delete">提示：长按删除键可一次清空输入框</string>
+    <string name="rime_preparing">词库部署中，马上就好…</string>
+    <string name="rime_failed">词库加载失败，点「重试」再试一次</string>
+    <string name="rime_retry">重试</string>
     <string name="settings_predict">联想</string>
     <string name="settings_predict_hint">上屏后根据已输入的内容，联想下一步可能要打的词。会记住你的选择习惯。</string>
     <string name="pref_predict">上屏后联想</string>

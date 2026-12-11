@@ -33,6 +33,13 @@
             </intent-filter>
         </activity>
 
+        <!-- 安装完新版本立刻预热 Rime 词库，避免第一次弹键盘时候选区空着 -->
+        <receiver android:name=".UpgradeReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <activity android:name=".ProviderEditActivity" android:exported="false" />
         <!-- 首次启动的功能引导；首页在它结束后把首页拉起来 -->
         <activity

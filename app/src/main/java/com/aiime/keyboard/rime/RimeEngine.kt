@@ -27,6 +27,8 @@ object RimeEngine {
      */
     private const val ASSET_VERSION = 23
     private const val SCHEMA_VERSION = "1.0.0"
+    /** 升级后词库首次部署偶发失败时最多自动补几次，避免永久卡在 FAILED。 */
+    private const val MAX_AUTO_RETRY = 3
 
     @Volatile
     var state: State = State.IDLE
@@ -35,8 +37,10 @@ object RimeEngine {
     val isReady: Boolean get() = state == State.READY
 
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "rime-prepare") }
     private val preparing = AtomicBoolean(false)
+    @Volatile
+    private var failStreak = 0
 
     /** 词库部署进度回调：true 表示可用（或已可用）。 */
     private val pendingCallbacks = mutableListOf<(Boolean) -> Unit>()
@@ -54,10 +58,23 @@ object RimeEngine {
             val ok = runCatching { prepare(app) }
                 .onFailure { Diag.e("rime prepare failed", it) }
                 .getOrDefault(false)
-            state = if (ok) State.READY else State.FAILED
+            if (ok) {
+                failStreak = 0
+                state = State.READY
+            } else {
+                failStreak++
+                state = State.FAILED
+            }
             main.post {
+                // 关键：无论成功失败都放开标志。原来只在CAS时置一次，
+                // 首次部署失败后 preparing 永远是 true，后续 prepareAsync 直接 return，
+                // 进程不重启就再也恢复不了（用户要等到第二天系统杀进程才正常）。
+                preparing.set(false)
                 pendingCallbacks.forEach { runCatching { it(ok) } }
                 pendingCallbacks.clear()
+                if (!ok && failStreak <= MAX_AUTO_RETRY) {
+                    main.postDelayed({ prepareAsync(app) }, 500L * failStreak)
+                }
             }
         }
     }

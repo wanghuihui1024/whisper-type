@@ -1703,14 +1703,15 @@ class AiImeService : InputMethodService() {
     /** 字母/标点：中文模式先喂给 Rime，未被吞掉才原样上屏。 */
     private fun onText(text: String) {
         binding?.let { hideToolsHint(it) }
-        // 引擎还在部署：先把字母攒起来。直接 commit 会把拼音当英文上屏，
-        // 用户看到的就是「敲了字，出来一串字母」，和丢键一样糟。
-        if (chinese && !RimeEngine.isReady && RimeEngine.state == RimeEngine.State.PREPARING) {
+        // 引擎未就绪（部署中或上次部署失败）：先把字母攒起来。
+        // 原来只有 PREPARING 才缓存，FAILED 时直接把拼音当英文上屏，
+        // 用户看到的就是「键盘打不出中文」，还以为按键丢了。
+        if (chinese && !RimeEngine.isReady) {
             pendingKeys.append(text)
             refreshCandidates()
             return
         }
-        if (!chinese || !RimeEngine.isReady || shift) {
+        if (!chinese || shift) {
             commit(text)
             return
         }
@@ -2740,18 +2741,32 @@ class AiImeService : InputMethodService() {
             updateSemiSlot()
         }
 
-        if (!keyboardVisible || !chinese || !RimeEngine.isReady) {
-            // 引擎还在部署：把攒下的字母先显示出来，让用户看到「键盘收到了」
-            if (pendingKeys.isNotEmpty() && keyboardVisible && chinese) {
-                bar.visibility = View.VISIBLE
-                updatePageButtons(0, true, hasCandidates = false)
-                preedit.text = pendingKeys.toString()
-                preedit.visibility = View.VISIBLE
-                row.removeAllViews()
-                layoutCandidateBar(bar, preedit, row)
-            } else {
-                bar.visibility = View.GONE
+        if (!keyboardVisible || !chinese) {
+            bar.visibility = View.GONE
+            return
+        }
+        if (!RimeEngine.isReady) {
+            // 词库部署期间候选区不能空着：空着用户只会以为键盘坏了。
+            // 有攒下的键就显示编码，没有就明说在部署/失败，给出重试入口。
+            val preparing = RimeEngine.state == RimeEngine.State.PREPARING
+            updatePageButtons(0, true, hasCandidates = false)
+            preedit.text = when {
+                pendingKeys.isNotEmpty() -> pendingKeys.toString()
+                preparing -> getString(R.string.rime_preparing)
+                else -> getString(R.string.rime_failed)
             }
+            preedit.visibility = View.VISIBLE
+            row.removeAllViews()
+            if (!preparing) {
+                row.addView(voiceFixChip(getString(R.string.rime_retry), true) {
+                    RimeEngine.prepareAsync(this) { ok ->
+                        if (ok) flushPendingKeys()
+                        refreshCandidates()
+                    }
+                    refreshCandidates()
+                })
+            }
+            layoutCandidateBar(bar, preedit, row)
             return
         }
 

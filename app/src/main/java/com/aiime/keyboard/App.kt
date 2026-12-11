@@ -5,6 +5,7 @@ import com.aiime.keyboard.data.CandidateMemory
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.UsageStats
+import com.aiime.keyboard.rime.RimeEngine
 import com.aiime.keyboard.theme.SkinManager
 
 class App : Application() {
@@ -16,5 +17,9 @@ class App : Application() {
         UsageStats.init(this)
         PredictMemory.init(this)
         CandidateMemory.init(this)
+        // 升级后词库可能要重新部署（百万词条，慢机要几十秒）。
+        // 进程一起来就在后台预热，别等到用户弹键盘敲字时才开始，
+        // 否则第一屏键盘看着能点、候选区却一直是空的。
+        RimeEngine.prepareAsync(this)
     }
 }
