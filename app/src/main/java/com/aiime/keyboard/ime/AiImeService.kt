@@ -26,6 +26,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -69,6 +70,7 @@ import com.aiime.keyboard.rime.PinyinGuess
 import com.aiime.keyboard.rime.RimeEngine
 import com.aiime.keyboard.ui.CjkFont
 import com.aiime.keyboard.ui.LangKeyView
+import com.aiime.keyboard.ui.SwapHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -203,6 +205,12 @@ class AiImeService : InputMethodService() {
     private var gridBtnRef: TextView? = null
     private var candidateScroll: android.widget.HorizontalScrollView? = null
 
+    /**
+     * 状态区（提示行 + 模型行）与候选栏的叠层容器。
+     * 两层用 alpha 切换，全程不动 visibility / 高度 / layoutParams，见 [SwapHost]。
+     */
+    private var swapHost: SwapHost? = null
+
     /** 候选栏是否正占着「提示行 + 模型行」的位置（见 applyBarSwap） */
     private var barSwapActive = false
 
@@ -243,7 +251,7 @@ class AiImeService : InputMethodService() {
 
     /** 键盘行高 / 候选行高，集中在这里调，改大小只动这两处 */
     private val keyRowHeightDp = 42
-    private val candidateRowHeightDp = 34
+    private val candidateRowHeightDp = 32
 
     /** 按下时键位缩到多小：足够明显，又不至于让键面上的字跟着糊掉 */
     private val PRESS_SCALE = 0.94f
@@ -570,7 +578,8 @@ class AiImeService : InputMethodService() {
     /** 只刷新编码行，不重建候选，避免每 250ms 抖动 */
     private fun applyVoiceStatus() {
         val text = voiceStatus ?: return
-        val bar = candidateBar ?: return
+        // 候选栏没建好（或键盘已收起）就别动，避免在无视图状态下切层
+        candidateBar ?: return
         val preedit = preeditView ?: return
         if (!keyboardVisible) return
         applyBarSwap(true)
@@ -1874,7 +1883,7 @@ class AiImeService : InputMethodService() {
      * 候选栏就在键盘正上方，比屏幕中部的 Toast 更容易被看到。
      */
     private fun showClearHint() {
-        val bar = candidateBar ?: return
+        candidateBar ?: return
         val preedit = preeditView ?: return
         if (!keyboardVisible) return
         applyBarSwap(true)
@@ -2290,6 +2299,7 @@ class AiImeService : InputMethodService() {
         }
         Diag.d(
             "BAR vis=${bar.visibility} h=${bar.height} [$kids] " +
+                "swapActive=$barSwapActive hostH=${swapHost?.height} " +
                 "rowKids=${candidateRow?.childCount} pageRowVis=${pageRow?.visibility} " +
                 "preeditVis=${preeditView?.visibility} preedit='${preeditView?.text}' " +
                 "scrollVis=${candidateScroll?.visibility}"
@@ -2627,7 +2637,9 @@ class AiImeService : InputMethodService() {
         updateHandwritingButton(show)
         b.keyboardPane.visibility = if (show) View.GONE else View.VISIBLE
         if (show) {
-            candidateBar?.visibility = View.GONE
+            // 候选栏所在的整层让位给状态行（不再改 visibility：改 visibility 会触发 relayout，
+            // 而且候选栏在 SwapHost 里是常驻层，藏掉会留下 alpha 切换状态不一致）
+            applyBarSwap(false)
             hwView?.clear()
         } else {
             refreshCandidates()
@@ -2673,40 +2685,67 @@ class AiImeService : InputMethodService() {
     // region 候选栏
 
     private fun setupCandidateBar(b: ViewKeyboardBinding) {
-        // 一行到底：编码在左，候选横滚，翻页/展开在右。
+        // 候选栏 = 两行：上行是用户敲出来的编码，下行是对应的候选 + 翻页/展开。
         //
-        // 单行到底：编码在左，候选横滚，翻页/展开在右。
-        //
-        // 高度不写死：它要跟「提示行 + 模型行」互换位置（见 applyBarSwap），
-        // 高度由那两行现量出来，保证换的时候窗口总高度不变。
+        // 为什么是两行：用户要一眼看清「我敲的是什么码、对应哪些候选」，挤成一行时
+        // 编码和候选互相抢宽度，长编码直接把候选挤没了。
+        // 但整块高度被状态区钉死（提示行 ≈24dp + 模型行 24dp = 48dp）——
+        // 高度一旦随内容变，输入法窗口就会 resize，那是掉帧的主要来源。
+        // 所以两行只能压进 48dp：编码 16dp + 候选 32dp，候选字号相应缩到 15sp。
         val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            // 上下不要 padding：16 + 32 = 48 正好等于容器高度，多 1dp 就会把候选行裁掉
+            setPadding(dp(12), 0, dp(6), 0)
+            // 尺寸由 SwapHost.onMeasure 精确指定（永远等于状态层高度），这里给 MATCH_PARENT 即可。
+            // 候选栏自己不再持有「高度」，也就没有可以被改写的 layoutParams.height。
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            // 注意：这里刻意不设 GONE。候选栏从头到尾都在树上、永远可见，
+            // 空闲时只是 alpha = 0 被状态层盖住。切层时零 relayout 的关键就在这里。
+        }
+        // ── 第 1 行：编码 ───────────────────────────────────────────────
+        // 外面套一个固定 16dp 的容器：preeditView 自己仍按 GONE / VISIBLE 切（原有逻辑不动），
+        // 但整行高度不跟着变，于是候选行的纵向位置在整个打字过程中完全不动，不会跳。
+        val preeditRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(2), dp(6), dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(48)
+                dp(16)
             )
-            visibility = View.GONE
         }
         preeditView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(pal.muted)
             maxLines = 1
-            // 编码通常从左边开始敲，截断时保留右端更贴近当前输入
+            // 编码从左边开始敲，截断时保留右端更贴近当前输入
             ellipsize = TextUtils.TruncateAt.START
-            // 单行布局里编码最多占 88dp，再长就截断（右边还有候选要放）
-            maxWidth = dp(88)
-            setPadding(dp(2), 0, dp(6), 0)
+            // 独占一行了可以放宽到 120dp；再长就截断，右端始终是最新键
+            maxWidth = dp(120)
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(dp(2), 0, dp(4), 0)
             visibility = View.GONE
         }
-        bar.addView(
+        preeditRow.addView(
             preeditView,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
+        bar.addView(preeditRow)
+        // ── 第 2 行：候选横滚 + 翻页/展开 ───────────────────────────────
+        val candidateRowHost = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(candidateRowHeightDp)
+            )
+        }
         candidateRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2727,7 +2766,7 @@ class AiImeService : InputMethodService() {
         }
         scroll.addView(candidateRow)
         candidateScroll = scroll
-        bar.addView(scroll)
+        candidateRowHost.addView(scroll)
         val rowWrap = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2751,12 +2790,86 @@ class AiImeService : InputMethodService() {
         rowWrap.addView(gridBtn)
         gridBtnRef = gridBtn
         pageRow = rowWrap
-        bar.addView(rowWrap)
+        candidateRowHost.addView(rowWrap)
+        bar.addView(candidateRowHost)
         candidateBar = bar
-        // 新建的视图里状态区是可见的，标记跟着复位，否则下一次 applyBarSwap 会以为已经换过了
+        // 先把候选格建好：第一次组合的那一帧不再现场 new TextView，见 prewarmChips 注释
+        candidateRow?.let { prewarmChips(it, 10) }
+
+        // ── 装配 SwapHost：状态层（第 0 层）+ 候选层（第 1 层） ─────────
+        // 把 hintRow / modelRow 从 statusBar 里摘出来，装进一个纵向容器当状态层。
+        // 摘的是 View 对象本身、id 没变、树也还是同一棵（statusBar 的后代），
+        // 所以 ViewBinding 的 b.hintRow / b.modelRow 引用继续有效，不用改任何调用点。
+        val stateLayer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            // 容器自己不吃点击，交给子 View（accText 的单击/长按要照常工作）
+            isClickable = false
+            isFocusable = false
+        }
+        val hintIndex = b.statusBar.indexOfChild(b.hintRow)
+        if (b.hintRow.parent === b.statusBar) b.statusBar.removeView(b.hintRow)
+        if (b.modelRow.parent === b.statusBar) b.statusBar.removeView(b.modelRow)
+        stateLayer.addView(
+            b.hintRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        stateLayer.addView(
+            b.modelRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val host = SwapHost(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        // 第 0 层：状态层，wrap_content —— 它的自然高度就是 SwapHost 的高度
+        host.addView(
+            stateLayer,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        // 第 1 层：候选栏，match_parent —— 高度被 onMeasure 强制成第 0 层的高度
+        host.addView(
+            bar,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        // 插回 statusBar 里 hintRow 原来的位置（updateBar 之后、actionRow 之前），
+        // 这样顶部三行的视觉顺序保持不变。
+        val insertAt = when {
+            hintIndex < 0 -> b.statusBar.childCount
+            hintIndex > b.statusBar.childCount -> b.statusBar.childCount
+            else -> hintIndex
+        }
+        b.statusBar.addView(
+            host,
+            insertAt,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        swapHost = host
+        // 新建的视图里状态区是可见的，标记跟着复位，否则下一次 applyBarSwap 会以为已经换过了。
+        // 顺手把两层 alpha 对齐一次：状态层 1、候选层 0。
         barSwapActive = false
-        val idx = b.kbColumn.indexOfChild(b.keyboardPane)
-        b.kbColumn.addView(bar, if (idx >= 0) idx else b.kbColumn.childCount)
+        host.showLayer(0)
     }
 
 
@@ -2930,35 +3043,26 @@ class AiImeService : InputMethodService() {
      * 输入法窗口的高度就是内容高度，候选栏只要「多占一块」，窗口就会 resize；
      * 实测每打一个词两次 resize 能把掉帧率顶到 48%（手感就是卡一下）。
      *
-     * 所以不让它多占，而是**顶掉**：把候选栏高度设成那两行的实测高度，
-     * 然后把它们藏起来。净高度为 0，窗口全程不变，空闲时也没有空白条。
-     * 打字时提示行和模型名被候选顶掉——那两行组合态本来也没人看。
+     * ### 为什么是 alpha 而不是 visibility（踩过的坑）
+     *
+     * 上一版用 `visibility` 互换：显示时把候选栏高度设成那两行的实测高度、两行设 GONE，
+     * 收起时反过来。逻辑上净高度是 0，窗口高度也确实不变，但**每次切换都是一次完整的
+     * requestLayout + measure + layout**：GONE 的子 View 要从 LinearLayout 里剔除、
+     * 候选栏的 layoutParams.height 还要重新赋值，于是整棵键盘树（一百多个按键 View）
+     * 被重新量一遍。实测空闲↔组合切换仍有 12.5% 掉帧，快速连打时主线程追不上输入节奏。
+     *
+     * 现在两层永久叠在 [SwapHost] 里、尺寸完全一致，切换只写两个 `alpha` 字段：
+     * setAlpha 不触发 requestLayout，alpha=0 的子树在渲染层直接被跳过。
+     * 高度由状态层的自然高度决定，键盘创建时就定死，之后**整棵键盘树不再重新量**，
+     * 窗口高度在「空闲」和「打字」之间恒定。
+     *
+     * 语义与旧版完全一致：showBar = true 显示候选栏，false 显示状态区。
      */
     private fun applyBarSwap(showBar: Boolean) {
-        val b = binding ?: return
-        val bar = candidateBar ?: return
-        if (showBar == barSwapActive) {
-            if (showBar) bar.visibility = View.VISIBLE
-            return
-        }
-        if (showBar) {
-            // 两行都还没量过（刚创建）时退回 48dp，下一帧会自然对齐
-            val h = b.hintRow.height + b.modelRow.height
-            (bar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-                val want = if (h > 0) h else dp(48)
-                if (lp.height != want) {
-                    lp.height = want
-                    bar.layoutParams = lp
-                }
-            }
-            b.hintRow.visibility = View.GONE
-            b.modelRow.visibility = View.GONE
-            bar.visibility = View.VISIBLE
-        } else {
-            bar.visibility = View.GONE
-            b.hintRow.visibility = View.VISIBLE
-            b.modelRow.visibility = View.VISIBLE
-        }
+        val host = swapHost ?: return
+        // 不改 visibility、不改高度、不改 layoutParams——只切 alpha。
+        // 同值重复调用也照常走一遍，成本是两个 float 比较，比判断状态更省心。
+        host.showLayer(if (showBar) 1 else 0)
         barSwapActive = showBar
     }
 
@@ -3042,6 +3146,33 @@ class AiImeService : InputMethodService() {
     private val chipPool = ArrayList<TextView>()
 
     /**
+     * 候选 chip 池预热。
+     *
+     * 池子平时是按需扩容的（见 [bindChips] 里的 while 循环），于是「空闲 → 第一次组合」
+     * 那一帧要现场 new 8 个 TextView：每个都要查回退字体、设字号/内边距/点击监听，
+     * 还要换一次 CJK 字体。实测这一次必然掉一帧（1/43 ≈ 2.3%），正好卡在用户按下第一个键的时刻。
+     *
+     * 改在键盘创建时先把格子建好（GONE 不占位、不测量文字），打字路径上就只剩「改文字」。
+     * 预热时顺手把样式和 tag 一起置成普通候选，这样第一次真实绑定不会因为 tag 为空
+     * 再走一遍 [styleChip]（查字体、画背景都是钱）。
+     */
+    private fun prewarmChips(row: LinearLayout, count: Int) {
+        while (chipPool.size < count) {
+            val tv = TextView(this)
+            tv.setOnClickListener { v ->
+                val spec = v.tag as? ChipSpec ?: return@setOnClickListener
+                onChipClick(spec, v)
+            }
+            styleChip(tv, CHIP_CANDIDATE)
+            // 占位标签：内容为空，真实绑定时只会走「改文本」这一条最便宜的分支
+            tv.tag = ChipSpec("", -1, CHIP_CANDIDATE)
+            tv.visibility = View.GONE
+            chipPool.add(tv)
+            row.addView(tv)
+        }
+    }
+
+    /**
      * 把候选栏内容刷成 [specs]。
      *
      * 原来每次按键都 removeAllViews() 再新建 8 个 TextView（每个都要设回退字体、
@@ -3091,22 +3222,26 @@ class AiImeService : InputMethodService() {
         val phrase = kind == CHIP_PHRASE
         CjkFont.get(this)?.let { tv.typeface = it }
         if (phrase) {
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            // 短语候选比普通候选短小，字号跟着整体缩小一档，避免在 32dp 行里顶到边
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             tv.setTextColor(pal.accent)
             tv.background = SkinDrawables.pillSoft(pal)
-            tv.setPadding(dp(12), dp(6), dp(12), dp(6))
+            tv.setPadding(dp(10), dp(4), dp(10), dp(4))
             tv.layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = dp(6) }
         } else {
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            // 候选行高度从 34dp 收到 32dp（要跟编码行一起塞进 48dp），
+            // 字号跟着 18sp → 15sp：15sp 在 32dp 里上下各留约 4dp，点按面积没缩水多少，
+            // 但同样宽度能多塞一个半候选，长候选（整句）也不容易被裁。
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             tv.setTextColor(pal.onSurface)
             tv.background = null
-            // 左右留白 + 最小宽度决定相邻候选的间距，收紧到 8dp/32dp
-            tv.setPadding(dp(8), 0, dp(8), 0)
+            // 左右留白 + 最小宽度决定相邻候选的间距，收紧到 6dp/28dp
+            tv.setPadding(dp(6), 0, dp(6), 0)
             // 按内容宽度排，长候选（整句）也完整显示，不再被等分挤压
-            tv.minimumWidth = dp(32)
+            tv.minimumWidth = dp(28)
             tv.layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
