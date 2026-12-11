@@ -117,6 +117,7 @@ class SettingsActivity : AppCompatActivity() {
         renderScheme()
         renderHandwriting()
         renderVoice()
+        renderAsk()
         renderAi()
         renderPredict()
         renderContext()
@@ -791,9 +792,14 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** 回复生成：读屏取上下文后由 AI 给候选，下面这些参数只影响这一步。 */
-    private fun renderAi() {
-        val c = binding.aiCard
+    /**
+     * 问一下 AI：键盘里「工具 → 问一下 AI」那个入口的参数。
+     *
+     * 只放思考过程这一项。原来它挂在「回复生成」卡片第一行，但回复生成（读屏取上下文给候选）
+     * 根本不走这个开关，只有问 AI 的对话才用它，位置和实际作用对不上。
+     */
+    private fun renderAsk() {
+        val c = binding.askCard
         c.removeAllViews()
         c.addView(
             FormUi.switchRow(
@@ -803,7 +809,12 @@ class SettingsActivity : AppCompatActivity() {
                 Prefs.askShowThinking
             ) { Prefs.askShowThinking = it }
         )
-        c.addView(FormUi.divider(this))
+    }
+
+    /** 回复生成：读屏取上下文后由 AI 给候选，下面这些参数只影响这一步。 */
+    private fun renderAi() {
+        val c = binding.aiCard
+        c.removeAllViews()
         c.addView(
             FormUi.switchRow(
                 this,
