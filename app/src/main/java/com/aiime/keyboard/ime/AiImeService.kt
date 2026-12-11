@@ -2186,6 +2186,12 @@ class AiImeService : InputMethodService() {
         showCandidateGrid()
     }
 
+    /** 仅调试用：等同于在方案面板点某一行，用来验证布局跟着方案一起切。 */
+    fun debugSelectSchema(id: String) {
+        val name = RimeEngine.schemas().firstOrNull { it.first == id }?.second ?: id
+        selectSchemaFromPanel(id, name)
+    }
+
     /** 仅调试用：绕开触摸注入限制，直接喂按键（等同依次点按字母键）。 */
     fun debugType(text: String) {
         text.forEach { onText(it.toString()) }
@@ -3817,15 +3823,7 @@ class AiImeService : InputMethodService() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(10), 0, dp(10))
                 isClickable = true
-                setOnClickListener {
-                    RimeEngine.selectSchema(id)
-                    // 方案可能把布局带成全键盘（例如从九宫格切到双拼），立刻跟进
-                    layout = Prefs.keyboardLayout
-                    closePanel()
-                    renderKeyboard()
-                    refreshCandidates()
-                    toast(getString(R.string.schema_switched, name))
-                }
+                setOnClickListener { selectSchemaFromPanel(id, name) }
             }
             row.addView(TextView(this).apply {
                 text = name
@@ -3842,6 +3840,32 @@ class AiImeService : InputMethodService() {
             })
             b.panelContent.addView(row)
         }
+    }
+
+    /**
+     * 方案面板/调试入口共用的切换逻辑。
+     *
+     * 9键/9键五笔不只是 Rime 方案，还是键盘布局：只 selectSchema 的话
+     * 内存里的 layout 还是 QWERTY，键盘照旧画微软双拼，用户看到的就是
+     * 「提示已切换到9键，但键盘没变」。
+     */
+    private fun selectSchemaFromPanel(id: String, name: String) {
+        val previous = RimeEngine.currentSchema()
+        val wantLayout = when {
+            id == "t9_pinyin" -> Prefs.LAYOUT_T9
+            id == "t9_wubi" -> Prefs.LAYOUT_T9_WUBI
+            else -> Prefs.LAYOUT_QWERTY
+        }
+        if (wantLayout != Prefs.LAYOUT_QWERTY && !previous.startsWith("t9")) {
+            Prefs.schemaBeforeT9 = previous
+        }
+        Prefs.keyboardLayout = wantLayout
+        RimeEngine.selectSchema(id)
+        layout = wantLayout
+        closePanel()
+        renderKeyboard()
+        refreshCandidates()
+        toast(getString(R.string.schema_switched, name))
     }
 
     // endregion
