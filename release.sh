@@ -10,6 +10,9 @@
 #      versionCode 不递增，老版本就收不到更新提示
 #   2. 首次发版前确认空壳仓库已建好（只放 README，不放源码）
 #
+# 产物命名：build/qingyu_type_v<versionName>.apk（附件统一用这个名字）
+# 分支约定：先开 release/v<versionName>，改版本号 -> 发版 -> 快进合入 master -> 在 master 上打 tag
+#
 # 环境变量：
 #   GITEE_TOKEN  发布用令牌（只勾 projects 权限即可，别用账号密码）
 #   GITEE_REPO   默认 junjie2048/aiime
@@ -93,9 +96,17 @@ EOF
 fi
 echo "  ✓ 与正式证书一致"
 
-# ---------- 3. 说明（不放 versionCode/sha256，技术字段不进发行说明） ----------
-SIZE=$(stat -c %s "$APK" 2>/dev/null || echo 0)
-HASH=$(sha256sum "$APK" | cut -d' ' -f1)
+# ---------- 3. 重命名产物（附件统一叫 qingyu_type_v<版本>.apk） ----------
+# 客户端 Updater 只按 assets 里第一个 .apk 取 browser_download_url，文件名随意；
+# 统一命名只为便于用户手动下载时分辨版本。
+DIST="build/qingyu_type_v$NAME.apk"
+mkdir -p build
+cp -f "$APK" "$DIST"
+echo "→ 产物：$DIST"
+
+# ---------- 3.1 说明（不放 versionCode/sha256，技术字段不进发行说明） ----------
+SIZE=$(stat -c %s "$DIST" 2>/dev/null || echo 0)
+HASH=$(sha256sum "$DIST" | cut -d' ' -f1)
 OUT="build/release-notes-v$NAME.md"
 mkdir -p build
 cat >"$OUT" <<EOF
@@ -116,7 +127,7 @@ if [ "$PUBLISH" -eq 0 ]; then
 手动发布步骤（约 1 分钟）：
   1. 打开 https://gitee.com/$REPO/releases/new
   2. 标签填 v$NAME，标题填 v$NAME，说明粘贴 $OUT 的内容
-  3. 附件上传 $(basename "$APK")
+  3. 附件上传 $DIST
   4. 发布
 
 注意：仓库同时存放源码和发行版，tag 打在 master 上。
@@ -144,10 +155,10 @@ PY
 ID=$(printf '%s' "$RESP" | python -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
 [ -n "$ID" ] || { echo "✗ 建发行版失败：$RESP"; exit 1; }
 
-echo "→ 上传附件（约 $(awk -v s="$SIZE" 'BEGIN{printf "%.0f", s/1048576}') MB）…"
+echo "→ 上传附件 $DIST（约 $(awk -v s="$SIZE" 'BEGIN{printf "%.0f", s/1048576}') MB）…"
 curl -sS -X POST "https://gitee.com/api/v5/repos/$REPO/releases/$ID/attach_files" \
   -F "access_token=$GITEE_TOKEN" \
-  -F "file=@$APK" | head -c 300
+  -F "file=@$DIST" | head -c 300
 echo
 echo "✓ 已发布 https://gitee.com/$REPO/releases/tag/v$NAME"
 echo "  客户端下次打开键盘/主界面即会实时检查更新"
