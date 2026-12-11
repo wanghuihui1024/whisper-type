@@ -133,6 +133,9 @@ class AiImeService : InputMethodService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
 
+    /** 当前面板是否「高度贴内容」模式（工具面板用），见 [openPanel] */
+    private var panelFitsContent = false
+
     /** 键盘内更新检查：12 小时最多发一次请求，与主界面共用同一条时间戳 */
     private var updateChecking = false
 
@@ -296,9 +299,10 @@ class AiImeService : InputMethodService() {
         }
         ClipHistory.attach(this)
         b.panelClose.setOnClickListener { closePanel() }
-        // 面板内容按实际可用高度撑开：不同分辨率/密度/字号下，
-        // 底部提示都能贴底；onLayout 保证高度量完才设置，不受 post 时序影响。
+        // 长内容面板（剪贴板列表 / AI 回答）按实际可用高度撑开内容，底部提示才贴得住。
+        // 短面板（工具）走 fitContent，高度跟着内容走，不参与这套撑高逻辑。
         b.panelScroll.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            if (panelFitsContent) return@addOnLayoutChangeListener
             val target = v.height - v.paddingTop - v.paddingBottom
             if (target > 0 && b.panelContent.minimumHeight != target) {
                 b.panelContent.minimumHeight = target
@@ -3406,7 +3410,7 @@ class AiImeService : InputMethodService() {
     /** 编辑工具栏：问 AI / 全选 / 复制 / 粘贴 / 清空 */
     private fun showEditTools() {
         val b = binding ?: return
-        openPanel(b, getString(R.string.tools_title))
+        openPanel(b, getString(R.string.tools_title), fitContent = true)
 
         // 问一下 AI 放最上面：这是最常用的一项，不该让人往下翻
         val askRow = LinearLayout(this).apply {
@@ -3487,15 +3491,9 @@ class AiImeService : InputMethodService() {
         }
         b.panelContent.addView(aiRow)
         // 剪贴板不在这里重复放：工具栏已有独立图标入口
-
-        // 底部留一块弹性空白 + 使用提示：短屏时贴底，长屏时吃掉多余高度，
-        // 不再是一大片没有信息的空地。
-        b.panelContent.addView(View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        })
         b.panelContent.addView(
             panelText(getString(R.string.tools_footer_hint), pal.muted, 11f)
-                .apply { setPadding(dp(4), dp(12), dp(4), dp(2)) }
+                .apply { setPadding(dp(4), dp(18), dp(4), dp(4)) }
         )
     }
 
@@ -4545,16 +4543,59 @@ class AiImeService : InputMethodService() {
         })
     }
 
-    private fun openPanel(b: ViewKeyboardBinding, title: String) {
+    /**
+     * 打开内嵌面板。
+     *
+     * [fitContent] = true 时面板高度贴着内容收，同时把键盘区藏掉——
+     * 输入法窗口高度本来就是由内容撑的，工具面板这种固定短内容如果不收，
+     * 就会在竖屏长屏上留出一大片空白（机型越高空白越大，之前按 iQOO Z1 调过一版，
+     * 换到 1440x3200 的机器又不对了）。让高度跟着内容走，任何机型都不会有空洞。
+     */
+    private fun openPanel(b: ViewKeyboardBinding, title: String, fitContent: Boolean = false) {
         // 从「问 AI 输入框」切到别的工具面板时，先把输入框收掉，别两层叠着
         if (askMode) closeAskPanel()
         b.panelTitle.text = title
         b.panelContent.removeAllViews()
+        b.panelContent.minimumHeight = 0
+        panelFitsContent = fitContent
+
+        (b.panel.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.height = if (fitContent) ViewGroup.LayoutParams.WRAP_CONTENT
+            else ViewGroup.LayoutParams.MATCH_PARENT
+            b.panel.layoutParams = lp
+        }
+        b.kbColumn.visibility = if (fitContent) View.GONE else View.VISIBLE
+        (b.panelScroll.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            if (fitContent) {
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                lp.weight = 0f
+            } else {
+                lp.height = 0
+                lp.weight = 1f
+            }
+            b.panelScroll.layoutParams = lp
+        }
+        b.panelScroll.isFillViewport = !fitContent
         b.panel.visibility = View.VISIBLE
     }
 
     private fun closePanel() {
-        binding?.panel?.visibility = View.GONE
+        val b = binding ?: return
+        b.panel.visibility = View.GONE
+        // 还原成「吃满键盘区」的常态，否则再打开别的面板会继续贴着内容收
+        b.kbColumn.visibility = View.VISIBLE
+        panelFitsContent = false
+        b.panelContent.minimumHeight = 0
+        (b.panel.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            b.panel.layoutParams = lp
+        }
+        (b.panelScroll.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.height = 0
+            lp.weight = 1f
+            b.panelScroll.layoutParams = lp
+        }
+        b.panelScroll.isFillViewport = false
     }
 
     private fun panelText(text: String, color: Int, size: Float): TextView = TextView(this).apply {
