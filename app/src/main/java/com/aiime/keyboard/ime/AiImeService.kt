@@ -3446,26 +3446,34 @@ class AiImeService : InputMethodService() {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
-        val actions = mutableListOf<Pair<String, () -> Unit>>(
-            getString(R.string.tools_select_all) to { selectAllText() },
-            getString(R.string.tools_copy) to { copySelection() },
-            getString(R.string.tools_paste) to { pasteFromClipboard() },
-            getString(R.string.tools_clear) to { clearAllText() },
+        // 三元组第三位 = 点完要不要留在面板里。光标键要留：用户往往要连按好几次，
+        // 每按一次就弹回键盘、还得重新开面板，很难受。
+        val actions = mutableListOf<Triple<String, Boolean, () -> Unit>>(
+            Triple(getString(R.string.tools_select_all), false, { selectAllText() }),
+            Triple(getString(R.string.tools_copy), false, { copySelection() }),
+            Triple(getString(R.string.tools_paste), false, { pasteFromClipboard() }),
+            Triple(getString(R.string.tools_clear), false, { clearAllText() }),
             // 光标左右移：原来挂在候选栏里，候选栏改成单行后位置让给了候选本身。
             // 用两字文字而不是箭头：等分布的键一格约 57dp，四字会折行，箭头又看不出是干什么的。
-            getString(R.string.tools_cursor_left) to { moveCursor(-1) },
-            getString(R.string.tools_cursor_right) to { moveCursor(1) }
+            Triple(getString(R.string.tools_cursor_left), true, { moveCursor(-1) }),
+            Triple(getString(R.string.tools_cursor_right), true, { moveCursor(1) })
         )
         // 撤销上屏：3 秒内有效，过期就不列出来，免得点了没反应
         if (canUndoNow()) {
-            actions.add(getString(R.string.tools_undo) to { undoLastCommit() })
+            actions.add(Triple(getString(R.string.tools_undo), false, { undoLastCommit() }))
         }
-        actions.forEach { (label, action) ->
+        actions.forEach { (label, keepPanel, action) ->
             row.addView(toolButton(label) {
-                // 先关面板再执行：面板显示期间输入法被视为失焦，
-                // getExtractedText / deleteSurroundingText 会失效
-                closePanel()
-                handler.postDelayed({ action() }, 350)
+                if (keepPanel) {
+                    // setSelection 走的是当前输入连接，面板开着也照样作用于宿主输入框，
+                    // 所以不用关面板，连点几下就是连续移动光标。
+                    action()
+                } else {
+                    // 先关面板再执行：面板显示期间输入法被视为失焦，
+                    // getExtractedText / deleteSurroundingText 会失效
+                    closePanel()
+                    handler.postDelayed({ action() }, 350)
+                }
             })
         }
         b.panelContent.addView(row)
