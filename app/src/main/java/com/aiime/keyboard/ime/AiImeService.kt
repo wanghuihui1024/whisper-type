@@ -596,12 +596,12 @@ class AiImeService : InputMethodService() {
     /** 是否正在等 AI 回复 */
     private var askBusy = false
 
-    /** 在编码行上跑「AI 正在想···」，让几秒的等待有可见反馈 */
+    /** 在编码行上跑「AI 正在思考···」，让几秒的等待有可见反馈 */
     private val askTick = object : Runnable {
         override fun run() {
             if (!askBusy) return
             voiceDots = (voiceDots + 1) % 4
-            voiceStatus = "AI 正在想" + ".".repeat(voiceDots)
+            voiceStatus = "AI 正在思考" + ".".repeat(voiceDots)
             applyVoiceStatus()
             handler.postDelayed(this, 350)
         }
@@ -1608,6 +1608,17 @@ class AiImeService : InputMethodService() {
      * 再按光标前后分别删除，兼容光标停在中间的情况。
      */
     private fun clearAllText() {
+        // 问 AI 面板开着时，键盘打进的是面板里的 EditText，不是宿主输入框；
+        // 清空也必须清它，否则长按 ⌫ 等于什么都没发生。
+        if (askMode) {
+            if (RimeEngine.isComposing()) {
+                RimeEngine.clearComposition()
+                refreshCandidates()
+            }
+            askInput?.setText("")
+            renderAskPanel()
+            return
+        }
         val ic = currentInputConnection ?: return
         if (RimeEngine.isComposing()) {
             RimeEngine.clearComposition()

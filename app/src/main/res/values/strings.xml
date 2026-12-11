@@ -233,7 +233,7 @@
     <string name="ask_ai_thinking_collapse"> 点击收起</string>
     <string name="pref_ask_thinking">显示 AI 思考过程</string>
     <string name="pref_ask_thinking_sub">开启后提问时会实时滚动模型的想法，答完保留；推理模型会明显变慢，普通模型会先写思路再给答案</string>
-    <string name="ask_ai_thinking">正在想…</string>
+    <string name="ask_ai_thinking">正在思考…</string>
     <string name="ask_ai_answer">回答</string>
     <string name="ask_ai_insert">插入</string>
     <string name="dialog_close">关闭</string>
