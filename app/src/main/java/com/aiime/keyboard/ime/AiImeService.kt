@@ -3522,19 +3522,41 @@ class AiImeService : InputMethodService() {
             return
         }
 
-        // 顶部操作行
+        // 顶部操作行：左侧条数提示，右侧「清空」小按钮，两者留出间距
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
         }
         topRow.addView(
             panelText(getString(R.string.clip_count_hint, items.size), pal.muted, 11f),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
-        topRow.addView(toolButton(getString(R.string.clip_clear_unpinned)) {
-            ClipHistory.clearUnpinned()
-            showClipPanel()
-        })
+        // 清空按钮不用 toolButton：那是等分铺满的键盘键，塞在行尾会跟左侧文字贴死，
+        // 也会和下面的内容卡片挤在一起。这里用自适应宽度的小按钮，并留出左右间距。
+        topRow.addView(
+            TextView(this).apply {
+                text = getString(R.string.clip_clear_unpinned)
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(pal.muted)
+                background = SkinDrawables.key(pal)
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                isClickable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = dp(12) }
+                setOnClickListener {
+                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    ClipHistory.clearUnpinned()
+                    showClipPanel()
+                }
+            }
+        )
         b.panelContent.addView(topRow)
 
         items.forEach { item ->
