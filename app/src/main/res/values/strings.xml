@@ -54,6 +54,18 @@
     <string name="account_pending_toast">「%1$s」还没填 API Key，先补上才能生成回复</string>
     <string name="count_option">%1$d 条</string>
     <string name="settings_system">系统设置</string>
+    <!-- 按键反馈：声音与震动的开关和强度 -->
+    <string name="settings_feedback">按键反馈</string>
+    <string name="settings_feedback_hint">声音和震动各自独立开关。拖动滑条就能当场听到、感觉到强弱，不用回键盘试。</string>
+    <string name="pref_key_sound">按键音</string>
+    <string name="pref_key_sound_sub">每次按键播一声轻响，跟着媒体音量走</string>
+    <string name="pref_key_sound_level">按键音强度</string>
+    <string name="pref_key_haptic">按键震动</string>
+    <string name="pref_key_haptic_sub">每按一下轻微一颤，长按与拖动光标不在此列</string>
+    <string name="pref_key_haptic_level">震动强度</string>
+    <string name="pref_key_mute">关</string>
+    <string name="pref_key_percent">%1$d%%</string>
+    <string name="pref_key_no_vibrator">这台设备没有振动马达，震动开关不生效</string>
     <string name="settings_model_section">模型服务</string>
     <string name="settings_model_current">当前模型</string>
     <string name="settings_model_current_sub">生成回复与润色时使用这个模型</string>

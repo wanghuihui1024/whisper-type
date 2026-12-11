@@ -280,6 +280,26 @@ object Prefs {
         get() = sp.getString(KEY_SKIN_ID, "default") ?: "default"
         set(v) = sp.edit().putString(KEY_SKIN_ID, v).apply()
 
+    /** 按键音开关。默认开，敲起来才有反馈。 */
+    var keySoundEnabled: Boolean
+        get() = sp.getBoolean("key_sound_enabled", true)
+        set(v) = sp.edit().putBoolean("key_sound_enabled", v).apply()
+
+    /** 按键音强度，0..100。存百分比而不是 0..1 浮点，方便 UI 直接当刻度用。 */
+    var keySoundVolume: Int
+        get() = sp.getInt("key_sound_volume", 60).coerceIn(0, 100)
+        set(v) = sp.edit().putInt("key_sound_volume", v.coerceIn(0, 100)).apply()
+
+    /** 按键震动开关。 */
+    var keyHapticEnabled: Boolean
+        get() = sp.getBoolean("key_haptic_enabled", true)
+        set(v) = sp.edit().putBoolean("key_haptic_enabled", v).apply()
+
+    /** 震动强度，0..100，映射到振幅与时长。 */
+    var keyHapticStrength: Int
+        get() = sp.getInt("key_haptic_strength", 45).coerceIn(0, 100)
+        set(v) = sp.edit().putInt("key_haptic_strength", v.coerceIn(0, 100)).apply()
+
     /** 键盘布局：qwerty / t9（拼音九宫格）/ t9_wubi（五笔九宫格）。 */
     var keyboardLayout: String
         get() = sp.getString(KEY_LAYOUT, LAYOUT_QWERTY) ?: LAYOUT_QWERTY

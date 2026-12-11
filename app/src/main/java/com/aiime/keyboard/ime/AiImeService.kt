@@ -11,7 +11,6 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -71,6 +70,7 @@ import com.aiime.keyboard.rime.RimeEngine
 import com.aiime.keyboard.ui.CjkFont
 import com.aiime.keyboard.ui.LangKeyView
 import com.aiime.keyboard.ui.SwapHost
+import com.aiime.keyboard.ui.KeyFeedback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -179,11 +179,6 @@ class AiImeService : InputMethodService() {
         val buffered = pendingKeys.toString()
         pendingKeys.setLength(0)
         buffered.forEach { onText(it.toString()) }
-    }
-
-    /** 按键音走系统音效通道，系统关掉「触摸提示音」时自动静音 */
-    private val audioManager: android.media.AudioManager? by lazy {
-        runCatching { getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager }.getOrNull()
     }
 
     private var hwPane: android.widget.FrameLayout? = null
@@ -1288,15 +1283,11 @@ class AiImeService : InputMethodService() {
         if (spec.action is KeyAction.Shift && semiSlotActive) KeyAction.Text(";") else spec.action
 
     /**
-     * 按键反馈：震动 + 按键音。
-     * 两者都遵循系统开关（「触摸提示音」「触摸震动」），加了也不会在静音场景里乱叫。
-     * 之前的实现只在抬起时抖一下，且没有按键音，敲起来就是「闷」的。
+     * 按键反馈：震动 + 按键音，强弱都由用户在设置里调（见 KeyFeedback）。
+     * 两个开关独立，用户可以只要其中一个。
      */
     private fun tapFeedback(v: View) {
-        runCatching {
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        }
-        runCatching { audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK) }
+        KeyFeedback.tap(v.context)
     }
 
     /**
@@ -2087,7 +2078,7 @@ class AiImeService : InputMethodService() {
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(6) }
         setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            tapFeedback(it)
             commit(this.text.toString())
         }
         setOnLongClickListener {
@@ -2783,7 +2774,7 @@ class AiImeService : InputMethodService() {
                 marginEnd = dp(4)
             }
             setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                tapFeedback(it)
                 onClick()
             }
         }
@@ -3450,7 +3441,7 @@ class AiImeService : InputMethodService() {
     }
 
     private fun onChipClick(spec: ChipSpec, v: View) {
-        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        tapFeedback(v)
         when (spec.kind) {
             // 联想候选直接上屏；习惯记录统一在 commit 里做，避免同一次选择计两次
             CHIP_PREDICT -> commit(spec.text)
@@ -3511,7 +3502,7 @@ class AiImeService : InputMethodService() {
         layoutParams = LinearLayout.LayoutParams(dp(28), ViewGroup.LayoutParams.MATCH_PARENT)
         isClickable = true
         setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            tapFeedback(it)
             onClick()
         }
     }
@@ -3711,7 +3702,7 @@ class AiImeService : InputMethodService() {
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { marginStart = dp(12) }
                 setOnClickListener {
-                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    tapFeedback(it)
                     ClipHistory.clearUnpinned()
                     showClipPanel()
                 }
@@ -3770,7 +3761,7 @@ class AiImeService : InputMethodService() {
         card.addView(meta)
 
         card.setOnClickListener { v ->
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            tapFeedback(v)
             closePanel()
             handler.postDelayed({
                 currentInputConnection?.commitText(item.text, 1)
@@ -4223,7 +4214,7 @@ class AiImeService : InputMethodService() {
         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
         setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            tapFeedback(it)
             // 面板显示期间输入法失焦，先关再上屏
             closePanel()
             handler.postDelayed({
@@ -4247,7 +4238,7 @@ class AiImeService : InputMethodService() {
             marginEnd = dp(4)
         }
         setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            tapFeedback(it)
             onClick()
         }
     }

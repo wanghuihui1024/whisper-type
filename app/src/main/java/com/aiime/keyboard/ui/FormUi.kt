@@ -79,6 +79,60 @@ object FormUi {
         return column
     }
 
+    /**
+     * 滑条行：标题 + 右侧当前值 + 下方刻度条。
+     * 拖动过程实时回调（用于试听声音/震动），同一次拖动只保存一次。
+     */
+    fun sliderRow(
+        activity: AppCompatActivity,
+        title: String,
+        value: Int,
+        min: Int = 0,
+        max: Int = 100,
+        enabled: Boolean = true,
+        format: (Int) -> String,
+        onValue: (Int) -> Unit
+    ): View {
+        val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 6))
+            if (!enabled) alpha = 0.45f
+        }
+        val head = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(
+            label(activity, title, 14f, R.color.on_surface),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        val shown = label(activity, format(value), 12.5f, R.color.accent)
+        head.addView(shown)
+        column.addView(head)
+
+        val bar = android.widget.SeekBar(activity).apply {
+            this.max = max - min
+            progress = (value - min).coerceIn(0, this.max)
+            isEnabled = enabled
+            progressTintList = android.content.res.ColorStateList.valueOf(color(activity, R.color.accent))
+            thumbTintList = android.content.res.ColorStateList.valueOf(color(activity, R.color.accent))
+            setPadding(0, dp(activity, 6), 0, 0)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val v = (p + min).coerceIn(min, max)
+                    shown.text = format(v)
+                    onValue(v)
+                }
+
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) = Unit
+            })
+        }
+        column.addView(bar)
+        return column
+    }
+
     /** 单选行：标题 + 说明 + 右侧勾选，用于输入方案这类互斥列表。 */
     fun choiceRow(
         activity: AppCompatActivity,

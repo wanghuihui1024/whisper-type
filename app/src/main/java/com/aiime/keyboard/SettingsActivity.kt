@@ -28,6 +28,7 @@ import com.aiime.keyboard.theme.SkinPalette
 import com.aiime.keyboard.theme.SkinDrawables
 import com.aiime.keyboard.theme.Skins
 import com.aiime.keyboard.ui.FormUi
+import com.aiime.keyboard.ui.KeyFeedback
 import com.aiime.keyboard.ui.UpdatePrompt
 import com.aiime.keyboard.ui.WebLink
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -115,6 +116,7 @@ class SettingsActivity : AppCompatActivity() {
         renderModel()
         renderAppearance()
         renderScheme()
+        renderFeedback()
         renderHandwriting()
         renderVoice()
         renderAsk()
@@ -489,6 +491,81 @@ class SettingsActivity : AppCompatActivity() {
             setColor(color)
             if (stroke != null) setStroke(1, stroke)
         }
+
+    // endregion
+
+    // region 按键反馈（声音 + 震动）
+    private fun renderFeedback() {
+        val c = binding.feedCard
+        c.removeAllViews()
+
+        val volText = { v: Int ->
+            if (v <= 0) getString(R.string.pref_key_mute) else getString(R.string.pref_key_percent, v)
+        }
+
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_key_sound),
+                getString(R.string.pref_key_sound_sub),
+                Prefs.keySoundEnabled
+            ) {
+                Prefs.keySoundEnabled = it
+                renderFeedback()
+                if (it) KeyFeedback.playSound(this)
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.sliderRow(
+                this,
+                getString(R.string.pref_key_sound_level),
+                Prefs.keySoundVolume,
+                enabled = Prefs.keySoundEnabled,
+                format = volText
+            ) { v ->
+                // 拖到哪儿存到哪儿，同时立刻发声，强弱当场就能听出来
+                Prefs.keySoundVolume = v
+                KeyFeedback.playSound(this)
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_key_haptic),
+                getString(R.string.pref_key_haptic_sub),
+                Prefs.keyHapticEnabled
+            ) {
+                Prefs.keyHapticEnabled = it
+                renderFeedback()
+                if (it) KeyFeedback.vibrate(this)
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.sliderRow(
+                this,
+                getString(R.string.pref_key_haptic_level),
+                Prefs.keyHapticStrength,
+                enabled = Prefs.keyHapticEnabled,
+                format = volText
+            ) { v ->
+                Prefs.keyHapticStrength = v
+                KeyFeedback.vibrate(this)
+            }
+        )
+        // 没马达的设备怎么调都不会有感觉，直接说清楚，别让用户以为是设置没生效
+        if (!KeyFeedback.hasVibrator(this)) {
+            c.addView(FormUi.divider(this))
+            c.addView(
+                FormUi.label(this, getString(R.string.pref_key_no_vibrator), 11f, R.color.muted).apply {
+                    setPadding(dp(16), dp(10), dp(16), dp(12))
+                    setLineSpacing(dp(2).toFloat(), 1f)
+                }
+            )
+        }
+    }
 
     // endregion
 
