@@ -194,6 +194,10 @@ class AiImeService : InputMethodService() {
     private var askInput: android.widget.EditText? = null
     private var askAnswerView: TextView? = null
     private var askInsertRow: LinearLayout? = null
+    /** 面板版思考过程：外框（限高可滚动）+ 文字 */
+    private var askPanelThinkBox: android.widget.ScrollView? = null
+    private var askPanelThink: TextView? = null
+    private var askPanelThinkExpanded = false
     private val askBuffer = StringBuilder()
     private var askAnswerText: String = ""
     private var askMode = false
@@ -2417,6 +2421,31 @@ class AiImeService : InputMethodService() {
         }, btnParams(1f))
         column.addView(buttons)
 
+        // 思考过程：流式时在这里滚动灰色推理文字，答完折叠成一行
+        val thinkBox = android.widget.ScrollView(this).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(110)
+            )
+            isFillViewport = false
+            setPadding(dp(2), dp(8), dp(2), 0)
+            // 面板不是满高容器，靠限高兜住，不然几千字推理能把键盘挤出屏幕
+            isVerticalScrollBarEnabled = true
+        }
+        val thinkText = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextColor(pal.muted)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setOnClickListener { toggleAskPanelThink() }
+        }
+        thinkBox.addView(thinkText, android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        column.addView(thinkBox)
+        askPanelThinkBox = thinkBox
+        askPanelThink = thinkText
+
         val answer = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(pal.onSurface)
@@ -2456,6 +2485,7 @@ class AiImeService : InputMethodService() {
         askInput?.setText(prefill)
         askAnswerText = ""
         askBusy = false
+        resetAskThink()
         renderAskPanel()
         askInput?.requestFocus()
         askInput?.setSelection(prefill.length)
@@ -2467,11 +2497,24 @@ class AiImeService : InputMethodService() {
 
     private fun closeAskPanel() {
         askMode = false
+        askJob?.cancel()
+        askBusy = false
         askInput?.setText("")
+        askAnswerText = ""
+        resetAskThink()
         askPane?.visibility = View.GONE
         // 面板里可能留下了未上屏的组合串，收起时一并清掉
         RimeEngine.clearComposition()
         refreshCandidates()
+    }
+
+    /** 清掉面板版思考区，避免下次打开看到上一次的推理 */
+    private fun resetAskThink() {
+        askPanelThinkExpanded = false
+        askPanelThink?.tag = null
+        askPanelThink?.text = ""
+        askPanelThinkBox?.visibility = View.GONE
+        setAskThinkBoxHeight(dp(110))
     }
 
     private fun renderAskPanel() {
@@ -2479,11 +2522,12 @@ class AiImeService : InputMethodService() {
         val hasAnswer = askAnswerText.isNotBlank()
         askAnswerView?.visibility = if (askBusy || hasAnswer) View.VISIBLE else View.GONE
         askAnswerView?.text = when {
-            askBusy -> getString(R.string.ask_ai_thinking)
+            // 已有流式正文就显示正文，「正在思考…」只在还没吐出任何字时占位
             hasAnswer -> askAnswerText
+            askBusy -> getString(R.string.ask_ai_thinking)
             else -> ""
         }
-        askInsertRow?.visibility = if (hasAnswer) View.VISIBLE else View.GONE
+        askInsertRow?.visibility = if (hasAnswer && !askBusy) View.VISIBLE else View.GONE
     }
 
     /** 往面板输入框的光标处插入文字（支持替换选中内容）。 */
@@ -2531,27 +2575,99 @@ class AiImeService : InputMethodService() {
         }
         askBusy = true
         askAnswerText = ""
+        val showThinking = Prefs.askShowThinking
+        // 点发送立刻把思考区亮出来，别让人盯着空面板等
+        askPanelThinkExpanded = false
+        askPanelThink?.tag = null
+        askPanelThink?.text = if (showThinking) getString(R.string.ask_ai_thinking) else ""
+        askPanelThinkBox?.visibility = if (showThinking) View.VISIBLE else View.GONE
+        setAskThinkBoxHeight(dp(110))
         renderAskPanel()
-        scope.launch {
-            val answer = withContext(Dispatchers.IO) {
+
+        askJob?.cancel()
+        askJob = scope.launch {
+            var lastUiAt = 0L
+            var lastThink = ""
+            val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    AiClient.chat(
+                    AiClient.streamChat(
                         provider,
                         "你是中文助手，回答简洁明确，不要客套话。",
                         q,
                         maxTokens = 500,
-                        temperature = 0.6
-                    ).trim()
-                }.getOrNull()
+                        temperature = 0.6,
+                        thinking = showThinking
+                    ) { think, content ->
+                        lastThink = think
+                        val now = android.os.SystemClock.uptimeMillis()
+                        if (now - lastUiAt >= 150) {
+                            lastUiAt = now
+                            handler.post { renderAskPanelStream(think, content) }
+                        }
+                    }
+                }
             }
             askBusy = false
+            val answer = result.getOrNull()
             if (answer.isNullOrBlank()) {
-                toast(getString(R.string.voice_failed))
+                val msg = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.voice_failed)
+                renderAskPanelFinal(lastThink, msg)
+                toast(msg)
             } else {
                 askAnswerText = answer
+                renderAskPanelFinal(lastThink, answer)
             }
             renderAskPanel()
         }
+    }
+
+    /** 面板版流式中间态：思考文字固定高度滚动跟随，正文实时进回答区 */
+    private fun renderAskPanelStream(think: String, content: String) {
+        if (think.isNotBlank()) {
+            askPanelThinkBox?.visibility = View.VISIBLE
+            val tail = if (think.length > 700) "…" + think.takeLast(700) else think
+            askPanelThink?.text = getString(R.string.ask_ai_thinking_label) + "\n" + tail
+            askPanelThinkBox?.let { box -> box.post { box.fullScroll(View.FOCUS_DOWN) } }
+        }
+        if (content.isNotBlank()) askAnswerText = content
+        renderAskPanel()
+    }
+
+    /** 面板版收尾：思考区折叠成一行，答案定格 */
+    private fun renderAskPanelFinal(think: String, answer: String) {
+        if (think.isNotBlank()) {
+            askPanelThink?.apply {
+                tag = think.trim()
+                text = getString(R.string.ask_ai_thinking_done) + getString(R.string.ask_ai_thinking_expand)
+            }
+            askPanelThinkBox?.visibility = View.VISIBLE
+            setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        askAnswerText = answer
+    }
+
+    private fun setAskThinkBoxHeight(px: Int) {
+        askPanelThinkBox?.layoutParams?.let { lp ->
+            if (lp.height != px) {
+                lp.height = px
+                askPanelThinkBox?.layoutParams = lp
+            }
+        }
+    }
+
+    private fun toggleAskPanelThink() {
+        val v = askPanelThink ?: return
+        val full = v.tag as? String
+        if (full.isNullOrBlank()) return
+        askPanelThinkExpanded = !askPanelThinkExpanded
+        setAskThinkBoxHeight(if (askPanelThinkExpanded) dp(110) else ViewGroup.LayoutParams.WRAP_CONTENT)
+        v.text = getString(R.string.ask_ai_thinking_done) +
+            if (askPanelThinkExpanded) {
+                getString(R.string.ask_ai_thinking_collapse) + "\n" + full
+            } else {
+                getString(R.string.ask_ai_thinking_expand)
+            }
     }
 
     // endregion
