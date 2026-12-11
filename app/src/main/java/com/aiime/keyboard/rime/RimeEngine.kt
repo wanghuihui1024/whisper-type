@@ -34,6 +34,10 @@ object RimeEngine {
     var state: State = State.IDLE
         private set
 
+    /** 当前方案 id 的缓存：每次按键都要问一次（分号映射 ing 键要用），别每次都过 JNI。 */
+    @Volatile
+    private var schemaId: String = ""
+
     val isReady: Boolean get() = state == State.READY
 
     private val main = Handler(Looper.getMainLooper())
@@ -109,6 +113,7 @@ object RimeEngine {
             current = applySchema(target)
         }
         Prefs.rimeSchema = current.ifEmpty { target }
+        schemaId = Prefs.rimeSchema
         Diag.d("rime ready, schemas=$schemas, current=$current")
         return true
     }
@@ -155,7 +160,17 @@ object RimeEngine {
         }.getOrDefault("")
     }
 
-    fun isComposing(): Boolean = preedit().isNotEmpty()
+    /**
+     * 是否处于组合态。
+     *
+     * 不要用 preedit()：那个走 getRimeContext，会把整页候选连同注释一起序列化回来，
+     * 每次按键多花几毫秒。getRimeStatus 只回 9 个标量字段，够判断了。
+     */
+    fun isComposing(): Boolean {
+        if (!isReady) return false
+        val st = runCatching { Rime.getRimeStatus() }.getOrNull() ?: return preedit().isNotEmpty()
+        return st.composing
+    }
 
     /** getRimeRawInput 不可用时只告警一次，之后直接退回 preedit，别每帧都抛异常 */
     @Volatile
@@ -314,13 +329,20 @@ object RimeEngine {
             .getOrDefault(emptyList())
     }
 
-    fun currentSchema(): String = runCatching { Rime.getCurrentRimeSchema() }.getOrDefault("")
+    fun currentSchema(): String {
+        val cached = schemaId
+        if (cached.isNotEmpty()) return cached
+        return runCatching { Rime.getCurrentRimeSchema() }
+            .getOrDefault("")
+            .also { if (it.isNotEmpty()) schemaId = it }
+    }
 
     fun selectSchema(id: String): Boolean {
         if (!isReady) return false
         val ok = runCatching { Rime.selectRimeSchema(id) }.getOrDefault(false)
         Diag.d("selectSchema $id ok=$ok layout=${Prefs.keyboardLayout}")
         if (ok) {
+            schemaId = id
             Prefs.rimeSchema = id
             // 选了非九宫格方案，说明用户要的是全键盘能力（双拼等没有九键变体），
             // 布局跟着退回全键盘，否则 onStartInputView 里的 applyLayoutSchema 会把他选的方案顶掉

@@ -7,6 +7,7 @@ import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.UsageStats
 import com.aiime.keyboard.rime.RimeEngine
 import com.aiime.keyboard.theme.SkinManager
+import com.aiime.keyboard.ui.CjkFont
 
 class App : Application() {
     override fun onCreate() {
@@ -21,5 +22,8 @@ class App : Application() {
         // 进程一起来就在后台预热，别等到用户弹键盘敲字时才开始，
         // 否则第一屏键盘看着能点、候选区却一直是空的。
         RimeEngine.prepareAsync(this)
+        // 候选字体是 12MB 的扩展区 OTF，第一次建候选格时才去解析要 100ms 以上，
+        // 正好卡在「敲第一个键」那一帧。这里提前在后台备好，敲字时只是读缓存。
+        Thread({ runCatching { CjkFont.get(this) } }, "cjk-font-preload").start()
     }
 }

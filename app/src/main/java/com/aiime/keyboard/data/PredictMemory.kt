@@ -19,6 +19,11 @@ object PredictMemory {
 
     private lateinit var sp: SharedPreferences
 
+    /** 落盘线程：JSON 序列化不占主线程 */
+    private val SAVER = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "predict-memory-save").apply { isDaemon = true }
+    }
+
     // key -> 词 -> 次数
     private val cache = HashMap<String, MutableMap<String, Int>>()
 
@@ -43,18 +48,24 @@ object PredictMemory {
     }
 
     private fun save() {
-        val obj = JSONObject()
-        // 只存 top N 个 key，控制体积
-        val sortedKeys = cache.entries
-            .sortedByDescending { it.value.values.sum() }
-            .take(MAX_KEYS)
-        for ((key, m) in sortedKeys) {
-            val inner = JSONObject()
-            m.entries.sortedByDescending { it.value }.take(MAX_PER_KEY)
-                .forEach { inner.put(it.key, it.value) }
-            obj.put(key, inner)
+        // 快照后丢到后台线程：2000 个 key 的 JSON 拼装放在上屏那一帧会明显卡手
+        val snapshot = cache.mapValues { HashMap(it.value) }
+        SAVER.execute {
+            runCatching {
+                val obj = JSONObject()
+                // 只存 top N 个 key，控制体积
+                val sortedKeys = snapshot.entries
+                    .sortedByDescending { it.value.values.sum() }
+                    .take(MAX_KEYS)
+                for ((key, m) in sortedKeys) {
+                    val inner = JSONObject()
+                    m.entries.sortedByDescending { it.value }.take(MAX_PER_KEY)
+                        .forEach { inner.put(it.key, it.value) }
+                    obj.put(key, inner)
+                }
+                sp.edit().putString("memory", obj.toString()).apply()
+            }
         }
-        sp.edit().putString("memory", obj.toString()).apply()
     }
 
     /** 记录一次选择：前文 [prefix] 后选了 [word]。 */

@@ -31,21 +31,35 @@ object PhraseStore {
     /** 最多保留条数，避免候选被一堆短语淹没 */
     private const val MAX = 200
 
+    /**
+     * 解析结果缓存：match() 每次按键都会调，原来每次都把整段 JSON 重新解析一遍。
+     * 只有 save() 会改内容，在那里一起失效就行。
+     */
+    private var cache: List<Phrase>? = null
+
     fun all(): List<Phrase> {
+        cache?.let { return it }
         val raw = Prefs.phrasesRaw
-        if (raw.isBlank()) return emptyList()
-        return runCatching {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).mapNotNull { i ->
-                Phrase.fromJson(arr.getJSONObject(i)).takeIf { it.code.isNotBlank() && it.text.isNotBlank() }
-            }
-        }.getOrDefault(emptyList())
+        val list = if (raw.isBlank()) {
+            emptyList()
+        } else {
+            runCatching {
+                val arr = JSONArray(raw)
+                (0 until arr.length()).mapNotNull { i ->
+                    Phrase.fromJson(arr.getJSONObject(i)).takeIf { it.code.isNotBlank() && it.text.isNotBlank() }
+                }
+            }.getOrDefault(emptyList())
+        }
+        cache = list
+        return list
     }
 
     fun save(list: List<Phrase>) {
+        val kept = list.take(MAX)
         val arr = JSONArray()
-        list.take(MAX).forEach { arr.put(it.toJson()) }
+        kept.forEach { arr.put(it.toJson()) }
         Prefs.phrasesRaw = arr.toString()
+        cache = kept
     }
 
     fun add(code: String, text: String) {

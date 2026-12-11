@@ -32,10 +32,12 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.aiime.keyboard.R
+import com.aiime.keyboard.BuildConfig
 import com.aiime.keyboard.Diag
 import com.aiime.keyboard.EXTRA_OPEN_UPDATE
 import com.aiime.keyboard.EXTRA_SETTINGS_SCROLL_TO
 import com.aiime.keyboard.MainActivity
+import com.aiime.keyboard.Perf
 import com.aiime.keyboard.SETTINGS_ANCHOR_AI
 import com.aiime.keyboard.SETTINGS_ANCHOR_HW
 import com.aiime.keyboard.SETTINGS_ANCHOR_MODEL
@@ -84,6 +86,11 @@ class AiImeService : InputMethodService() {
     companion object {
         @Volatile
         var instance: AiImeService? = null
+
+        /** 候选格类型：普通拼音候选 / 上屏后的联想 / 自定义短语 */
+        private const val CHIP_CANDIDATE = 0
+        private const val CHIP_PREDICT = 1
+        private const val CHIP_PHRASE = 2
 
         @Volatile
         var isVisible: Boolean = false
@@ -195,9 +202,6 @@ class AiImeService : InputMethodService() {
     /** 候选栏右侧的「展开为网格」按钮 */
     private var gridBtnRef: TextView? = null
     private var candidateScroll: android.widget.HorizontalScrollView? = null
-    private var cursorLeftBtn: TextView? = null
-    private var cursorRightBtn: TextView? = null
-    private var cursorRepeat: Runnable? = null
 
     /** 最近一次上屏内容与时间，用于撤销 */
     private var undoText: String? = null
@@ -1724,9 +1728,11 @@ class AiImeService : InputMethodService() {
             return
         }
         var handled = false
+        val tKey = System.nanoTime()
         text.forEach { ch ->
             if (RimeEngine.typeChar(ch)) handled = true
         }
+        Perf.mark("rime.key", tKey)
         val committed = RimeEngine.takeCommit()
         when {
             committed != null -> commit(committed)
@@ -1742,11 +1748,18 @@ class AiImeService : InputMethodService() {
                 commit(if (text == ";") "；" else text)
             }
         }
-        Diag.d(
-            "onText '$text' ready=${RimeEngine.isReady} chinese=$chinese handled=$handled " +
-                "preedit='${RimeEngine.preedit()}' cands=${RimeEngine.composition()?.candidates?.size ?: -1}"
-        )
+        // 注意：不要直接把 preedit()/composition() 拼进 Diag.d 的参数里。
+        // 字符串是调用前就拼好的，release 包里 Diag.d 虽然直接 return，
+        // 这两次 JNI（每次都把整页候选序列化回来）照样跑，等于每次按键白烧几毫秒。
+        if (BuildConfig.DEBUG) {
+            Diag.d(
+                "onText '$text' ready=${RimeEngine.isReady} chinese=$chinese handled=$handled " +
+                    "preedit='${RimeEngine.preedit()}' cands=${RimeEngine.composition()?.candidates?.size ?: -1}"
+            )
+        }
+        val tBar = System.nanoTime()
         refreshCandidates()
+        Perf.mark("ui.bar", tBar)
     }
 
     private fun onSpace() {
@@ -2014,30 +2027,7 @@ class AiImeService : InputMethodService() {
         list.forEach { text -> b.suggestList.addView(chipView(text)) }
     }
 
-    /**
-     * 短语候选：点击时先清掉拼音组合，再把短语整段上屏。
-     * 用主题色描边区分，避免和 Rime 候选混淆。
-     */
-    private fun phraseChip(phrase: Phrase): TextView = TextView(this).apply {
-        text = phrase.text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        setTextColor(pal.accent)
-        background = SkinDrawables.pillSoft(pal)
-        gravity = Gravity.CENTER
-        setPadding(dp(12), dp(6), dp(12), dp(6))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { marginEnd = dp(6) }
-        isClickable = true
-        setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            RimeEngine.clearComposition()
-            commit(phrase.text)
-            predictList = emptyList()
-            refreshCandidates()
-        }
-    }
+    // 短语候选已并入候选复用池（见 bindChips / styleChip，kind = CHIP_PHRASE）
 
     private fun chipView(text: String): TextView = TextView(this).apply {
         this.text = text
@@ -2223,6 +2213,13 @@ class AiImeService : InputMethodService() {
     fun debugCommit(text: String) {
         commit(text)
         refreshCandidates()
+    }
+
+    /** 仅调试用：把按键链路耗时统计写到 filesDir/perf.txt（logcat 读不到时的唯一出口）。 */
+    fun debugDumpPerf(): String {
+        val path = Perf.dump(filesDir)
+        Diag.d("perf dumped: $path")
+        return path
     }
 
     /** 仅调试用：清空组合串（配合 debugPick 做「选字 → 重打」的验证）。 */
@@ -2671,14 +2668,20 @@ class AiImeService : InputMethodService() {
     // region 候选栏
 
     private fun setupCandidateBar(b: ViewKeyboardBinding) {
-        // 上下两行：上行是正在输入的编码，下行是候选字。
-        // 放同一行时，编码一长候选字就没地方了（双拼打整句尤其明显）。
+        // 一行到底：编码在左，候选横滚，翻页/展开在右。
+        //
+        // 原来是「编码 / 候选 / 按钮」三行叠着，而且只在组合态才出现：
+        // 每敲一个字，输入法窗口高度就从 259dp 弹到 353dp，提交后又弹回去。
+        // 实测这种「每词两次窗口 resize」让掉帧率到 48%（同一串按键不切显隐时只有 3.7%），
+        // 手感的「卡一下」几乎都来自这里。所以候选栏改成高度固定、常驻占位：
+        // 窗口高度全程不变，代价是键盘上方多出一条 34dp 的条（组合态正好用来显示候选）。
         val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(3), dp(6), dp(3))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(2), dp(6), dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                dp(candidateRowHeightDp)
             )
             visibility = View.GONE
         }
@@ -2688,9 +2691,18 @@ class AiImeService : InputMethodService() {
             maxLines = 1
             // 编码通常从左边开始敲，截断时保留右端更贴近当前输入
             ellipsize = TextUtils.TruncateAt.START
-            setPadding(dp(2), 0, dp(2), dp(1))
+            // 单行布局里编码最多占 88dp，再长就截断（右边还有候选要放）
+            maxWidth = dp(88)
+            setPadding(dp(2), 0, dp(6), 0)
             visibility = View.GONE
         }
+        bar.addView(
+            preeditView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
         candidateRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2699,38 +2711,27 @@ class AiImeService : InputMethodService() {
                 dp(candidateRowHeightDp)
             )
         }
-        bar.addView(
-            preeditView,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
         // 候选按内容宽度排，放不下就横向滚动。
-        // 等分 6 份会把整句候选裁成两个字，看着是「今天」，点下去上屏一整句。
+        // 等分几份会把整句候选裁成两个字，看着是「今天」，点下去上屏一整句。
         val scroll = android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(candidateRowHeightDp)
+                0,
+                dp(candidateRowHeightDp),
+                1f
             )
         }
         scroll.addView(candidateRow)
         candidateScroll = scroll
+        bar.addView(scroll)
         val rowWrap = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 dp(candidateRowHeightDp)
             )
         }
-        val leftBtn = cursorButton("←", -1)
-        val rightBtn = cursorButton("→", 1)
-        rowWrap.addView(leftBtn)
-        rowWrap.addView(rightBtn)
-        cursorLeftBtn = leftBtn
-        cursorRightBtn = rightBtn
         // 撤销不再挂在候选栏：上屏后没有候选时它会独占一行，
         // 让候选区看起来「留了一行空白」，改到编辑工具面板里
         prevPageBtn = pageButton("‹") {
@@ -2746,7 +2747,6 @@ class AiImeService : InputMethodService() {
         rowWrap.addView(gridBtn)
         gridBtnRef = gridBtn
         pageRow = rowWrap
-        bar.addView(scroll)
         bar.addView(rowWrap)
         candidateBar = bar
         val idx = b.kbColumn.indexOfChild(b.keyboardPane)
@@ -2761,9 +2761,18 @@ class AiImeService : InputMethodService() {
         // 默认不露「展开」，只有拼音候选多的时候才在下面那个分支里打开
         gridBtnRef?.visibility = View.GONE
 
+        // 整条候选栏只读一次引擎快照：preedit + 当前页候选 + 页码。
+        // 原来这里 isComposing()、composition() 各读一遍，onText 里的诊断日志再读两遍，
+        // 一次按键要过 5~6 次 JNI（每次都把整页候选连同注释序列化回来），
+        // 快速连打时主线程就被这些重复读取堵住了，手感就是「卡一下」。
+        val tCtx = System.nanoTime()
+        val comp = if (RimeEngine.isReady) RimeEngine.composition() else null
+        val composing = comp != null && comp.preedit.isNotEmpty()
+        Perf.mark("rime.ctx", tCtx)
+
         // 组合开始/结束时左下角要在 ⇧ 和 ; 之间切换：只改这一格，不重建键盘。
         // 重建会把正在按的键连同触屏目标一起拆掉，快速连打时就会出现「按键了没反应」。
-        val wantSemi = keyboardVisible && chinese && !shift && RimeEngine.isComposing()
+        val wantSemi = keyboardVisible && chinese && !shift && composing
         if (wantSemi != semiSlotActive) {
             semiSlotActive = wantSemi
             updateSemiSlot()
@@ -2784,7 +2793,7 @@ class AiImeService : InputMethodService() {
                 else -> getString(R.string.rime_failed)
             }
             preedit.visibility = View.VISIBLE
-            row.removeAllViews()
+            clearChips(row)
             if (!preparing) {
                 row.addView(voiceFixChip(getString(R.string.rime_retry), true) {
                     RimeEngine.prepareAsync(this) { ok ->
@@ -2803,7 +2812,7 @@ class AiImeService : InputMethodService() {
             updatePageButtons(0, true, hasCandidates = false)
             preedit.text = getString(R.string.hint_long_press_delete)
             preedit.visibility = View.VISIBLE
-            row.removeAllViews()
+            clearChips(row)
             layoutCandidateBar(bar, preedit, row)
             return
         }
@@ -2814,19 +2823,19 @@ class AiImeService : InputMethodService() {
             updatePageButtons(0, true, hasCandidates = false)
             preedit.text = vs
             preedit.visibility = View.VISIBLE
-            row.removeAllViews()
+            clearChips(row)
             layoutCandidateBar(bar, preedit, row)
             return
         }
 
         // AI 纠错建议：不自动改写，把修正版和「保留原文」并排放，用户点一下才生效
         val fix = voiceFix
-        if (fix != null && RimeEngine.composition()?.preedit.isNullOrEmpty()) {
+        if (fix != null && comp?.preedit.isNullOrEmpty()) {
             bar.visibility = View.VISIBLE
             updatePageButtons(0, true, hasCandidates = false)
             preedit.text = getString(R.string.voice_fix_hint)
             preedit.visibility = View.VISIBLE
-            row.removeAllViews()
+            clearChips(row)
             row.addView(
                 voiceFixChip(
                     fix.take(14) + if (fix.length > 14) "…" else "",
@@ -2842,8 +2851,6 @@ class AiImeService : InputMethodService() {
             return
         }
 
-        val comp = RimeEngine.composition()
-        val composing = comp != null && comp.preedit.isNotEmpty()
         if (composing && comp != null) {
             // 输入中：显示当前页候选（含翻页后的页），清掉联想
             val raw = comp.candidates
@@ -2856,7 +2863,7 @@ class AiImeService : InputMethodService() {
                 // 非法拼音（比如连打错键）也要把组合串显示出来，否则用户以为键盘没反应
                 preedit.text = if (layout == Prefs.LAYOUT_QWERTY) comp.preedit else ""
                 preedit.visibility = View.VISIBLE
-                row.removeAllViews()
+                clearChips(row)
                 layoutCandidateBar(bar, preedit, row)
                 return
             }
@@ -2869,20 +2876,20 @@ class AiImeService : InputMethodService() {
             } else {
                 comp.preedit
             }
-            preedit.text = code
+            if (preedit.text.toString() != code) preedit.text = code
             preedit.visibility = View.VISIBLE
-            row.removeAllViews()
             // 自定义短语优先占位：命中编码就排在最前面，一点即上屏
-            val phraseHits = PhraseStore.match(comp.preedit)
-            phraseHits.forEach { p ->
-                row.addView(phraseChip(p))
+            val specs = ArrayList<ChipSpec>(12)
+            PhraseStore.match(comp.preedit).forEach { p ->
+                specs.add(ChipSpec(p.text, -1, CHIP_PHRASE))
             }
             // 顶行只放前 8 个：每页已放大到 30，全塞进来就变成一条无尽长条
             val head = list.take(8)
             head.forEach { item ->
                 // 用 pageIndex 而不是循环序号：候选已被过滤掉空槽，序号会对不上
-                row.addView(candidateChip(item.text, item.pageIndex, isPredict = false, code = pickCode))
+                specs.add(ChipSpec(item.text, item.pageIndex, CHIP_CANDIDATE, pickCode))
             }
+            bindChips(row, specs)
             // 还有更多候选时露出「展开」，点开是铺满键盘的网格
             gridBtnRef?.visibility = if (list.size > head.size) View.VISIBLE else View.GONE
             candidateScroll?.visibility = View.VISIBLE
@@ -2896,41 +2903,41 @@ class AiImeService : InputMethodService() {
             updatePageButtons(0, true, false)
             // 上屏后：显示下文联想
             preedit.visibility = View.GONE
-            row.removeAllViews()
-            predictList.forEachIndexed { index, word ->
-                row.addView(candidateChip(word, index, isPredict = true))
-            }
+            bindChips(row, predictList.mapIndexed { index, word ->
+                ChipSpec(word, index, CHIP_PREDICT)
+            })
             layoutCandidateBar(bar, preedit, row)
         } else {
             updatePageButtons(0, true, false)
             // 没有候选、没有联想就没东西可显示：整条收起，
             // 不能只隐藏候选文字，否则会留下空白行
             preedit.visibility = View.GONE
-            row.removeAllViews()
+            bindChips(row, emptyList())
             layoutCandidateBar(bar, preedit, row)
         }
     }
 
     /**
-     * 统一决定候选栏的占位：只让真有内容的行参与布局。
-     * 之前只切候选栏整体的显隐，编码行 / 候选行 / 按键行各自为空时仍按固定
-     * 行高占位，上屏后就会看到候选区「空出一行，第二行左侧孤零零一个按钮」。
+     * 统一决定候选栏的占位。
+     *
+     * 关键：候选栏本身始终可见、高度固定。它一收起来，输入法窗口就会跟着变矮，
+     * 下一个字再变高——每打一个词就是两次窗口 resize，掉帧率实测 48%，
+     * 手感上就是「一卡一卡」。宁可留一条空的，也不让窗口高度跳。
+     * 内部只有编码 / 候选 / 翻页按钮按内容显隐（不改变行高）。
      */
     private fun layoutCandidateBar(bar: LinearLayout, preedit: TextView, row: LinearLayout) {
         val hasPreedit = preedit.visibility == View.VISIBLE && preedit.text.isNotBlank()
-        val hasCandidates = row.childCount > 0
+        // chip 是复用的，用不到的会置 GONE，所以不能只看 childCount
+        val hasCandidates = (0 until row.childCount)
+            .any { row.getChildAt(it).visibility == View.VISIBLE }
         val buttons = pageRow
         val hasButtons = buttons != null && (0 until buttons.childCount)
             .any { buttons.getChildAt(it).visibility == View.VISIBLE }
 
         preedit.visibility = if (hasPreedit) View.VISIBLE else View.GONE
-        candidateScroll?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
+        candidateScroll?.visibility = View.VISIBLE
         buttons?.visibility = if (hasButtons) View.VISIBLE else View.GONE
-        bar.visibility = if (hasPreedit || hasCandidates || hasButtons) {
-            View.VISIBLE
-        } else {
-            View.GONE
-        }
+        bar.visibility = if (keyboardVisible && chinese) View.VISIBLE else View.GONE
     }
 
     /** 只有真的有上一页/下一页才显示箭头，避免按了没反应。 */
@@ -2955,9 +2962,7 @@ class AiImeService : InputMethodService() {
     private fun updatePageButtons(page: Int, isLastPage: Boolean, hasCandidates: Boolean) {
         prevPageBtn?.visibility = if (hasCandidates && page > 0) View.VISIBLE else View.GONE
         nextPageBtn?.visibility = if (hasCandidates && !isLastPage) View.VISIBLE else View.GONE
-        // 光标键在组合输入时才有意义
-        cursorLeftBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
-        cursorRightBtn?.visibility = if (hasCandidates) View.VISIBLE else View.GONE
+        // 光标键已挪到编辑工具面板：候选栏这一行要留给候选本身
     }
 
     /** 纠错候选专用 chip：主选项用强调色，保留原文用次要色 */
@@ -2978,41 +2983,118 @@ class AiImeService : InputMethodService() {
             setOnClickListener { onClick() }
         }
 
-    private fun candidateChip(
-        text: String,
-        index: Int,
-        isPredict: Boolean,
-        code: String = ""
-    ): TextView = TextView(this).apply {
-        this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        // 带扩展区回退的字体：生僻字不再显示成空白格
-        CjkFont.get(this@AiImeService)?.let { typeface = it }
-        setTextColor(pal.onSurface)
-        gravity = Gravity.CENTER
-        maxLines = 1
-        // 左右留白 + 最小宽度决定相邻候选的间距，收紧到 8dp/32dp
-        setPadding(dp(8), 0, dp(8), 0)
-        // 按内容宽度排，长候选（整句）也完整显示，不再被等分挤压
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ).apply { minimumWidth = dp(32) }
-        isClickable = true
-        setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            if (isPredict) {
-                // 联想候选直接上屏；习惯记录统一在 commit 里做，避免同一次选择计两次
-                commit(text)
-            } else if (RimeEngine.isComposing()) {
-                // 拼音候选：记下这次选择，再交给 Rime 上屏
-                rememberPick(code, text)
-                RimeEngine.selectOnPage(index)
-                RimeEngine.takeCommit()?.let { t -> commit(t) }
+    // region 候选 chip 复用
+
+    /**
+     * 一个候选格的内容。点击行为完全由它决定，视图只负责显示，
+     * 这样同一批 View 可以在不同按键之间反复用。
+     */
+    private data class ChipSpec(
+        val text: String,
+        val index: Int,
+        val kind: Int,
+        val code: String = ""
+    )
+
+    private val chipPool = ArrayList<TextView>()
+
+    /**
+     * 把候选栏内容刷成 [specs]。
+     *
+     * 原来每次按键都 removeAllViews() 再新建 8 个 TextView（每个都要设回退字体、
+     * 字号、内边距、点击监听），整行重新 measure/layout。实测一次刷新 5~12ms，
+     * 快速连打（比如双拼「m;」）时就是肉眼可见的掉帧。
+     * 改成复用后，只有文本或类型真的变了才动 View。
+     */
+    private fun bindChips(row: LinearLayout, specs: List<ChipSpec>) {
+        // 冷路径（重试 / 纠错提示）塞进去的是一次性 View，先清掉非池成员
+        for (i in row.childCount - 1 downTo 0) {
+            val child = row.getChildAt(i)
+            if (chipPool.none { it === child }) row.removeViewAt(i)
+        }
+        // 冷路径清过行，池子里的 View 需要重新挂回去（顺序即池子顺序）
+        chipPool.forEach { tv -> if (tv.parent == null) row.addView(tv) }
+        while (chipPool.size < specs.size) {
+            val tv = TextView(this)
+            tv.setOnClickListener { v ->
+                val spec = v.tag as? ChipSpec ?: return@setOnClickListener
+                onChipClick(spec, v)
             }
-            refreshCandidates()
+            chipPool.add(tv)
+            row.addView(tv)
+        }
+        specs.forEachIndexed { i, spec ->
+            val tv = chipPool[i]
+            val prev = tv.tag as? ChipSpec
+            if (prev == null || prev.kind != spec.kind) styleChip(tv, spec.kind)
+            if (prev?.text != spec.text) tv.text = spec.text
+            tv.tag = spec
+            if (tv.visibility != View.VISIBLE) tv.visibility = View.VISIBLE
+        }
+        // 这次用不到的格子藏起来（GONE 不占位，也不用销毁重建）
+        for (i in specs.size until chipPool.size) {
+            val tv = chipPool[i]
+            if (tv.visibility != View.GONE) tv.visibility = View.GONE
         }
     }
+
+    /** 冷路径（部署失败/纠错/空态）用一次性 View，先把复用池摘下来再清空。 */
+    private fun clearChips(row: LinearLayout) {
+        chipPool.forEach { tv -> if (tv.parent === row) row.removeView(tv) }
+        row.removeAllViews()
+    }
+
+    private fun styleChip(tv: TextView, kind: Int) {
+        val phrase = kind == CHIP_PHRASE
+        CjkFont.get(this)?.let { tv.typeface = it }
+        if (phrase) {
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            tv.setTextColor(pal.accent)
+            tv.background = SkinDrawables.pillSoft(pal)
+            tv.setPadding(dp(12), dp(6), dp(12), dp(6))
+            tv.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(6) }
+        } else {
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            tv.setTextColor(pal.onSurface)
+            tv.background = null
+            // 左右留白 + 最小宽度决定相邻候选的间距，收紧到 8dp/32dp
+            tv.setPadding(dp(8), 0, dp(8), 0)
+            // 按内容宽度排，长候选（整句）也完整显示，不再被等分挤压
+            tv.minimumWidth = dp(32)
+            tv.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        tv.gravity = Gravity.CENTER
+        tv.maxLines = 1
+        tv.isClickable = true
+    }
+
+    private fun onChipClick(spec: ChipSpec, v: View) {
+        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        when (spec.kind) {
+            // 联想候选直接上屏；习惯记录统一在 commit 里做，避免同一次选择计两次
+            CHIP_PREDICT -> commit(spec.text)
+            CHIP_PHRASE -> {
+                RimeEngine.clearComposition()
+                commit(spec.text)
+                predictList = emptyList()
+            }
+            else -> if (RimeEngine.isComposing()) {
+                // 拼音候选：记下这次选择，再交给 Rime 上屏
+                rememberPick(spec.code, spec.text)
+                RimeEngine.selectOnPage(spec.index)
+                RimeEngine.takeCommit()?.let { t -> commit(t) }
+            }
+        }
+        refreshCandidates()
+    }
+
+    // endregion
 
     /**
      * 把「同一编码下用户选过的词」提到候选最前面。
@@ -3043,40 +3125,6 @@ class AiImeService : InputMethodService() {
     private fun rememberPick(code: String, word: String) {
         if (code.isBlank() || word.isBlank()) return
         CandidateMemory.remember(RimeEngine.currentSchema(), code, word)
-    }
-
-    /** 光标左右键：单击移一位，长按连续移动 */
-    private fun cursorButton(label: String, step: Int): TextView =
-        pageButton(label) { moveCursor(step) }.apply {
-            setOnLongClickListener {
-                startRepeatCursor(step)
-                true
-            }
-            setOnTouchListener { _, event ->
-                if (event.action == android.view.MotionEvent.ACTION_UP ||
-                    event.action == android.view.MotionEvent.ACTION_CANCEL
-                ) {
-                    stopRepeatCursor()
-                }
-                false
-            }
-        }
-
-    private fun startRepeatCursor(step: Int) {
-        stopRepeatCursor()
-        val task = object : Runnable {
-            override fun run() {
-                moveCursor(step)
-                handler.postDelayed(this, 60)
-            }
-        }
-        cursorRepeat = task
-        handler.postDelayed(task, 350)
-    }
-
-    private fun stopRepeatCursor() {
-        cursorRepeat?.let { handler.removeCallbacks(it) }
-        cursorRepeat = null
     }
 
     private fun pageButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
@@ -3180,7 +3228,10 @@ class AiImeService : InputMethodService() {
             getString(R.string.tools_select_all) to { selectAllText() },
             getString(R.string.tools_copy) to { copySelection() },
             getString(R.string.tools_paste) to { pasteFromClipboard() },
-            getString(R.string.tools_clear) to { clearAllText() }
+            getString(R.string.tools_clear) to { clearAllText() },
+            // 光标左右移：原来挂在候选栏里，候选栏改成单行后位置让给了候选本身
+            "←" to { moveCursor(-1) },
+            "→" to { moveCursor(1) }
         )
         // 撤销上屏：3 秒内有效，过期就不列出来，免得点了没反应
         if (canUndoNow()) {

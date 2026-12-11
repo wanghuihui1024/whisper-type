@@ -21,6 +21,11 @@ object CandidateMemory {
 
     private lateinit var sp: SharedPreferences
 
+    /** 落盘线程：JSON 序列化不占主线程 */
+    private val SAVER = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "cand-memory-save").apply { isDaemon = true }
+    }
+
     // schema|code -> (词 -> 次数)，内部顺序 = 旧的在前、最近选的在后
     private val cache = HashMap<String, LinkedHashMap<String, Int>>()
 
@@ -55,17 +60,24 @@ object CandidateMemory {
 
     private fun save() {
         if (!::sp.isInitialized) return
-        val obj = JSONObject()
-        cache.entries
-            .sortedByDescending { e -> e.value.values.sum() }
-            .take(MAX_KEYS)
-            .forEach { (key, m) ->
-                val inner = JSONObject()
-                m.entries.sortedByDescending { it.value }.take(MAX_PER_KEY)
-                    .forEach { inner.put(it.key, it.value) }
-                obj.put(key, inner)
+        // 序列化放到后台：最多 2000 个编码 × 12 个词，在主线程上拼 JSON
+        // 正好卡在「点了候选该立刻上屏」的那一帧。这里做快照后在单线程里写。
+        val snapshot = cache.mapValues { LinkedHashMap(it.value) }
+        SAVER.execute {
+            runCatching {
+                val obj = JSONObject()
+                snapshot.entries
+                    .sortedByDescending { e -> e.value.values.sum() }
+                    .take(MAX_KEYS)
+                    .forEach { (key, m) ->
+                        val inner = JSONObject()
+                        m.entries.sortedByDescending { it.value }.take(MAX_PER_KEY)
+                            .forEach { inner.put(it.key, it.value) }
+                        obj.put(key, inner)
+                    }
+                sp.edit().putString("memory", obj.toString()).apply()
             }
-        sp.edit().putString("memory", obj.toString()).apply()
+        }
     }
 
     /** 记录一次选择：编码 [code] 下选了 [word]。 */

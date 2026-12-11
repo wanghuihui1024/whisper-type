@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.os.Build
 import com.aiime.keyboard.Diag
+import com.aiime.keyboard.Perf
 
 /**
  * 候选字体：系统字体 + 遍黑体回退。
@@ -30,13 +31,17 @@ object CjkFont {
 
     /** 拿到带扩展区回退的字体；拿不到返回 null */
     fun get(context: Context): Typeface? {
-        if (tried) return cached
+        cached?.let { return it }
         synchronized(this) {
-            if (tried) return cached
+            // 后台预热正在建的时候，这里会等它建完再返回，
+            // 不会因为抢跑拿到 null 导致第一批候选丢了回退字体。
+            cached?.let { return it }
+            if (tried) return null
             tried = true
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                 return null
             }
+            val t0 = System.nanoTime()
             cached = runCatching {
                 // CustomFallbackBuilder 只接受 FontFamily（API 29+），
                 // 用资产里的字体当主族，系统默认字体会被自动追加在回退链末尾：
@@ -52,6 +57,7 @@ object CjkFont {
             }.onFailure {
                 Diag.e("CjkFont 构建失败: ${it.message}", it)
             }.getOrNull()
+            Perf.mark("cjk.font", t0)
             return cached
         }
     }
