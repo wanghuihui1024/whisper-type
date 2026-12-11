@@ -55,8 +55,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 发版只改这两个数字：versionCode 必须递增，否则老版本收不到更新提示
-        versionCode = 9
-        versionName = "1.2.6"
+        versionCode = 10
+        versionName = "1.2.7"
         resourceConfigurations += listOf("zh", "en")
 
         // 默认 AI 通道：建议指向自建转发代理（Key 存代理侧），而不是把厂商 Key 打进 APK
