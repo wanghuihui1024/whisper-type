@@ -266,6 +266,8 @@
     <string name="tools_paste">粘贴</string>
     <string name="tools_clear">清空</string>
     <string name="tools_undo">撤销上屏</string>
+    <string name="tools_cursor_left">左移</string>
+    <string name="tools_cursor_right">右移</string>
     <string name="tools_empty_clip">剪贴板是空的</string>
     <string name="tools_clip_history">剪贴板历史（点击粘贴，长按删除）</string>
     <string name="tools_copied">已复制</string>

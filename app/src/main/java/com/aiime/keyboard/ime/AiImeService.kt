@@ -3451,9 +3451,10 @@ class AiImeService : InputMethodService() {
             getString(R.string.tools_copy) to { copySelection() },
             getString(R.string.tools_paste) to { pasteFromClipboard() },
             getString(R.string.tools_clear) to { clearAllText() },
-            // 光标左右移：原来挂在候选栏里，候选栏改成单行后位置让给了候选本身
-            "←" to { moveCursor(-1) },
-            "→" to { moveCursor(1) }
+            // 光标左右移：原来挂在候选栏里，候选栏改成单行后位置让给了候选本身。
+            // 用两字文字而不是箭头：等分布的键一格约 57dp，四字会折行，箭头又看不出是干什么的。
+            getString(R.string.tools_cursor_left) to { moveCursor(-1) },
+            getString(R.string.tools_cursor_right) to { moveCursor(1) }
         )
         // 撤销上屏：3 秒内有效，过期就不列出来，免得点了没反应
         if (canUndoNow()) {
