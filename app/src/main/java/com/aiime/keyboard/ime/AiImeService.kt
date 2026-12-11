@@ -2514,7 +2514,7 @@ class AiImeService : InputMethodService() {
         askPanelThink?.tag = null
         askPanelThink?.text = ""
         askPanelThinkBox?.visibility = View.GONE
-        setAskThinkBoxHeight(dp(110))
+        setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun renderAskPanel() {
@@ -2581,7 +2581,7 @@ class AiImeService : InputMethodService() {
         askPanelThink?.tag = null
         askPanelThink?.text = if (showThinking) getString(R.string.ask_ai_thinking) else ""
         askPanelThinkBox?.visibility = if (showThinking) View.VISIBLE else View.GONE
-        setAskThinkBoxHeight(dp(110))
+        setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
         renderAskPanel()
 
         askJob?.cancel()
@@ -2628,6 +2628,7 @@ class AiImeService : InputMethodService() {
             askPanelThinkBox?.visibility = View.VISIBLE
             val tail = if (think.length > 700) "…" + think.takeLast(700) else think
             askPanelThink?.text = getString(R.string.ask_ai_thinking_label) + "\n" + tail
+            fitAskThinkBoxHeight()
             askPanelThinkBox?.let { box -> box.post { box.fullScroll(View.FOCUS_DOWN) } }
         }
         if (content.isNotBlank()) askAnswerText = content
@@ -2656,12 +2657,35 @@ class AiImeService : InputMethodService() {
         }
     }
 
+    /**
+     * 思考区高度按内容自适应，只有超过 [maxPx] 才收住并允许滚动。
+     * 固定高度会让短思考下面拖一片空白，正是「展开后中间空一大块」的原因。
+     */
+    private fun fitAskThinkBoxHeight(maxPx: Int = dp(110)) {
+        val box = askPanelThinkBox ?: return
+        val tv = askPanelThink ?: return
+        box.post {
+            val w = box.width - box.paddingLeft - box.paddingRight
+            if (w <= 0) return@post
+            tv.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            val need = tv.measuredHeight + box.paddingTop + box.paddingBottom
+            setAskThinkBoxHeight(if (need > maxPx) maxPx else need)
+        }
+    }
+
     private fun toggleAskPanelThink() {
         val v = askPanelThink ?: return
         val full = v.tag as? String
         if (full.isNullOrBlank()) return
         askPanelThinkExpanded = !askPanelThinkExpanded
-        setAskThinkBoxHeight(if (askPanelThinkExpanded) dp(110) else ViewGroup.LayoutParams.WRAP_CONTENT)
+        if (askPanelThinkExpanded) {
+            fitAskThinkBoxHeight()
+        } else {
+            setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
         v.text = getString(R.string.ask_ai_thinking_done) +
             if (askPanelThinkExpanded) {
                 getString(R.string.ask_ai_thinking_collapse) + "\n" + full
