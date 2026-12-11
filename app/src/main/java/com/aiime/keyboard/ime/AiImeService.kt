@@ -203,6 +203,9 @@ class AiImeService : InputMethodService() {
     private var gridBtnRef: TextView? = null
     private var candidateScroll: android.widget.HorizontalScrollView? = null
 
+    /** 候选栏是否正占着「提示行 + 模型行」的位置（见 applyBarSwap） */
+    private var barSwapActive = false
+
     /** 最近一次上屏内容与时间，用于撤销 */
     private var undoText: String? = null
     private var undoAt = 0L
@@ -425,6 +428,8 @@ class AiImeService : InputMethodService() {
         handler.removeCallbacksAndMessages(null)
         pendingKeys.setLength(0)
         RimeEngine.clearComposition()
+        // 收起键盘时候选栏要让位：把状态区放回来，下次进来是干净的空闲态
+        applyBarSwap(false)
         // 这里不再 refreshCandidates：收键盘时去读候选，
         // Rime 正处于清空过渡态，数组可能是 null（曾因此崩过进程）。
         // 下次 onStartInputView 会重新刷新。
@@ -568,7 +573,7 @@ class AiImeService : InputMethodService() {
         val bar = candidateBar ?: return
         val preedit = preeditView ?: return
         if (!keyboardVisible) return
-        bar.visibility = View.VISIBLE
+        applyBarSwap(true)
         preedit.visibility = View.VISIBLE
         preedit.text = text
     }
@@ -1872,7 +1877,7 @@ class AiImeService : InputMethodService() {
         val bar = candidateBar ?: return
         val preedit = preeditView ?: return
         if (!keyboardVisible) return
-        bar.visibility = View.VISIBLE
+        applyBarSwap(true)
         preedit.visibility = View.VISIBLE
         preedit.text = getString(R.string.hint_long_press_delete)
         pulseDeleteKey()
@@ -2670,18 +2675,17 @@ class AiImeService : InputMethodService() {
     private fun setupCandidateBar(b: ViewKeyboardBinding) {
         // 一行到底：编码在左，候选横滚，翻页/展开在右。
         //
-        // 原来是「编码 / 候选 / 按钮」三行叠着，而且只在组合态才出现：
-        // 每敲一个字，输入法窗口高度就从 259dp 弹到 353dp，提交后又弹回去。
-        // 实测这种「每词两次窗口 resize」让掉帧率到 48%（同一串按键不切显隐时只有 3.7%），
-        // 手感的「卡一下」几乎都来自这里。所以候选栏改成高度固定、常驻占位：
-        // 窗口高度全程不变，代价是键盘上方多出一条 34dp 的条（组合态正好用来显示候选）。
+        // 单行到底：编码在左，候选横滚，翻页/展开在右。
+        //
+        // 高度不写死：它要跟「提示行 + 模型行」互换位置（见 applyBarSwap），
+        // 高度由那两行现量出来，保证换的时候窗口总高度不变。
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(2), dp(6), dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(candidateRowHeightDp)
+                dp(48)
             )
             visibility = View.GONE
         }
@@ -2749,6 +2753,8 @@ class AiImeService : InputMethodService() {
         pageRow = rowWrap
         bar.addView(rowWrap)
         candidateBar = bar
+        // 新建的视图里状态区是可见的，标记跟着复位，否则下一次 applyBarSwap 会以为已经换过了
+        barSwapActive = false
         val idx = b.kbColumn.indexOfChild(b.keyboardPane)
         b.kbColumn.addView(bar, if (idx >= 0) idx else b.kbColumn.childCount)
     }
@@ -2779,7 +2785,7 @@ class AiImeService : InputMethodService() {
         }
 
         if (!keyboardVisible || !chinese) {
-            bar.visibility = View.GONE
+            applyBarSwap(false)
             return
         }
         if (!RimeEngine.isReady) {
@@ -2831,7 +2837,7 @@ class AiImeService : InputMethodService() {
         // AI 纠错建议：不自动改写，把修正版和「保留原文」并排放，用户点一下才生效
         val fix = voiceFix
         if (fix != null && comp?.preedit.isNullOrEmpty()) {
-            bar.visibility = View.VISIBLE
+            applyBarSwap(true)
             updatePageButtons(0, true, hasCandidates = false)
             preedit.text = getString(R.string.voice_fix_hint)
             preedit.visibility = View.VISIBLE
@@ -2918,12 +2924,49 @@ class AiImeService : InputMethodService() {
     }
 
     /**
+     * 候选栏和状态区（提示行 + 模型行）互换位置。
+     *
+     * 要同时满足两件事：空闲时候选栏收起来不占地方，打字时又不能让输入法窗口变高变矮。
+     * 输入法窗口的高度就是内容高度，候选栏只要「多占一块」，窗口就会 resize；
+     * 实测每打一个词两次 resize 能把掉帧率顶到 48%（手感就是卡一下）。
+     *
+     * 所以不让它多占，而是**顶掉**：把候选栏高度设成那两行的实测高度，
+     * 然后把它们藏起来。净高度为 0，窗口全程不变，空闲时也没有空白条。
+     * 打字时提示行和模型名被候选顶掉——那两行组合态本来也没人看。
+     */
+    private fun applyBarSwap(showBar: Boolean) {
+        val b = binding ?: return
+        val bar = candidateBar ?: return
+        if (showBar == barSwapActive) {
+            if (showBar) bar.visibility = View.VISIBLE
+            return
+        }
+        if (showBar) {
+            // 两行都还没量过（刚创建）时退回 48dp，下一帧会自然对齐
+            val h = b.hintRow.height + b.modelRow.height
+            (bar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                val want = if (h > 0) h else dp(48)
+                if (lp.height != want) {
+                    lp.height = want
+                    bar.layoutParams = lp
+                }
+            }
+            b.hintRow.visibility = View.GONE
+            b.modelRow.visibility = View.GONE
+            bar.visibility = View.VISIBLE
+        } else {
+            bar.visibility = View.GONE
+            b.hintRow.visibility = View.VISIBLE
+            b.modelRow.visibility = View.VISIBLE
+        }
+        barSwapActive = showBar
+    }
+
+    /**
      * 统一决定候选栏的占位。
      *
-     * 关键：候选栏本身始终可见、高度固定。它一收起来，输入法窗口就会跟着变矮，
-     * 下一个字再变高——每打一个词就是两次窗口 resize，掉帧率实测 48%，
-     * 手感上就是「一卡一卡」。宁可留一条空的，也不让窗口高度跳。
-     * 内部只有编码 / 候选 / 翻页按钮按内容显隐（不改变行高）。
+     * 有编码/候选/联想时才显示，且通过 [applyBarSwap] 顶掉状态区，
+     * 保证输入法窗口高度在「空闲」和「打字」之间不变。
      */
     private fun layoutCandidateBar(bar: LinearLayout, preedit: TextView, row: LinearLayout) {
         val hasPreedit = preedit.visibility == View.VISIBLE && preedit.text.isNotBlank()
@@ -2937,7 +2980,7 @@ class AiImeService : InputMethodService() {
         preedit.visibility = if (hasPreedit) View.VISIBLE else View.GONE
         candidateScroll?.visibility = View.VISIBLE
         buttons?.visibility = if (hasButtons) View.VISIBLE else View.GONE
-        bar.visibility = if (keyboardVisible && chinese) View.VISIBLE else View.GONE
+        applyBarSwap(keyboardVisible && chinese && (hasPreedit || hasCandidates || hasButtons))
     }
 
     /** 只有真的有上一页/下一页才显示箭头，避免按了没反应。 */
