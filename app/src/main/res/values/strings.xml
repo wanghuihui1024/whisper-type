@@ -49,6 +49,9 @@
     <string name="account_calls_value">%1$d 次</string>
     <string name="account_refresh">刷新</string>
     <string name="account_manage">打开设置 ›</string>
+    <string name="account_pending">待配置</string>
+    <!-- 键盘账户面板：点了「待配置」的账号要说清缺什么、去哪儿补 -->
+    <string name="account_pending_toast">「%1$s」还没填 API Key，先补上才能生成回复</string>
     <string name="count_option">%1$d 条</string>
     <string name="settings_system">系统设置</string>
     <string name="settings_model_section">模型服务</string>
@@ -59,6 +62,8 @@
     <string name="settings_model_manage">已配置的账号</string>
     <string name="settings_model_manage_sub">查看余额、调用次数，删除或停用</string>
     <string name="model_unconfigured">未配置</string>
+    <string name="model_field_unset">未填模型</string>
+    <string name="model_builtin">内置</string>
     <string name="model_switch_title">切换模型</string>
     <string name="model_switch_empty">还没有可用的账号，先去「模型服务商」挑一个配置</string>
     <string name="model_switch_note">只有填了 Key（或免 Key 通道）的账号才会真正发请求</string>
@@ -110,7 +115,7 @@
     <!-- 前缀要够短：这一行右侧已经排了 5 个按钮，留给账号的只有 ~126dp，7 个字的前缀会把模型名挤成省略号 -->
     <string name="kb_model_prefix">当前使用模型：</string>
     <string name="kb_model_unset">未配置 ›</string>
-    <string name="kb_need_provider">还没有可用的模型，点右上角 ⚙ 或「去配置」</string>
+    <string name="kb_need_provider">还没有可用的模型，点状态栏右侧「设置」填一个</string>
     <string name="kb_setup_title">还没有可用的模型</string>
     <string name="kb_setup_body">点这里填一个 API Key 就能生成回复。智谱 GLM 的 Flash 档免费，注册就有额度。</string>
     <string name="kb_setup_action">打开设置 ›</string>
@@ -122,12 +127,14 @@
     <!-- 候选区占位：无障碍已开的解释 -->
     <string name="kb_need_context_body">输入法会读取当前界面的对话文字，据此生成回复建议。切到微信、QQ 等聊天页即可生效。</string>
     <!-- 候选区占位：无障碍没开时的解释 -->
-    <string name="kb_need_accessibility_body">无障碍服务没开启，输入法读不到聊天内容。点上方状态栏文字去系统设置里打开「轻语输入法」。</string>
+    <string name="kb_need_accessibility_body">无障碍服务没开启，输入法读不到聊天内容。打开系统里「轻语输入法」那条开关，返回就能用。不开启也能正常打字，只是没有 AI 回复建议。</string>
+    <string name="kb_go_enable">去开启无障碍 ›</string>
     <string name="kb_context">上下文</string>
     <string name="kb_context_title">已读取的屏幕内容</string>
     <string name="kb_context_note">以下内容来自无障碍服务，仅保存在内存中；点击「生成回复」时会上传给你配置的 AI 服务。</string>
     <string name="kb_context_empty">暂无内容</string>
     <string name="kb_context_idle">还没读到内容，切到聊天界面后会自动读取</string>
+    <string name="kb_context_meta">%1$s · %2$d 行 · %3$s</string>
     <string name="kb_context_no_acc">无障碍服务未开启，读不到屏幕内容。点这里去开启 ›</string>
     <string name="kb_settings">设置</string>
     <string name="kb_mode_keys">切回键盘</string>
@@ -171,7 +178,7 @@
          编辑/建议只差一个字、字形也像，挨着排更容易认错；「工具」字形区分度高 -->
     <string name="kb_tools_entry">工具</string>
     <!-- 首次弹键盘的引导气泡：一次性的，一句话说完，气泡窄一点少吃几个键 -->
-    <string name="kb_tools_hint">「工具」里有全选、复制、粘贴</string>
+    <string name="kb_tools_hint">「工具」里能全选/复制/粘贴，也能让 AI 改写选中文字</string>
     <string name="kb_clipboard">剪贴板</string>
     <string name="cand_more">下一页候选</string>
     <string name="cand_prev_page">‹ 上一页</string>
@@ -182,6 +189,7 @@
     <string name="clip_title">剪贴板</string>
     <string name="clip_empty">复制过的文字会出现在这里</string>
     <string name="clip_empty_sub">在任意应用里复制一段文字，回到键盘点这里就能直接粘贴</string>
+    <string name="clip_count_hint">共 %1$d 条 · 点击粘贴，长按管理</string>
     <string name="clip_clear_unpinned">清空</string>
     <string name="clip_pin">置顶</string>
     <string name="clip_unpin">取消置顶</string>
@@ -308,7 +316,7 @@
     <!-- 魅族等 ROM 的夜间模式会在渲染层强制压暗应用，选了白天也发黑，只能从系统侧关 -->
     <string name="theme_forced_dark_hint">系统深色模式会强制压暗本应用：选了白天仍发黑，请到系统设置里关闭深色模式或调整它的定时时段</string>
 
-    <string name="settings_scheme">输入方案</string>    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘左下角「中/英」快速切换。</string>
+    <string name="settings_scheme">输入方案</string>    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘空格右侧的「中/英」键快速切换。选「9 键」会同时把键盘换成九宫格，换回其他方案恢复全键盘。</string>
     <string name="scheme_chinese_mode">中文输入</string>
     <string name="scheme_chinese_mode_sub">关闭后键盘只打英文，中文用上面的建议卡片</string>
     <string name="scheme_loading">词库准备中…</string>
@@ -326,6 +334,7 @@
     <string name="key_english">英</string>
     <string name="schema_panel_title">输入方案</string>
     <string name="schema_panel_empty">词库准备中，请稍候…</string>
+    <string name="schema_panel_hint">选「9 键」会同时把键盘换成九宫格；换回其他方案恢复全键盘。设置页的「输入方案」里能看每个方案的键位说明。</string>
     <string name="schema_switched">已切换到 %1$s</string>
     <string name="settings_ime_trouble">键盘不弹出？</string>
     <string name="settings_ime_trouble_sub">点这里按步骤排查（国产系统常见）</string>
@@ -400,7 +409,7 @@
     <string name="onboard_2_body">按住麦克风说完，文字自动上屏。方言也认，还能边说边翻成外语。</string>
     <string name="onboard_2_key_note">语音转文字要走带语音模型的账号（如智谱 GLM、硅基流动），没配会一直识别失败</string>
     <string name="onboard_3_title">五种输入方案随你换</string>
-    <string name="onboard_3_body">拼音、双拼、五笔、九宫格、手写都在本地出字，按键不上传服务器。长按键盘上的「中/英」键即可换方案。</string>
+    <string name="onboard_3_body">拼音、双拼、五笔、九宫格、手写都在本地出字，按键不上传服务器。长按键盘空格右侧的「中/英」键即可换方案，选「9 键」键盘会一起变成九宫格。</string>
     <string name="onboard_4_title">四步就能上手</string>
     <string name="onboard_4_body">前两步是启用 + 切换，没切换还是原键盘；后两步是填 Key、开权限，不配置模型 API key 也能打字。</string>
     <string name="onboard_step1_title">启用轻语输入法</string>

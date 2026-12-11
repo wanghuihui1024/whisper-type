@@ -310,7 +310,7 @@ class AiImeService : InputMethodService() {
         setupAskPanel(b)
         renderKeyboard()
         updateMode()
-        showPlaceholder(contextPlaceholderHint())
+        showPlaceholder(contextPlaceholderHint(), contextHintAction())
         RimeEngine.prepareAsync(this) { ok ->
             Diag.d("rime prepare done ok=$ok")
             if (ok) flushPendingKeys()
@@ -1967,7 +1967,7 @@ class AiImeService : InputMethodService() {
         }
         val ctx = ScreenContextStore.current
         if (ctx == null && !manual) {
-            showPlaceholder(contextPlaceholderHint())
+            showPlaceholder(contextPlaceholderHint(), contextHintAction())
             return
         }
         val draft = currentInputConnection?.getTextBeforeCursor(120, 0)?.toString()?.trim().orEmpty()
@@ -2109,7 +2109,14 @@ class AiImeService : InputMethodService() {
         }
     }
 
-    private fun showPlaceholder(text: String) {
+    /**
+     * 候选区占位文字。
+     *
+     * @param onClick 非空时在下面补一行可点的「去开启」。原来这里只有一段灰字说明，
+     *                写完「点上方状态栏」就没下文了，用户还是找不到入口；另外说明文字
+     *                会被 2 行截断，带入口的这种放宽到 4 行。
+     */
+    private fun showPlaceholder(text: String, onClick: (() -> Unit)? = null) {
         val b = binding ?: return
         b.suggestList.removeAllViews()
         b.progress.visibility = if (generating) View.VISIBLE else View.GONE
@@ -2118,9 +2125,16 @@ class AiImeService : InputMethodService() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(pal.muted)
             setPadding(dp(4), dp(8), dp(8), dp(8))
-            maxLines = 2
+            maxLines = if (onClick == null) 2 else 4
             ellipsize = TextUtils.TruncateAt.END
         })
+        if (onClick != null) {
+            b.suggestList.addView(panelText(getString(R.string.kb_go_enable), pal.accent, 12f).apply {
+                setPadding(dp(4), 0, dp(8), dp(6))
+                isClickable = true
+                setOnClickListener { onClick() }
+            })
+        }
     }
 
     /**
@@ -3245,7 +3259,7 @@ class AiImeService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
         }
         topRow.addView(
-            panelText("共 ${items.size} 条 · 点击粘贴，长按管理", pal.muted, 11f),
+            panelText(getString(R.string.clip_count_hint, items.size), pal.muted, 11f),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
         topRow.addView(toolButton(getString(R.string.clip_clear_unpinned)) {
@@ -3862,6 +3876,10 @@ class AiImeService : InputMethodService() {
             })
             b.panelContent.addView(row)
         }
+        // 面板里只有方案名，用户不知道「9 键」会连带换布局 —— 说一句，省得以为点错了
+        b.panelContent.addView(panelText(getString(R.string.schema_panel_hint), pal.muted, 11f).apply {
+            setPadding(0, dp(12), 0, dp(4))
+        })
     }
 
     /**
@@ -3952,6 +3970,13 @@ class AiImeService : InputMethodService() {
     private fun contextPlaceholderHint(): String = getString(
         if (accessibilityOn()) R.string.kb_need_context_body else R.string.kb_need_accessibility_body
     )
+
+    /**
+     * 占位提示右侧要不要给「去开启」入口：
+     * 只有无障碍没开时才给 —— 已经开了只是暂时没读到内容，点了也没地方可去。
+     */
+    private fun contextHintAction(): (() -> Unit)? =
+        if (accessibilityOn()) null else ({ openAccessibilitySettings() })
 
     /** 没开无障碍时，点状态栏先去开权限；开了才展开已读内容 */
     private fun openContextOrAccessibility() {
@@ -4137,7 +4162,10 @@ class AiImeService : InputMethodService() {
             return
         }
         b.panelContent.addView(
-            panelText("${ctx.appLabel} · ${ctx.lines.size} 行 · ${ctx.packageName}", pal.muted, 11f)
+            panelText(
+                getString(R.string.kb_context_meta, ctx.appLabel, ctx.lines.size, ctx.packageName),
+                pal.muted, 11f
+            )
                 .apply { setPadding(0, 0, 0, dp(6)) }
         )
         ctx.lines.forEach { line ->
@@ -4174,7 +4202,18 @@ class AiImeService : InputMethodService() {
                     closePanel()
                     updateAccountBar()
                     refreshAccountQuietly()
-                    if (provider.ready && ScreenContextStore.current != null) generate(manual = true) else showPlaceholder(getString(R.string.kb_need_provider))
+                    // 三种情况要说三种话：没填 Key、填了但读不到聊天内容、都就绪。
+                    // 原来一律甩「还没有可用的模型」，模型配好了的人会一头雾水。
+                    when {
+                        !provider.ready -> {
+                            showPlaceholder(getString(R.string.kb_need_provider))
+                            toast(getString(R.string.account_pending_toast, provider.name))
+                        }
+                        ScreenContextStore.current == null -> {
+                            showPlaceholder(contextPlaceholderHint(), contextHintAction())
+                        }
+                        else -> generate(manual = true)
+                    }
                 }
             }
             row.addView(TextView(this).apply {
@@ -4192,7 +4231,7 @@ class AiImeService : InputMethodService() {
             row.addView(TextView(this).apply {
                 text = when {
                     active -> "✓ ${getString(R.string.account_active)}"
-                    !provider.ready -> "待配置"
+                    !provider.ready -> getString(R.string.account_pending)
                     else -> ""
                 }
                 textSize = 11f

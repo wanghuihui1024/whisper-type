@@ -88,8 +88,8 @@ class SettingsActivity : AppCompatActivity() {
             "wubi86" to "五笔字型 86 版，按字形拆字",
             "wubi98" to "五笔字型 98 版，字根做了调整",
             "wubi_pinyin" to "五笔 86 打不出来时按 ` 转拼音",
-            "t9_pinyin" to "9 键：2-9 每格一组字母，候选区显示拼音",
-            "t9_wubi" to "9 键：2-9 对应五笔字母，按数字选字"
+            "t9_pinyin" to "9 键九宫格：2-9 每格一组字母，候选区显示拼音；选中后键盘同步变九宫格",
+            "t9_wubi" to "9 键九宫格：2-9 对应五笔字母，按数字选字；选中后键盘同步变九宫格"
         )
     }
 
@@ -278,9 +278,9 @@ class SettingsActivity : AppCompatActivity() {
         })
         column.addView(TextView(this).apply {
             text = buildString {
-                append(provider.model.ifBlank { "未填模型" })
-                if (!provider.ready) append(" · 待配置")
-                if (provider.builtin) append(" · 内置")
+                append(provider.model.ifBlank { getString(R.string.model_field_unset) })
+                if (!provider.ready) append(" · ").append(getString(R.string.account_pending))
+                if (provider.builtin) append(" · ").append(getString(R.string.model_builtin))
             }
             textSize = 10.5f
             setTextColor(color(if (active) R.color.accent else R.color.muted))
