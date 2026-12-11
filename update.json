@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "1.2.6",
-  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.6/qingyu_type_v1.2.6.apk",
-  "changelog": "1. 修复编码行与删除提示文字被截断\n2. SwapHost 增加兜底，避免切换后偶发空白\n3. 上屏与联想路径细分打点，削减两处性能开销\n4. 候选栏改为 alpha 叠层切换，编码行与候选行两行结构\n5. 候选栏空闲收起改为顶掉状态区，窗口高度全程不变\n6. 修复打字卡顿：候选栏常驻、chip 复用、字体预热",
-  "sha256": "01c2456db19b18ea8be85441d868ddeb6d90fc45902bff6ba4bd072a858249b1",
+  "versionCode": 10,
+  "versionName": "1.2.7",
+  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.7/qingyu_type_v1.2.7.apk",
+  "changelog": "1. 修复「发了新版但老用户收不到更新提示」：更新源改用仓库内静态清单，避开 Gitee 匿名 API 限流（403）\n2. 更新源改为双源：静态清单优先，发行版接口兜底，单一源挂掉不再导致整条更新链路静默失效\n3. 其余同 1.2.6：编码行/删除提示截断修复、候选栏 alpha 叠层切换、打字卡顿优化",
+  "sha256": "9a859fc38242954cdf6d50d24ca1297e3bd172f93d742b383d1166d4cbd407fc",
   "size": 55825723
 }
