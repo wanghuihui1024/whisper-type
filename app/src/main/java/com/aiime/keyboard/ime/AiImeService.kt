@@ -3700,6 +3700,9 @@ class AiImeService : InputMethodService() {
     private var askThinkView: TextView? = null
     private var askBodyView: TextView? = null
 
+    /** 思考区当前是否为展开状态（答完默认收起，避免几千字推理把正文挤到屏幕外） */
+    private var askThinkExpanded = false
+
     /** 当前这次提问的协程；切换思考模式时要先取消旧的 */
     private var askJob: kotlinx.coroutines.Job? = null
 
@@ -3742,6 +3745,7 @@ class AiImeService : InputMethodService() {
             setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
             setLineSpacing(dp(2).toFloat(), 1f)
             visibility = View.GONE
+            setOnClickListener { toggleAskThink() }
         }
         askBodyView = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -3759,15 +3763,20 @@ class AiImeService : InputMethodService() {
         askJob?.cancel()
         askActionRow?.let { (it.parent as? ViewGroup)?.removeView(it) }
         askActionRow = null
-        askThinkView?.visibility = View.GONE
-        askThinkView?.text = ""
+
+        val showThinking = Prefs.askShowThinking
+        // 点下发送就先把思考区亮出来，否则推理模型前两秒静悄悄，用户以为没反应
+        askThinkExpanded = true
+        askThinkView?.tag = null
+        askThinkView?.visibility = if (showThinking) View.VISIBLE else View.GONE
+        askThinkView?.text = if (showThinking) getString(R.string.ask_ai_thinking) else ""
         askBodyView?.text = getString(R.string.ask_ai_connecting)
 
         val ask = question.take(500)
-        val showThinking = Prefs.askShowThinking
         askJob = scope.launch {
             var lastUiAt = 0L
-            val answer = withContext(Dispatchers.IO) {
+            var lastThink = ""
+            val result = withContext(Dispatchers.IO) {
                 runCatching {
                     AiClient.streamChat(
                         provider,
@@ -3777,41 +3786,91 @@ class AiImeService : InputMethodService() {
                         temperature = 0.6,
                         thinking = showThinking
                     ) { think, content ->
-                        // token 级回调太密集，节流到 150ms 一次，避免 UI 抖动
+                        // 思考全文每帧都留底，UI 才节流（150ms 一次，避免抖动）
+                        lastThink = think
                         val now = android.os.SystemClock.uptimeMillis()
                         if (now - lastUiAt >= 150) {
                             lastUiAt = now
                             handler.post { renderAskStream(think, content) }
                         }
                     }
-                }.getOrNull()
+                }
             }
+            val answer = result.getOrNull()
             if (answer.isNullOrBlank()) {
-                askBodyView?.text = getString(R.string.voice_failed)
+                // 失败原因直接摆出来，别都报一句「语音失败」让人无从下手
+                val msg = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.voice_failed)
+                if (lastThink.isNotBlank()) renderAskStreamFinal(lastThink, msg)
+                else askBodyView?.text = msg
                 addAskActionRow(question, null)
                 return@launch
             }
-            renderAskStreamFinal(answer)
+            renderAskStreamFinal(lastThink, answer)
             addAskActionRow(question, answer)
         }
     }
 
-    /** 流式中间态：思考过程只留最后一段，正文全量 */
+    /** 流式中间态：思考过程只留最后一段（推理动辄上千字），正文全量 */
     private fun renderAskStream(think: String, content: String) {
         if (think.isNotBlank()) {
             askThinkView?.visibility = View.VISIBLE
-            val tail = if (think.length > 320) "…" + think.takeLast(320) else think
+            val tail = if (think.length > 700) "…" + think.takeLast(700) else think
             askThinkView?.text = getString(R.string.ask_ai_thinking_label) + "\n" + tail
         }
         if (content.isNotBlank()) {
             askBodyView?.text = content
+            followAskStream(true)
+        } else if (think.isNotBlank()) {
+            // 还在思考：贴住思考区尾部，让滚动的推理文字始终在视野里
+            followAskStream(false)
         }
     }
 
-    /** 收尾：正文定格，思考区收起（避免占地方） */
-    private fun renderAskStreamFinal(answer: String) {
-        askThinkView?.visibility = View.GONE
+    /** 收尾：正文定格；思考区折叠成一行，点击可展开全文 */
+    private fun renderAskStreamFinal(think: String, answer: String) {
+        if (think.isNotBlank()) {
+            askThinkExpanded = false
+            askThinkView?.apply {
+                tag = think.trim()
+                visibility = View.VISIBLE
+                text = getString(R.string.ask_ai_thinking_done) + getString(R.string.ask_ai_thinking_expand)
+            }
+        }
         askBodyView?.text = answer
+        followAskStream(true)
+    }
+
+    /** 思考区的展开 / 收起 */
+    private fun toggleAskThink() {
+        val v = askThinkView ?: return
+        val full = v.tag as? String
+        if (full.isNullOrBlank()) return
+        askThinkExpanded = !askThinkExpanded
+        v.text = getString(R.string.ask_ai_thinking_done) +
+            if (askThinkExpanded) {
+                getString(R.string.ask_ai_thinking_collapse) + "\n" + full
+            } else {
+                getString(R.string.ask_ai_thinking_expand)
+            }
+        followAskStream(askThinkExpanded)
+    }
+
+    /**
+     * 流式内容一直变长，不跟就会停在顶部看半截。
+     * [stickToBottom] = true 贴整页底部（正文阶段），false 贴思考区尾部（思考阶段）。
+     */
+    private fun followAskStream(stickToBottom: Boolean) {
+        val b = binding ?: return
+        b.panelScroll.post {
+            val target = if (stickToBottom) {
+                b.panelContent.height
+            } else {
+                val think = askThinkView ?: return@post
+                think.top + think.height - b.panelScroll.height + dp(56)
+            }
+            b.panelScroll.scrollTo(0, target.coerceAtLeast(0))
+        }
     }
 
     private fun addAskActionRow(question: String, answer: String?) {

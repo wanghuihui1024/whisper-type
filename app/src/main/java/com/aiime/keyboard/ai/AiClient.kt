@@ -66,11 +66,13 @@ object AiClient {
      * 是否是会先输出「思考过程」的推理模型。
      * Qwen3 / GLM-4.5+ / DeepSeek-R1 这类：默认会先吐几百字内心戏再给答案，
      * 实测 Qwen3-8B 从 1.2 秒拖到 22 秒。输入法要的是秒回，必须关掉。
+     *
+     * UI 也要用它判断「这个模型到底有没有思考过程可看」，所以是 public。
      */
-    private fun isThinkingModel(model: String): Boolean {
+    fun isThinkingModel(model: String): Boolean {
         val m = model.lowercase()
         return m.contains("qwen3") || m.contains("glm-4.5") || m.contains("glm-4.6") ||
-            m.contains("deepseek-r1") || m.contains("thinking")
+            m.contains("deepseek-r1") || m.contains("reasoner") || m.contains("thinking")
     }
 
     /** 不同服务商的关思考参数不一样，按 baseUrl 判断 */
@@ -87,10 +89,60 @@ object AiClient {
     }
 
     /**
+     * 开启思考的参数。只有确认支持的服务商才显式传：
+     * 网关五花八门，给不认识的端点塞未知字段可能直接 400，那种情况宁可交给服务端默认。
+     */
+    private fun onThinkingJson(provider: Provider): JSONObject? {
+        val host = provider.baseUrl.lowercase()
+        return when {
+            host.contains("bigmodel") -> JSONObject().put(
+                "thinking", JSONObject().put("type", "enabled")
+            )
+            host.contains("siliconflow") || host.contains("dashscope") ->
+                JSONObject().put("enable_thinking", true)
+            // DeepSeek 官方 reasoner、vLLM / Ollama 等默认就吐 reasoning_content，不用传
+            else -> null
+        }
+    }
+
+    /** 非推理模型走「先想后答」时的格式要求，只加一次请求，不额外发第二次 */
+    private const val INLINE_THINK_RULE =
+        "输出格式要求：先在「思考：」后面用一到两句话写出你的解题思路（不超过 60 字，不要复述问题），" +
+            "然后另起一行，用「答案：」引出给用户的最终回答。"
+
+    /**
+     * 从「先想后答」的输出里拆出（思考, 正文）。
+     * 流式帧可能把分隔符拆开，所以只在累积后的完整文本上判断。
+     */
+    private fun splitInlineThink(raw: String): Pair<String, String> {
+        for (sep in arrayOf("答案：", "答案:")) {
+            val i = raw.indexOf(sep)
+            if (i >= 0) {
+                var head = raw.substring(0, i).trim()
+                for (p in arrayOf("思考：", "思考:", "思路：", "思路:", "思考过程：")) {
+                    head = head.removePrefix(p).trim()
+                }
+                return head to raw.substring(i + sep.length).trimStart()
+            }
+        }
+        // 兜底：模型没按格式给「答案：」，那整段就是正文，顺手去掉残留的前缀
+        var body = raw
+        for (p in arrayOf("思考：", "思考:", "思路：", "思路:", "思考过程：")) {
+            if (body.startsWith(p)) body = body.removePrefix(p).trimStart()
+        }
+        return "" to body
+    }
+
+    /**
      * 流式对话：边收边回调，让用户看到「正在写」而不是干等。
      *
-     * @param thinking true 时保留模型思考模式（会先吐 reasoning_content，慢但过程可见）；
-     *                 false 时对推理模型关闭思考，直接出正文
+     * 思考过程有两条路，对外都是同一个 (思考, 正文) 回调：
+     * - 推理模型（qwen3 / glm-4.5 / r1…）：thinking=true 时保留服务端推来的 reasoning_content；
+     * - 普通模型（glm-4-flash、deepseek-chat 这类根本没有内心戏）：thinking=true 时改用
+     *   「先想后答」提示词，一次请求里让模型先写思路再写答案，本地按「答案：」切开。
+     *   所以任何模型点开开关都能看到思考区，而不是一片空白。
+     *
+     * @param thinking true 时展示思考过程；false 时推理模型关闭思考，直接出正文
      * @param onDelta  (思考全文, 正文全文)，在 IO 线程回调，调用方自行切主线程
      * @return 最终正文
      */
@@ -103,23 +155,26 @@ object AiClient {
         thinking: Boolean = false,
         onDelta: (thinkingSoFar: String, contentSoFar: String) -> Unit
     ): String {
+        val nativeThink = isThinkingModel(provider.model)
+        val inlineThink = thinking && !nativeThink
+        val sys = if (inlineThink) "$system\n\n$INLINE_THINK_RULE" else system
+        val limit = if (inlineThink) maxTokens + 200 else maxTokens
         val body = JSONObject().apply {
             put("model", provider.model)
             put("messages", JSONArray().apply {
-                put(JSONObject().put("role", "system").put("content", system))
+                put(JSONObject().put("role", "system").put("content", sys))
                 put(JSONObject().put("role", "user").put("content", user))
             })
             put("temperature", temperature)
-            put("max_tokens", maxTokens)
+            put("max_tokens", limit)
             put("stream", true)
-            if (!thinking && isThinkingModel(provider.model)) {
-                noThinkingJson(provider).let { extra ->
-                    extra.keys().forEach { k -> put(k, extra.get(k)) }
-                }
+            if (nativeThink) {
+                val extra = if (thinking) onThinkingJson(provider) else noThinkingJson(provider)
+                extra?.let { e -> e.keys().forEach { k -> put(k, e.get(k)) } }
             }
         }
         val url = provider.baseUrl.trimEnd('/') + "/chat/completions"
-        Diag.d("chat stream: model=${provider.model} thinking=$thinking")
+        Diag.d("chat stream: model=${provider.model} thinking=$thinking native=$nativeThink inline=$inlineThink")
         val conn = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (e: Exception) {
@@ -156,7 +211,10 @@ object AiClient {
                     val delta = json.optJSONArray("choices")
                         ?.optJSONObject(0)
                         ?.optJSONObject("delta") ?: continue
-                    val r = delta.optString("reasoning_content")
+                    val r = delta.optString("reasoning_content").ifEmpty {
+                        // OpenRouter / 部分中转用 reasoning 而不是 reasoning_content
+                        delta.optString("reasoning")
+                    }
                     val c = delta.optString("content")
                     var changed = false
                     if (r.isNotEmpty()) {
@@ -167,10 +225,21 @@ object AiClient {
                         content.append(c)
                         changed = true
                     }
-                    if (changed) onDelta(think.toString(), content.toString())
+                    if (changed) {
+                        if (inlineThink) {
+                            val (t, b) = splitInlineThink(content.toString())
+                            onDelta(t, b)
+                        } else {
+                            onDelta(think.toString(), content.toString())
+                        }
+                    }
                 }
             }
-            val answer = content.toString().trim()
+            val answer = if (inlineThink) {
+                splitInlineThink(content.toString()).second
+            } else {
+                content.toString()
+            }.trim()
             if (answer.isBlank()) throw AiException("模型返回为空")
             UsageStats.record(provider.id)
             return answer
