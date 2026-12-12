@@ -20,12 +20,56 @@ object ScreenContextStore {
     var current: ScreenContext? = null
         private set
 
+    /**
+     * 最近一次「扫了但一个字都没拿到」的应用名。
+     *
+     * 微信 8.0.52 起对第三方无障碍服务隐藏节点树：root 有包名、子节点全空，
+     * 这不是权限没开，也不是还没扫到。状态栏必须能把这个和「正在等」区分开，
+     * 否则会一直停在「读聊天内容后自动生成回复」这种假承诺上。
+     */
+    @Volatile
+    var lastEmptyLabel: String? = null
+        private set
+
+    @Volatile
+    var lastEmptyPackage: String? = null
+        private set
+
     var listener: ((ScreenContext?) -> Unit)? = null
 
+    /** 只用来刷新状态栏文案，不触发自动生成（避免拿上一条旧上下文去请求） */
+    var statusListener: (() -> Unit)? = null
+
     fun update(ctx: ScreenContext?) {
+        if (ctx != null) {
+            lastEmptyLabel = null
+            lastEmptyPackage = null
+        }
         current = ctx
         listener?.invoke(ctx)
     }
 
-    fun clear() = update(null)
+    fun noteEmpty(pkg: String, label: String) {
+        // 换了应用又读不到内容：上一条别的应用的文字已经没有意义，清掉，
+        // 否则状态栏会拿着 QQ 的最后一句冒充微信的内容。
+        val stale = current != null && current?.packageName != pkg
+        if (stale) {
+            current = null
+            listener?.invoke(null)
+        }
+        if (lastEmptyPackage == pkg && lastEmptyLabel == label) {
+            statusListener?.invoke()
+            return
+        }
+        lastEmptyPackage = pkg
+        lastEmptyLabel = label
+        statusListener?.invoke()
+    }
+
+    fun clear() {
+        current = null
+        lastEmptyLabel = null
+        lastEmptyPackage = null
+        listener?.invoke(null)
+    }
 }

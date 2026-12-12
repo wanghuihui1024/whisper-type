@@ -49,6 +49,7 @@ const val SETTINGS_ANCHOR_AI = "ai"
 const val SETTINGS_ANCHOR_MODEL = "model"
 const val SETTINGS_ANCHOR_VOICE = "voice"
 const val SETTINGS_ANCHOR_HW = "handwriting"
+const val SETTINGS_ANCHOR_CONTEXT = "context"
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -137,6 +138,7 @@ class SettingsActivity : AppCompatActivity() {
             SETTINGS_ANCHOR_MODEL -> scrollToSection(binding.sectionModel, binding.modelCard)
             SETTINGS_ANCHOR_VOICE -> scrollToSection(binding.sectionVoice, binding.voiceCard)
             SETTINGS_ANCHOR_HW -> scrollToSection(binding.sectionHandwriting, binding.hwCard)
+            SETTINGS_ANCHOR_CONTEXT -> scrollToSection(binding.sectionContext, binding.ctxCard)
             else -> Unit
         }
     }

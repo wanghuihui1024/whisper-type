@@ -169,7 +169,7 @@
     <!-- 状态栏：无障碍已启用，但还没读到界面文字 -->
     <string name="kb_need_accessibility">暂未读取到聊天内容，请稍后重试</string>
     <!-- 候选区占位：无障碍已开的解释 -->
-    <string name="kb_need_context_body">输入法会读取当前界面的对话文字，据此生成回复建议。切到微信、QQ 等聊天页即可生效。</string>
+    <string name="kb_need_context_body">输入法会读取当前界面的对话文字，据此生成回复建议。切到 QQ 等聊天页即可生效；微信会把界面文字对读屏隐藏，读不到。</string>
     <!-- 候选区占位：无障碍没开时的解释 -->
     <string name="kb_need_accessibility_body">无障碍服务没开启，输入法读不到聊天内容。打开系统里「轻语输入法」那条开关，返回就能用。不开启也能正常打字，只是没有 AI 回复建议。</string>
     <string name="kb_go_enable">去开启无障碍 ›</string>
@@ -178,6 +178,15 @@
     <string name="kb_context_note">以下内容来自无障碍服务，仅保存在内存中；点击「生成回复」时会上传给你配置的 AI 服务。</string>
     <string name="kb_context_empty">暂无内容</string>
     <string name="kb_context_idle">还没读到内容，切到聊天界面后会自动读取</string>
+    <!-- 状态栏：应用把节点树对读屏隐藏了（微信 8.0.52+ 就这样），再说「读聊天内容后自动生成」就是骗人 -->
+    <string name="ctx_blocked">「%1$s」没开放读屏，读不到内容 · 点此查看</string>
+    <!-- 状态栏：用户自己把「允许读取屏幕内容」关了 -->
+    <string name="ctx_capture_off">已关闭「允许读取屏幕内容」 · 点此开启</string>
+    <!-- 上下文面板：应用屏蔽读屏的解释 -->
+    <string name="kb_context_blocked">「%1$s」没有把界面文字开放给无障碍服务，输入法一个字都拿不到。微信 8.0.52 之后一直是这个状态，不是权限没开、也不是还没扫到。要么换 QQ 之类的聊天软件，要么把对方的话手动打进输入框，再点「生成回复」。</string>
+    <!-- 上下文面板：读取开关关着 -->
+    <string name="kb_context_capture_off">「允许读取屏幕内容」关着，输入法不会读任何界面文字。点这里去打开。</string>
+    <string name="kb_context_blocked_toast">「%1$s」没开放读屏，只能按输入框里的文字生成</string>
     <string name="kb_context_meta">%1$s · %2$d 行 · %3$s</string>
     <string name="kb_context_no_acc">无障碍服务未开启，读不到屏幕内容。点这里去开启 ›</string>
     <string name="kb_settings">设置</string>

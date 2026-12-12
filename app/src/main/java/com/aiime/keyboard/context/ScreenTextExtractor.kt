@@ -181,6 +181,9 @@ object ScreenTextExtractor {
         return result
     }
 
+    /** 状态栏要用应用名说清楚「哪个应用读不到」，所以对外开放 */
+    fun appLabel(context: Context, pkg: String): String = label(context, pkg)
+
     private fun label(context: Context, pkg: String): String {
         labelCache[pkg]?.let { return it }
         val name = runCatching {

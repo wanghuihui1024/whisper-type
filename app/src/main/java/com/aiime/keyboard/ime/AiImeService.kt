@@ -42,6 +42,7 @@ import com.aiime.keyboard.ImagePickActivity
 import com.aiime.keyboard.MainActivity
 import com.aiime.keyboard.Perf
 import com.aiime.keyboard.SETTINGS_ANCHOR_AI
+import com.aiime.keyboard.SETTINGS_ANCHOR_CONTEXT
 import com.aiime.keyboard.SETTINGS_ANCHOR_HW
 import com.aiime.keyboard.SETTINGS_ANCHOR_MODEL
 import com.aiime.keyboard.SETTINGS_ANCHOR_VOICE
@@ -534,10 +535,22 @@ class AiImeService : InputMethodService() {
         applyLayoutSchema()
         RimeEngine.prepareAsync(this) { ok -> if (ok) flushPendingKeys(); refreshCandidates() }
         ScreenContextStore.listener = { ctx -> onContextChanged(ctx) }
+        ScreenContextStore.statusListener = {
+            updateContextBar()
+            // 建议模式下占位文案也是「读屏状态」的一部分，扫描结果变了要跟着换
+            if (!keyboardVisible && !generating) {
+                showPlaceholder(contextPlaceholderHint(), contextHintAction())
+            }
+        }
         semiSlotActive = false
         renderKeyboard()
         updateMode()
         updateContextBar()
+        // 键盘刚弹出时无障碍事件多半已经发完了（切聊天页、点输入框都在键盘可见之前），
+        // 不主动扫就只能等用户下一次打字，状态栏会一直挂着提示语。这里补两次：
+        // 一次抢速度，一次等窗口/列表稳下来。
+        ScreenReaderService.requestScan(180)
+        ScreenReaderService.requestScan(650)
         // 每次新会话从「AI 模型」这一帧起轮，用户先看到最常用的那个
         modelFrame = 0
         updateAccountBar()
@@ -571,6 +584,7 @@ class AiImeService : InputMethodService() {
         lastCommittedWord = null
         spaceBeforeNext = false
         ScreenContextStore.listener = null
+        ScreenContextStore.statusListener = null
         handler.removeCallbacksAndMessages(null)
         pendingKeys.setLength(0)
         RimeEngine.clearComposition()
@@ -593,6 +607,7 @@ class AiImeService : InputMethodService() {
         handler.removeCallbacksAndMessages(null)
         isVisible = false
         ScreenContextStore.listener = null
+        ScreenContextStore.statusListener = null
         SkinManager.removeListener(skinListener)
         super.onDestroy()
     }
@@ -2222,7 +2237,11 @@ class AiImeService : InputMethodService() {
                 return
             }
             if (ScreenContextStore.current == null) {
-                toast(getString(R.string.kb_need_context))
+                val blocked = ScreenContextStore.lastEmptyLabel
+                toast(
+                    if (blocked != null) getString(R.string.kb_context_blocked_toast, blocked)
+                    else getString(R.string.kb_need_context)
+                )
             }
         }
         val ctx = ScreenContextStore.current
@@ -4992,9 +5011,14 @@ class AiImeService : InputMethodService() {
     )
 
     /** 候选区占位：给完整解释 */
-    private fun contextPlaceholderHint(): String = getString(
-        if (accessibilityOn()) R.string.kb_need_context_body else R.string.kb_need_accessibility_body
-    )
+    private fun contextPlaceholderHint(): String {
+        // 应用屏蔽了读屏（微信 8.0.52+）：占位也不能再写「切到聊天页即可生效」这种空话
+        val blocked = ScreenContextStore.lastEmptyLabel
+        if (blocked != null && accessibilityOn()) return getString(R.string.kb_context_blocked, blocked)
+        return getString(
+            if (accessibilityOn()) R.string.kb_need_context_body else R.string.kb_need_accessibility_body
+        )
+    }
 
     /**
      * 占位提示右侧要不要给「去开启」入口：
@@ -5005,7 +5029,16 @@ class AiImeService : InputMethodService() {
 
     /** 没开无障碍时，点状态栏先去开权限；开了才展开已读内容 */
     private fun openContextOrAccessibility() {
-        if (!accessibilityOn() && ScreenContextStore.current == null) openAccessibilitySettings() else showContextPanel()
+        if (!accessibilityOn() && ScreenContextStore.current == null) {
+            openAccessibilitySettings()
+            return
+        }
+        // 读取开关被关掉时，点一下直接去「上下文」分区把它打开，别只干等
+        if (!Prefs.captureEnabled) {
+            openSettings(scrollTo = SETTINGS_ANCHOR_CONTEXT)
+            return
+        }
+        showContextPanel()
     }
 
     private fun updateContextBar() {
@@ -5016,14 +5049,27 @@ class AiImeService : InputMethodService() {
             b.ctxDot.setBackgroundResource(R.drawable.bg_dot_off)
             return
         }
-        b.ctxDot.setBackgroundResource(R.drawable.bg_dot)
-        val ctx = ScreenContextStore.current
-        b.ctxText.text = when {
-            ctx == null -> contextBarHint()
-            ctx.lines.isEmpty() -> ctx.appLabel
-            // 整条交给 TextView：最多三行，放不下的由 ellipsize 显示省略号（不在这里硬截字）
-            else -> "${ctx.appLabel} · ${ctx.lastLine}"
+        // 用户自己关了「允许读取屏幕内容」：前台是什么都读不到，先说清是这个原因
+        if (!Prefs.captureEnabled) {
+            b.ctxText.text = getString(R.string.ctx_capture_off)
+            b.ctxDot.setBackgroundResource(R.drawable.bg_dot_off)
+            return
         }
+        val ctx = ScreenContextStore.current
+        if (ctx == null) {
+            // 扫过了但一个字都没拿到：目标应用把节点树藏了（微信 8.0.52 起）。
+            // 这时还显示「读聊天内容后自动生成回复」就是假承诺，直说读不到。
+            val blocked = ScreenContextStore.lastEmptyLabel
+            b.ctxText.text =
+                if (blocked != null) getString(R.string.ctx_blocked, blocked) else contextBarHint()
+            b.ctxDot.setBackgroundResource(
+                if (blocked != null) R.drawable.bg_dot_off else R.drawable.bg_dot
+            )
+            return
+        }
+        b.ctxDot.setBackgroundResource(R.drawable.bg_dot)
+        // 整条交给 TextView：最多三行，放不下的由 ellipsize 显示省略号（不在这里硬截字）
+        b.ctxText.text = if (ctx.lines.isEmpty()) ctx.appLabel else "${ctx.appLabel} · ${ctx.lastLine}"
     }
 
     /** 状态栏第二行的一帧：前缀（淡化） + 正文 + 是否已配置好 */
@@ -5208,15 +5254,27 @@ class AiImeService : InputMethodService() {
         val ctx = ScreenContextStore.current
         openPanel(b, getString(R.string.kb_context_title))
         if (ctx == null) {
-            if (!accessibilityOn()) {
-                b.panelContent.addView(
+            val blocked = ScreenContextStore.lastEmptyLabel
+            when {
+                !accessibilityOn() -> b.panelContent.addView(
                     panelText(getString(R.string.kb_context_no_acc), pal.accent, 12.5f).apply {
                         setPadding(0, dp(4), 0, dp(8))
                         setOnClickListener { openAccessibilitySettings() }
                     }
                 )
-            } else {
-                b.panelContent.addView(panelText(getString(R.string.kb_context_idle), pal.muted, 12f))
+                !Prefs.captureEnabled -> b.panelContent.addView(
+                    panelText(getString(R.string.kb_context_capture_off), pal.accent, 12.5f).apply {
+                        setPadding(0, dp(4), 0, dp(8))
+                        setOnClickListener { openSettings(scrollTo = SETTINGS_ANCHOR_CONTEXT) }
+                    }
+                )
+                // 应用屏蔽了读屏：说清原因和退路，别让用户以为是「还没读到」
+                blocked != null -> b.panelContent.addView(
+                    panelText(getString(R.string.kb_context_blocked, blocked), pal.onSurface, 12.5f)
+                )
+                else -> b.panelContent.addView(
+                    panelText(getString(R.string.kb_context_idle), pal.muted, 12f)
+                )
             }
             b.panelContent.addView(
                 panelText(getString(R.string.kb_context_note), pal.muted, 11f)

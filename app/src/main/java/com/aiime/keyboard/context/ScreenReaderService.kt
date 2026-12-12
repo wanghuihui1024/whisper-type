@@ -51,9 +51,18 @@ class ScreenReaderService : AccessibilityService() {
 
     private fun scan() {
         if (!AiImeService.isVisible) return
+        if (!Prefs.captureEnabled) return
         val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
-        val ctx = runCatching { ScreenTextExtractor.extract(this, root) }.getOrNull() ?: return
-        if (ctx.packageName == packageName) return
+        val pkg = root.packageName?.toString().orEmpty()
+        if (pkg.isEmpty() || pkg == packageName) return
+        val ctx = runCatching { ScreenTextExtractor.extract(this, root) }.getOrNull()
+        if (ctx == null) {
+            // 节点树被目标应用藏起来了（微信 8.0.52+ 就是空的），或这一页确实没有文字。
+            // 记下来，状态栏才能说「读不到」而不是一直等下去。
+            Diag.d("scan empty pkg=$pkg children=${root.childCount} cls=${root.className}")
+            ScreenContextStore.noteEmpty(pkg, ScreenTextExtractor.appLabel(this, pkg))
+            return
+        }
         Diag.d("capture ${ctx.appLabel}(${ctx.packageName}) lines=${ctx.lines.size} chat=${ctx.isChat}")
         Diag.d("  tail: " + ctx.lines.takeLast(5).joinToString(" / "))
         ScreenContextStore.update(ctx)
@@ -68,6 +77,18 @@ class ScreenReaderService : AccessibilityService() {
             private set
 
         fun isConnected(): Boolean = instance != null
+
+        /**
+         * 主动扫一次当前界面。
+         *
+         * 只靠无障碍事件会有空窗：切进聊天页、键盘弹出，这些事件多半在
+         * [AiImeService.isVisible] 变 true 之前就发完了，之后用户不输入就不再有事可等，
+         * 于是状态栏永远停在提示语上。键盘弹出时自己补扫一次才是确定的。
+         */
+        fun requestScan(delayMs: Long = 0L) {
+            val svc = instance ?: return
+            svc.handler.postDelayed({ svc.scan() }, delayMs)
+        }
 
         fun isEnabled(context: Context): Boolean {
             val expected = ComponentName(context, ScreenReaderService::class.java)
