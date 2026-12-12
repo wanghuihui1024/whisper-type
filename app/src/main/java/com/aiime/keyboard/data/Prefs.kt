@@ -331,6 +331,11 @@ object Prefs {
         get() = sp.getInt("key_sound_volume", 60).coerceIn(0, 100)
         set(v) = sp.edit().putInt("key_sound_volume", v.coerceIn(0, 100)).apply()
 
+    /** 按键音色 id，见 KeySounds.ALL。默认沿用原来的轻脆「嗒」声，老用户无感升级。 */
+    var keySoundStyle: String
+        get() = sp.getString("key_sound_style", "default") ?: "default"
+        set(v) = sp.edit().putString("key_sound_style", v).apply()
+
     /** 按键震动开关。 */
     var keyHapticEnabled: Boolean
         get() = sp.getBoolean("key_haptic_enabled", true)

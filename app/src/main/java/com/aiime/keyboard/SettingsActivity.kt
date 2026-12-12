@@ -31,6 +31,7 @@ import com.aiime.keyboard.theme.SkinDrawables
 import com.aiime.keyboard.theme.Skins
 import com.aiime.keyboard.ui.FormUi
 import com.aiime.keyboard.ui.KeyFeedback
+import com.aiime.keyboard.ui.KeySounds
 import com.aiime.keyboard.ui.UpdatePrompt
 import com.aiime.keyboard.ui.WebLink
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -103,6 +104,9 @@ class SettingsActivity : AppCompatActivity() {
 
     /** 展开的输入方案分组；默认只展开当前方案所在组 */
     private val expandedGroups = mutableSetOf<String>()
+
+    /** 音色列表默认收起，避免把「按键反馈」卡片撑得太长 */
+    private var soundExpanded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -534,6 +538,41 @@ class SettingsActivity : AppCompatActivity() {
                 if (v > 0) KeyFeedback.playSound(this)
             }
         )
+        // 音色列表：默认收起，点开才铺 7 行；选中即试听，关着按键音也能听
+        c.addView(FormUi.divider(this))
+        val currentSound = KeySounds.find(Prefs.keySoundStyle)
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.pref_key_style),
+                getString(R.string.pref_key_style_current, getString(currentSound.labelRes))
+            ) {
+                soundExpanded = !soundExpanded
+                renderFeedback()
+            }
+        )
+        if (soundExpanded) {
+            c.addView(
+                FormUi.label(this, getString(R.string.pref_key_style_hint), 11f, R.color.muted).apply {
+                    setPadding(dp(16), 0, dp(16), dp(6))
+                }
+            )
+            KeySounds.ALL.forEach { sound ->
+                c.addView(FormUi.divider(this))
+                c.addView(
+                    FormUi.choiceRow(
+                        this,
+                        getString(sound.labelRes),
+                        getString(sound.subRes),
+                        sound.id == currentSound.id
+                    ) {
+                        Prefs.keySoundStyle = sound.id
+                        KeyFeedback.preview(this, sound.id)
+                        renderFeedback()
+                    }
+                )
+            }
+        }
         c.addView(FormUi.divider(this))
         c.addView(
             FormUi.switchRow(
