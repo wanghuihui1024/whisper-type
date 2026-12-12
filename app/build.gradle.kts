@@ -126,4 +126,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // 截图 OCR 兜底：微信 8.0.52+ 不给无障碍节点树，只能自己截图认字。
+    // 中文识别用 bundled 版模型（离线、不走 Play 服务、无网络请求），代价是包体约 +20MB。
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
 }

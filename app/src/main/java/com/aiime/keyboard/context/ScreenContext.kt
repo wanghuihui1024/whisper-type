@@ -35,6 +35,17 @@ object ScreenContextStore {
     var lastEmptyPackage: String? = null
         private set
 
+    /**
+     * 键盘顶端在屏幕上的 y 坐标，由输入法弹出时写入。
+     * 截图 OCR 只认这条线以上的内容 —— 键盘、候选栏、各类面板自己的字都不是聊天内容。
+     */
+    @Volatile
+    var keyboardTopY: Int = 0
+
+    /** 输入框里已有的文字，由输入法在弹出/选区变化时写入，供 OCR 剔掉「自己要说的话」 */
+    @Volatile
+    var draftHint: String = ""
+
     var listener: ((ScreenContext?) -> Unit)? = null
 
     /** 只用来刷新状态栏文案，不触发自动生成（避免拿上一条旧上下文去请求） */

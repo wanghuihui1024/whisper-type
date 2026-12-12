@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -24,6 +25,9 @@ class ScreenReaderService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        // takeScreenshot() 依赖系统给无障碍服务的截图能力，SDK 里没有可写的公开 flag，
+        // 权限由系统按服务连接状态直接放行；这里只记一条日志，失败时从 errCode 反查。
+        Diag.d("a11y connected sdk=${Build.VERSION.SDK_INT}")
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -60,12 +64,35 @@ class ScreenReaderService : AccessibilityService() {
             // 节点树被目标应用藏起来了（微信 8.0.52+ 就是空的），或这一页确实没有文字。
             // 记下来，状态栏才能说「读不到」而不是一直等下去。
             Diag.d("scan empty pkg=$pkg children=${root.childCount} cls=${root.className}")
-            ScreenContextStore.noteEmpty(pkg, ScreenTextExtractor.appLabel(this, pkg))
+            val label = ScreenTextExtractor.appLabel(this, pkg)
+            ScreenContextStore.noteEmpty(pkg, label)
+            // 读屏拿不到就换条路：截图 + 本地 OCR（离线，不联网）
+            ocrFallback(pkg, label)
             return
         }
         Diag.d("capture ${ctx.appLabel}(${ctx.packageName}) lines=${ctx.lines.size} chat=${ctx.isChat}")
         Diag.d("  tail: " + ctx.lines.takeLast(5).joinToString(" / "))
         ScreenContextStore.update(ctx)
+    }
+
+    /**
+     * 读屏拿不到文字时的第二条路：截当前屏，在本地认字。
+     * 只在真的读不到时才走，正常应用（QQ、设置页）不截图。
+     */
+    private fun ocrFallback(pkg: String, label: String) {
+        // 面板（工具/上下文/账号/问 AI）画在输入法窗口里，截图会把面板自己的字当成聊天内容
+        if (AiImeService.overlayOpen) return
+        ScreenOcr.capture(this, pkg) { lines ->
+            if (lines.isEmpty()) return@capture
+            ScreenContextStore.update(
+                ScreenContext(
+                    packageName = pkg,
+                    appLabel = label,
+                    lines = lines,
+                    isChat = lines.size >= 2
+                )
+            )
+        }
     }
 
     companion object {

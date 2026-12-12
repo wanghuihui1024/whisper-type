@@ -118,6 +118,15 @@ class AiImeService : InputMethodService() {
         var isVisible: Boolean = false
             private set
 
+        /** 输入法里开着面板（工具/上下文/账号/问 AI）：截图 OCR 要避开，别把面板的字当成聊天内容 */
+        @Volatile
+        var overlayOpen: Boolean = false
+            private set
+
+        fun markOverlay(open: Boolean) {
+            overlayOpen = open
+        }
+
         /** 状态栏模型行每帧停留时长：短于 3 秒读者跟不上，长于 5 秒轮一圈要等太久 */
         private const val MODEL_FRAME_MS = 3500L
 
@@ -551,6 +560,20 @@ class AiImeService : InputMethodService() {
         // 一次抢速度，一次等窗口/列表稳下来。
         ScreenReaderService.requestScan(180)
         ScreenReaderService.requestScan(650)
+        // 新会话进来时面板必定是关着的；截图 OCR 靠这个标记避开面板自己的字
+        markOverlay(false)
+        // 截图 OCR 只认「键盘顶端以上」的区域，窗口量出位置后再把这根线告诉读屏服务
+        binding?.root?.post {
+            val loc = IntArray(2)
+            if (runCatching { binding?.root?.getLocationOnScreen(loc) }.isSuccess && loc[1] > 0) {
+                ScreenContextStore.keyboardTopY = loc[1]
+                Diag.d("keyboardTopY=${loc[1]}")
+            }
+            // 截图 OCR 会把输入框里已有的字一起认出来，那是「我要发的内容」不是聊天上下文
+            ScreenContextStore.draftHint =
+                runCatching { currentInputConnection?.getTextBeforeCursor(600, 0)?.toString() }
+                    .getOrNull().orEmpty()
+        }
         // 每次新会话从「AI 模型」这一帧起轮，用户先看到最常用的那个
         modelFrame = 0
         updateAccountBar()
@@ -578,6 +601,9 @@ class AiImeService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         isVisible = false
+        markOverlay(false)
+        ScreenContextStore.keyboardTopY = 0
+        ScreenContextStore.draftHint = ""
         // 离开输入框（例如退出聊天页）后联想必须失效，
         // 否则下次进来会看到上一条消息末尾词的下文联想
         predictList = emptyList()
@@ -5409,6 +5435,7 @@ class AiImeService : InputMethodService() {
         }
         b.panelScroll.isFillViewport = !fitContent
         b.panel.visibility = View.VISIBLE
+        markOverlay(true)
     }
 
     private fun closePanel() {
@@ -5428,6 +5455,7 @@ class AiImeService : InputMethodService() {
             b.panelScroll.layoutParams = lp
         }
         b.panelScroll.isFillViewport = false
+        markOverlay(false)
     }
 
     private fun panelText(text: String, color: Int, size: Float): TextView = TextView(this).apply {

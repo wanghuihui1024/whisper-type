@@ -14,7 +14,10 @@ import com.aiime.keyboard.Diag
 object ScreenTextExtractor {
 
     private val timePattern = Regex("^\\d{1,2}:\\d{2}(:\\d{2})?$")
-    private val shortDatePattern = Regex("^(昨天|前天|星期[一二三四五六日天]|周一|周二|周三|周四|周五|周六|周日)(\\s.*)?$")
+    /** 短日期：#昨天/#前天/#周三/#周五一类，允许紧跟时间（OCR 常把「周三18:30」挤成一行） */
+    private val shortDatePattern = Regex(
+        "^(昨天|前天|今天|星期[一二三四五六日天]|周[一二三四五六日天])(\\s*\\d{1,2}:\\d{2}(:\\d{2})?)?$"
+    )
     /** 文件/图片大小：67.2 MB、1.5GB、512 KB —— 这类是附件元信息，不是聊天内容 */
     private val fileSizePattern = Regex(
         "^\\d+(\\.\\d+)?\\s*(B|K|KB|M|MB|G|GB|T|TB)$",
@@ -30,13 +33,18 @@ object ScreenTextExtractor {
     private val relativeDatePattern = Regex("^(昨天|前天|今天|上午|下午|晚上)\\s*\\d{1,2}:\\d{2}.*$")
     /** 纯数字变体：67.2、1,234、99.5%、+86 138… 之外的各种数量值 */
     private val numberLikePattern = Regex("^[\\d.,%:：\\s+\\-]+$")
+    /** 网速/流量条：0.51 KB/S、128 KB/s —— 状态栏里 OCR 出来的残字 */
+    private val ratePattern = Regex("^\\d+(\\.\\d+)?\\s*[KMG]?B(/S)?$", RegexOption.IGNORE_CASE)
     private val noise = setOf(
         "发送", "按住说话", "按住 说话", "表情", "更多", "返回", "取消", "确定", "完成", "搜索",
         "微信", "通讯录", "发现", "我", "消息", "朋友圈", "视频号", "小程序", "扫一扫", "听筒模式",
         "语音输入", "键盘", "切换键盘", "收起键盘", "相册", "拍摄", "位置", "红包", "转账",
         "语音通话", "视频通话", "音视频通话", "消息免打扰", "置顶聊天", "复制", "转发", "删除",
         "撤回", "收藏", "翻译", "搜一搜", "引用", "提醒", "编辑", "全选", "粘贴", "清空",
-        "以上是新消息", "以下为新消息", "对方正在输入", "查看更多消息", "加载中"
+        "以上是新消息", "以下为新消息", "对方正在输入", "查看更多消息", "加载中",
+        // 截图 OCR 会把输入条、按钮上的字一起认出来，这些也是噪声
+        "转文字", "按住转文字", "按住 转文字", "长按", "语音", "已读", "未读", "消息",
+        "复制", "引用", "撤回", "更多"
     )
     private val listClasses = listOf("RecyclerView", "ListView", "ScrollView")
     private val labelCache = HashMap<String, String>()
@@ -149,17 +157,21 @@ object ScreenTextExtractor {
     private fun clean(lines: List<String>): List<String> {
         val out = ArrayList<String>(lines.size)
         for (raw in lines) {
-            val line = raw.trim().replace(Regex("\\s+"), " ")
+            // OCR 常在行首带一个信号/图标残字（|、·、•、/），先剔掉再判定
+            val line = raw.trim().replace(Regex("\\s+"), " ").trim { it in "|·•/\\-=~_" }
             if (line.isEmpty() || line.length > 200) continue
             if (line in noise) continue
-            if (timePattern.matches(line)) continue
-            if (shortDatePattern.matches(line)) continue
-            if (fileSizePattern.matches(line)) continue
-            if (datePattern.matches(line)) continue
-            if (monthDayPattern.matches(line)) continue
-            if (relativeDatePattern.matches(line)) continue
-            if (numberLikePattern.matches(line)) continue
-            if (line.matches(Regex("^\\d+$"))) continue
+            // 时间/日期判定用去掉空格的版本：OCR 会把「11月30 日 10:41」「周三 18:30」拆出空格
+            val compact = line.replace(" ", "")
+            if (timePattern.matches(compact)) continue
+            if (shortDatePattern.matches(compact)) continue
+            if (fileSizePattern.matches(compact)) continue
+            if (ratePattern.matches(compact)) continue
+            if (datePattern.matches(compact)) continue
+            if (monthDayPattern.matches(compact)) continue
+            if (relativeDatePattern.matches(compact)) continue
+            if (numberLikePattern.matches(compact)) continue
+            if (compact.matches(Regex("^\\d+$"))) continue
             if (line.matches(Regex("^[+\\-*/=,.!?…、。！？，]+$"))) continue
             // 「乌昂王头像」这类是 ImageView 的 contentDescription，不是对话内容
             if (line.endsWith("头像")) continue
@@ -179,6 +191,24 @@ object ScreenTextExtractor {
             total += line.length
         }
         return result
+    }
+
+    /**
+     * OCR 出来的行：只清洗 + 截断，不找容器（截图上没有控件层级可用）。
+     *
+     * @param draft 输入框里已经存在的文字：OCR 会把它一起认出来，而这些字本来就是
+     *              「我要发的内容」，当成聊天上下文会污染生成，所以整行剔掉。
+     */
+    fun cleanOcrLines(raw: List<String>, draft: String = ""): List<String> {
+        // 比对草稿时忽略标点和空白：OCR 的逗号/冒号经常认错，逐字比对会全部漏掉
+        val draftNorm = draft.filter { it.isLetterOrDigit() }
+        val lines = clean(raw).filterNot { line ->
+            val norm = line.filter { it.isLetterOrDigit() }
+            draftNorm.isNotEmpty() && norm.length >= 4 && draftNorm.contains(norm)
+        }
+        if (lines.isEmpty()) return emptyList()
+        val trimmed = if (lines.size > 40) lines.takeLast(40) else lines
+        return capChars(trimmed, 1400)
     }
 
     /** 状态栏要用应用名说清楚「哪个应用读不到」，所以对外开放 */
