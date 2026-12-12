@@ -24,8 +24,20 @@ object RimeEngine {
      * 合并远程补的儿化词后一并触发已安装设备重新拷贝 assets。
      * 23：清掉词库里 17 条带单字母音节（n/b）的脏词条，并在拼写规则里 erase 掉单字母音节，
      * 修「只打一个字母没有候选」（n/b 被当成完整音节，简拼全失效）。
+     * 24：修双拼/九宫格方案的八股文补丁写法失效（__patch:/n- 不是合法语法，被编译器丢弃，
+     * 整句组句没有语言模型，同码字纯按字典词频排，"唱了一首歌"会被"长了一首歌"顶掉），
+     * 统一改成 luna_pinyin 同款 list 写法 __patch: [- grammar:/hans_compact]。
+     * 25：24 的修复在部分设备上不生效——assets 版本号已是 24 时 prepare() 走
+     * `!= ASSET_VERSION` 判等直接跳过重拷，设备继续用坏的 schema。再 +1 强制重拷。
+     * 36：摘掉全部拼音方案的 grammar:/hans_compact 补丁并删除 .gram/essay.txt。
+     * 定位过程：补丁修好后"最近唱了一首歌"这类输入在实测中依然选"长"——
+     * librime-octagram 的 compact 模型词汇表太弱（唱了 1824 : 长 24093），
+     * 单字链(长+了+一+首+个)的搭配分反而压过"唱了一首歌"（1e7 加权也不行）；
+     * 摘掉后同一输入立即正确。同时 dict 补 4 条高频口语短语加权 1e7：
+     * 唱了一首 / 唱了一首歌 / 最近唱了一首歌 / 赵本山最近唱了一首歌。
+     * 单字权重整体 /1e5 的实验对目标句式无效且风险大，已回滚（脚本留在 tools/）。
      */
-    private const val ASSET_VERSION = 23
+    private const val ASSET_VERSION = 36
     private const val SCHEMA_VERSION = "1.0.0"
     /** 升级后词库首次部署偶发失败时最多自动补几次，避免永久卡在 FAILED。 */
     private const val MAX_AUTO_RETRY = 3
@@ -39,6 +51,9 @@ object RimeEngine {
     private var schemaId: String = ""
 
     val isReady: Boolean get() = state == State.READY
+
+    /** 当前词库资源版本。debug 自测按它记账：词库一变就补跑一次。 */
+    val assetVersion: Int get() = ASSET_VERSION
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "rime-prepare") }

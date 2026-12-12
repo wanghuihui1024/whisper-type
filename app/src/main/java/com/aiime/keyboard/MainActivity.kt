@@ -99,7 +99,8 @@ class MainActivity : AppCompatActivity() {
 
     /** 仅 debug：验证各方案能否出字，结果只进 logcat（adb logcat -s AiIme）。 */
     private fun selfTestRime() {
-        if (Prefs.rimeSelfTestDone) return
+        // 按词库版本记账：同一个词库只跑一次，词库换版就自动补跑，见 Prefs.rimeSelfTestVersion
+        if (Prefs.rimeSelfTestVersion >= RimeEngine.assetVersion) return
         if (!RimeEngine.isReady) {
             Diag.e("rime selftest: engine not ready")
             return
@@ -110,25 +111,28 @@ class MainActivity : AppCompatActivity() {
             Triple("double_pinyin", "nihk", "你好"),
             Triple("double_pinyin_flypy", "nihc", "你好"),
             Triple("double_pinyin_mspy", "nihk", "你好"),
+            // 整句 + 同音字排序：语法模型没挂上时「长」会顶掉「唱」（ASSET_VERSION 25 修的就是这个）
+            Triple("double_pinyin_mspy", "vkbfujzvjnihleyiubge", "赵本山最近唱了一首歌"),
             Triple("double_pinyin_abc", "nihk", "你好"),
             Triple("double_pinyin_pyjj", "nihd", "你好"),
             Triple("wubi86", "wqvb", "你好")
         )
         cases.forEach { (schema, keys, expect) ->
-            val ok = RimeEngine.selectSchema(schema)
+            RimeEngine.selectSchema(schema)
             RimeEngine.clearComposition()
             keys.forEach { RimeEngine.input(RimeEngine.keyCodeOf(it)) }
             val preedit = RimeEngine.preedit()
             val cands = RimeEngine.candidates(5).map { it.text }
-            RimeEngine.selectOnPage(0)
-            val committed = RimeEngine.takeCommit()
-            val pass = committed == expect
-            val line = "selftest ${if (pass) "PASS" else "FAIL"} $schema [$keys] preedit=$preedit cands=$cands commit=$committed"
+            // 只断言第一候选，不 select/commit：提交会把选中的句子写进用户词库，
+            // 自测跑一次就把错误句子学进去，之后再修也压不下去
+            val pass = cands.firstOrNull() == expect
+            RimeEngine.clearComposition()
+            val line = "selftest ${if (pass) "PASS" else "FAIL"} $schema [$keys] preedit=$preedit cands=$cands"
             if (pass) Diag.d(line) else Diag.e(line)
         }
         RimeEngine.selectSchema(original)
         RimeEngine.clearComposition()
-        Prefs.rimeSelfTestDone = true
+        Prefs.rimeSelfTestVersion = RimeEngine.assetVersion
         Diag.d("selftest done, restored schema=$original")
     }
 

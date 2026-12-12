@@ -130,6 +130,3 @@ key_binder:
 recognizer:
   import_preset: default
   patterns: null
-
-# 语法模型（八股文）：整句组句按语言模型打分
-__patch:/n- grammar:/hans_compact

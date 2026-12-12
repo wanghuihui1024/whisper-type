@@ -32,7 +32,7 @@ object Prefs {
     private const val KEY_CHINESE = "chinese_mode"
     private const val KEY_RIME_SCHEMA = "rime_schema"
     private const val KEY_RIME_ASSETS = "rime_assets_version"
-    private const val KEY_SELFTEST = "rime_selftest_done"
+    private const val KEY_SELFTEST = "rime_selftest_version"
     private const val KEY_LAYOUT = "keyboard_layout"
     private const val KEY_OCR_AK = "handwriting_ak"
     private const val KEY_OCR_SK = "handwriting_sk"
@@ -332,10 +332,16 @@ object Prefs {
         get() = sp.getString(KEY_OCR_SK, "") ?: ""
         set(v) = sp.edit().putString(KEY_OCR_SK, v).apply()
 
-    /** debug 自测只跑一次，避免每次启动都改动用户方案与词频。 */
-    var rimeSelfTestDone: Boolean
-        get() = sp.getBoolean(KEY_SELFTEST, false)
-        set(v) = sp.edit().putBoolean(KEY_SELFTEST, v).apply()
+    /**
+     * debug 自测上次跑过的词库版本号。
+     *
+     * 原来是个 boolean：跑过一次就永不再跑，词库更新后想验证新词库只能清数据。
+     * 改成按 ASSET_VERSION 记账——词库一变就自动补跑一次，日常启动依旧只跑一次，
+     * 不会反复改动用户方案与词频。0 表示还没跑过。
+     */
+    var rimeSelfTestVersion: Int
+        get() = sp.getInt(KEY_SELFTEST, 0)
+        set(v) = sp.edit().putInt(KEY_SELFTEST, v).apply()
 
     /**
      * 首次启动的功能引导（几张可左右滑动的图）已经看过。
