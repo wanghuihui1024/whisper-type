@@ -46,6 +46,16 @@ object ScreenContextStore {
     @Volatile
     var draftHint: String = ""
 
+    /**
+     * 系统没给这个无障碍服务截图能力。
+     *
+     * 能力来自 accessibility_service_config 的 canTakeScreenshot，只在服务绑定时读一次：
+     * 应用更新后系统不会自动重读，得让用户把无障碍开关关一次再开。
+     * 这个标记就是为了把「需要重新开一次权限」说出口，而不是让 OCR 静默失败。
+     */
+    @Volatile
+    var screenshotBlocked: Boolean = false
+
     var listener: ((ScreenContext?) -> Unit)? = null
 
     /** 只用来刷新状态栏文案，不触发自动生成（避免拿上一条旧上下文去请求） */

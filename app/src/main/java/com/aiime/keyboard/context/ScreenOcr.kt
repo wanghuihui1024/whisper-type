@@ -61,6 +61,7 @@ object ScreenOcr {
 
         val callback = object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                ScreenContextStore.screenshotBlocked = false
                 val bitmap = runCatching {
                     result.hardwareBuffer?.let { buf ->
                         Bitmap.wrapHardwareBuffer(buf, result.colorSpace)
@@ -79,13 +80,25 @@ object ScreenOcr {
 
             override fun onFailure(errorCode: Int) {
                 Diag.d("ocr screenshot failed pkg=$pkg code=$errorCode")
+                // 4 = ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS：系统没给截图能力，
+                // 多半是应用更新后无障碍服务没重新绑定，需要用户关一次再开
+                if (errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS) {
+                    ScreenContextStore.screenshotBlocked = true
+                    ScreenContextStore.statusListener?.invoke()
+                }
                 inFlight = false
             }
         }
 
         val launched = runCatching {
             service.takeScreenshot(Display.DEFAULT_DISPLAY, { r -> main.post(r) }, callback)
-        }.onFailure { Diag.e("ocr takeScreenshot threw pkg=$pkg", it) }.isSuccess
+        }.onFailure {
+            Diag.e("ocr takeScreenshot threw pkg=$pkg", it)
+            if (it is SecurityException) {
+                ScreenContextStore.screenshotBlocked = true
+                ScreenContextStore.statusListener?.invoke()
+            }
+        }.isSuccess
 
         if (!launched) inFlight = false
         if (launched) {

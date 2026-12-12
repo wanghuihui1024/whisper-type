@@ -5064,6 +5064,11 @@ class AiImeService : InputMethodService() {
             openSettings(scrollTo = SETTINGS_ANCHOR_CONTEXT)
             return
         }
+        // 截图能力缺失只能靠用户重新开一次无障碍开关，跳过去最快
+        if (ScreenContextStore.screenshotBlocked && ScreenContextStore.current == null) {
+            openAccessibilitySettings()
+            return
+        }
         showContextPanel()
     }
 
@@ -5083,6 +5088,12 @@ class AiImeService : InputMethodService() {
         }
         val ctx = ScreenContextStore.current
         if (ctx == null) {
+            // 系统没给截图能力：更新后无障碍服务没重新绑定，得让用户关一次再开
+            if (ScreenContextStore.screenshotBlocked) {
+                b.ctxText.text = getString(R.string.ctx_recap)
+                b.ctxDot.setBackgroundResource(R.drawable.bg_dot_off)
+                return
+            }
             // 扫过了但一个字都没拿到：目标应用把节点树藏了（微信 8.0.52 起）。
             // 这时还显示「读聊天内容后自动生成回复」就是假承诺，直说读不到。
             val blocked = ScreenContextStore.lastEmptyLabel
@@ -5292,6 +5303,13 @@ class AiImeService : InputMethodService() {
                     panelText(getString(R.string.kb_context_capture_off), pal.accent, 12.5f).apply {
                         setPadding(0, dp(4), 0, dp(8))
                         setOnClickListener { openSettings(scrollTo = SETTINGS_ANCHOR_CONTEXT) }
+                    }
+                )
+                // 截图能力缺失：让用户重新开一次无障碍开关
+                ScreenContextStore.screenshotBlocked -> b.panelContent.addView(
+                    panelText(getString(R.string.kb_context_recap), pal.accent, 12.5f).apply {
+                        setPadding(0, dp(4), 0, dp(8))
+                        setOnClickListener { openAccessibilitySettings() }
                     }
                 )
                 // 应用屏蔽了读屏：说清原因和退路，别让用户以为是「还没读到」
