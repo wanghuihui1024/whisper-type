@@ -135,6 +135,7 @@
             android:textSize="11sp" />
 
         <TextView
+            android:id="@+id/sectionModel"
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -158,6 +159,7 @@
             android:paddingBottom="4dp" />
 
         <TextView
+            android:id="@+id/sectionHandwriting"
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -192,6 +194,7 @@
             android:textSize="11sp" />
 
         <TextView
+            android:id="@+id/sectionVoice"
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -254,6 +257,7 @@
             android:textSize="11sp" />
 
         <TextView
+            android:id="@+id/sectionAi"
             style="@style/Text.Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

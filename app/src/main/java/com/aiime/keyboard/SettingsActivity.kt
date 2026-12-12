@@ -13,6 +13,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.doOnPreDraw
 import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.PhraseStore
@@ -44,6 +45,7 @@ import kotlinx.coroutines.withContext
 const val EXTRA_SETTINGS_SCROLL_TO = "scroll_to"
 const val SETTINGS_ANCHOR_AI = "ai"
 const val SETTINGS_ANCHOR_MODEL = "model"
+const val SETTINGS_ANCHOR_VOICE = "voice"
 const val SETTINGS_ANCHOR_HW = "handwriting"
 
 class SettingsActivity : AppCompatActivity() {
@@ -126,39 +128,33 @@ class SettingsActivity : AppCompatActivity() {
         renderSystem()
 
         when (intent.getStringExtra(EXTRA_SETTINGS_SCROLL_TO)) {
-            SETTINGS_ANCHOR_AI ->
-                binding.scroll.post { binding.scroll.smoothScrollTo(0, binding.aiCard.top) }
-            // 卡片内容是代码里动态填的，首帧量不到高度，等真正 layout 完再滚
-            SETTINGS_ANCHOR_MODEL -> scrollToModelSection()
-            SETTINGS_ANCHOR_HW -> scrollToHandwritingSection()
+            SETTINGS_ANCHOR_AI -> scrollToSection(binding.sectionAi, binding.aiCard)
+            SETTINGS_ANCHOR_MODEL -> scrollToSection(binding.sectionModel, binding.modelCard)
+            SETTINGS_ANCHOR_VOICE -> scrollToSection(binding.sectionVoice, binding.voiceCard)
+            SETTINGS_ANCHOR_HW -> scrollToSection(binding.sectionHandwriting, binding.hwCard)
             else -> Unit
         }
     }
 
-    /** 滚到「手写输入」区块：键盘里点手写但没配 Key 时直接落这儿。 */
-    private fun scrollToHandwritingSection(attempt: Int = 0) {
+    /**
+     * 滚到某个分区：把分区标题露出来，而不是只让卡片贴屏幕顶。
+     *
+     * 两个跨机型的坑都在这里收拾：
+     * 1. 卡片内容是代码里动态填的，onCreate 里 post 一次很可能抢在首次 layout 前，
+     *    量到的 top=0，等于没滚（机型/系统版本不同，时序胜负不稳定）。
+     *    用 doOnPreDraw 保证量的时候已经排完版，另设延时兜底防极端情况。
+     * 2. 不写死滚多少像素。目标是分区标题自身——标题自带 32dp 上边距，
+     *    任何分辨率/密度滚出来都是「标题 + 提示行 + 卡片」的同一套内容。
+     */
+    private fun scrollToSection(title: View, card: View) {
         val scroll = binding.scroll
-        val card = binding.hwCard
-        scroll.post {
-            if (card.height == 0 && attempt < 3) {
-                scrollToHandwritingSection(attempt + 1)
-                return@post
-            }
-            scroll.smoothScrollTo(0, (card.top - dp(52)).coerceAtLeast(0))
+        fun go() {
+            val top = if (title.height > 0) title.top else card.top
+            scroll.smoothScrollTo(0, (top - dp(8)).coerceAtLeast(0))
         }
-    }
-
-    /** 滚到「模型服务」区块，留一点头部空间让分组标题也露出来。 */
-    private fun scrollToModelSection(attempt: Int = 0) {
-        val scroll = binding.scroll
-        val card = binding.modelCard
-        scroll.post {
-            if (card.height == 0 && attempt < 3) {
-                scrollToModelSection(attempt + 1)
-                return@post
-            }
-            scroll.smoothScrollTo(0, (card.top - dp(52)).coerceAtLeast(0))
-        }
+        title.doOnPreDraw { go() }
+        // 兜底：首屏绘制没触发的极端情况，延时补一次（重复滚到同一目标无害）
+        scroll.postDelayed({ go() }, 300)
     }
 
     override fun onResume() {

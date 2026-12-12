@@ -41,6 +41,7 @@ import com.aiime.keyboard.Perf
 import com.aiime.keyboard.SETTINGS_ANCHOR_AI
 import com.aiime.keyboard.SETTINGS_ANCHOR_HW
 import com.aiime.keyboard.SETTINGS_ANCHOR_MODEL
+import com.aiime.keyboard.SETTINGS_ANCHOR_VOICE
 import com.aiime.keyboard.SettingsActivity
 import com.aiime.keyboard.ai.AccountCache
 import com.aiime.keyboard.ai.AiClient
@@ -664,15 +665,16 @@ class AiImeService : InputMethodService() {
         }
         if (Prefs.activeProvider()?.ready != true) {
             toast(getString(R.string.voice_need_provider))
-            // 直接送到设置页，省得用户自己找入口
-            openSettings(scrollTo = SETTINGS_ANCHOR_AI)
+            // 账号都不可用：去「模型服务」区块补账号，语音区块里没有添加入口
+            openSettings(scrollTo = SETTINGS_ANCHOR_MODEL)
             return false
         }
         // 账号能聊天 ≠ 能转写：DeepSeek / Kimi 这类只有文本模型，得先把语音模型配上
         if (Prefs.asrProvider() == null) {
             val who = Prefs.activeProvider()?.name.orEmpty()
             toast(getString(R.string.voice_need_asr_model, who))
-            openSettings(scrollTo = SETTINGS_ANCHOR_AI)
+            // 缺的是语音模型：落到「语音输入」区块，那有语音模型行 + 缺配提示
+            openSettings(scrollTo = SETTINGS_ANCHOR_VOICE)
             return false
         }
         if (!recorder.start()) {
