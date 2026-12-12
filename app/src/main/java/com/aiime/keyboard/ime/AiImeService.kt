@@ -192,10 +192,24 @@ class AiImeService : InputMethodService() {
     /** Rime 部署期间攒下的按键，就绪后一次性补喂，避免拼音被当英文上屏 */
     private val pendingKeys = StringBuilder()
 
+    /**
+     * 部署期最多攒几个键。全拼单字最长 6（zhuang），双拼/五笔更短，8 够用。
+     * 原来无限攒：部署慢时用户连按几十下，就绪后一次性喂进引擎，
+     * 拼出一串没有候选的废码，后面再怎么按都被这串东西吞掉，表现就是「按键打不了字」。
+     */
+    private val MAX_PENDING_KEYS = 8
+
+    /** 组合态里超过这个长度还没候选，就当废码丢掉；正常编码 <= 6，留一倍余量 */
+    private val MAX_STALE_PREEDIT = 12
+
     private fun flushPendingKeys() {
         if (pendingKeys.isEmpty()) return
         if (!RimeEngine.isReady) return
-        val buffered = pendingKeys.toString()
+        val buffered = if (pendingKeys.length > MAX_PENDING_KEYS) {
+            pendingKeys.takeLast(MAX_PENDING_KEYS)
+        } else {
+            pendingKeys.toString()
+        }
         pendingKeys.setLength(0)
         buffered.forEach { onText(it.toString()) }
     }
@@ -1792,6 +1806,9 @@ class AiImeService : InputMethodService() {
         // 原来只有 PREPARING 才缓存，FAILED 时直接把拼音当英文上屏，
         // 用户看到的就是「键盘打不出中文」，还以为按键丢了。
         if (chinese && !RimeEngine.isReady) {
+            if (pendingKeys.length >= MAX_PENDING_KEYS) {
+                pendingKeys.delete(0, pendingKeys.length - MAX_PENDING_KEYS + 1)
+            }
             pendingKeys.append(text)
             refreshCandidates()
             return
@@ -1799,6 +1816,19 @@ class AiImeService : InputMethodService() {
         if (!chinese || shift) {
             commit(text)
             return
+        }
+        // 组合态里如果已经攒了一长串且一个候选都没有，说明这串编码是废的
+        // （乱按、切方案残留、部署期补喂了超长串都会这样）。Rime 不会自己丢，
+        // 后续每个字母都追加上去，候选永远是 0，用户看到的就是「按了没反应」。
+        // 正常拼音/双拼/五笔单段编码 <= 6，12 已经是两倍余量，
+        // 且只在候选确实为空时才清，不误伤有候选的整句输入。
+        // 不要用 isComposing()：它读 getRimeStatus().composing，脏串状态下经常是 false，
+        // 但 composition() 里其实还挂着那串废码，门槛就永远进不去。
+        // rawInput 走 getRimeRawInput，比 preedit()/composition() 轻。
+        val raw = RimeEngine.rawInput()
+        if (raw.length >= MAX_STALE_PREEDIT && RimeEngine.composition()?.candidates.isNullOrEmpty()) {
+            Diag.d("drop stale composition: len=${raw.length}")
+            RimeEngine.clearComposition()
         }
         var handled = false
         val tKey = System.nanoTime()
