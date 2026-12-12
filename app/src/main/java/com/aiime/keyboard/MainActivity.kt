@@ -122,7 +122,7 @@ class MainActivity : AppCompatActivity() {
             RimeEngine.clearComposition()
             keys.forEach { RimeEngine.input(RimeEngine.keyCodeOf(it)) }
             val preedit = RimeEngine.preedit()
-            val cands = RimeEngine.candidates(5).map { it.text }
+            val cands = RimeEngine.candidates(5).map { if (it.comment.isEmpty()) it.text else "${it.text}(${it.comment})" }
             // 只断言第一候选，不 select/commit：提交会把选中的句子写进用户词库，
             // 自测跑一次就把错误句子学进去，之后再修也压不下去
             val pass = cands.firstOrNull() == expect

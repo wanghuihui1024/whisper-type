@@ -7,18 +7,20 @@
 按 rime 官方 py 词库惯例缩小单字量级后，组句才会回到「词优先」。
 
 只动单音节条目（拼音列无空格），字间相对顺序不变，只改「字 vs 词」的配平；
-多音节词一律不动。用法：python3 rescale_char_weights.py <dict.yaml> [scale]
+多音节词一律不动。用法：python3 rescale_char_weights.py <dict.yaml> [scale] [floor]
 """
 import sys
 
 SCALE = 1_000_000
+FLOOR = 1
 
 
 def main() -> int:
     path = sys.argv[1]
     scale = float(sys.argv[2]) if len(sys.argv) > 2 else SCALE
-    if scale <= 0:
-        print("scale 必须为正数")
+    floor = float(sys.argv[3]) if len(sys.argv) > 3 else FLOOR
+    if scale <= 0 or floor < 0:
+        print("scale 必须为正数，floor 非负")
         return 2
 
     out = []
@@ -32,7 +34,8 @@ def main() -> int:
                 continue
             text, pinyin, weight = stripped.split("\t")
             if " " not in pinyin.strip():
-                new = int(round(float(weight) / scale))
+                # floor：缩放后保底 1，避免低频字变成 0 权重（ln(0) 出问题、尾部序拍平）
+                new = max(floor, int(round(float(weight) / scale)))
                 out.append(f"{text}\t{pinyin}\t{new}\n")
                 scaled += 1
             else:
@@ -40,7 +43,7 @@ def main() -> int:
 
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.writelines(out)
-    print(f"scaled {scaled} single-syllable entries by 1/{scale:g}")
+    print(f"scaled {scaled} single-syllable entries by 1/{scale:g} (floor {floor:g})")
     return 0
 
 
