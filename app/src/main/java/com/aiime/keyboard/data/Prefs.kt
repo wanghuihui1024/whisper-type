@@ -224,6 +224,19 @@ object Prefs {
         get() = sp.getBoolean("ask_show_thinking", true)
         set(v) = sp.edit().putBoolean("ask_show_thinking", v).apply()
 
+    /**
+     * 「问一下 AI」多轮对话记忆的 JSON（AiTurn 数组），结构与轮数上限见 AiMemory。
+     * 单独两个字段而不是塞进 providers：记忆是会话态数据，跟账号配置生命周期不同。
+     */
+    var chatMemoryRaw: String
+        get() = sp.getString("chat_memory", "") ?: ""
+        set(v) = sp.edit().putString("chat_memory", v).apply()
+
+    /** 最后一次对话互动的时间戳；AiMemory 据此判断会话是否已过期（30 分钟）。 */
+    var chatMemoryAt: Long
+        get() = sp.getLong("chat_memory_at", 0L)
+        set(v) = sp.edit().putLong("chat_memory_at", v).apply()
+
     /** 自定义短语的原始 JSON，具体结构由 PhraseStore 负责解析 */
     var phrasesRaw: String
         get() = sp.getString("phrases", "") ?: ""

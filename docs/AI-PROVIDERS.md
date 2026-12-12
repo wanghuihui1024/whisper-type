@@ -289,7 +289,17 @@ AI_BUILTIN_KEY=<你的智谱 Key>
 | Gemini | `aistudio.google.com` | `/apikey` |
 | Ollama | `ollama.com` | `/search`（模型库，无 Key） |
 
-### 9.7 仍然没解决的
+### 9.7 多轮对话记忆（AiMemory）
+
+「问一下 AI」的两条链路（键盘内嵌面板 `openAskPanel` / `sendAskQuestion`、弹窗面板 `askAi` / `startAsk`）都接入了多轮记忆：
+
+- `AiClient.streamChat` 接受 `turns: List<AiTurn>`（system + 历史 + 本轮提问一起进 `messages`），旧的 `user: String` 签名保留并委托过去，一次性场景（润色、语音纠错、读屏回复）仍是无状态单轮。
+- `AiMemory`（`ai/AiMemory.kt`）存纯文本问答对，JSON 落 `Prefs.chatMemoryRaw`，**现读现用不缓存**，IME 进程重启后记忆还在。
+- 三重上限防爆：最多 12 条（约 6 轮）、单条 800 字（超长保头尾各 400）、历史合计 4000 字，从最旧的开始丢。
+- **30 分钟无互动自动作废**：半小时前问的天气不该影响现在写的消息；面板上有「已记住前 N 轮 · 点此开新对话」可一键清空。
+- 只有**成功返回**才记账（失败重试、切换思考开关的重发都不重复记），系统 prompt 明确要求模型结合上文理解指代（`ASK_SYSTEM`）。
+
+### 9.8 仍然没解决的
 
 - Key 还是明文存 `SharedPreferences`，上架前要换 `EncryptedSharedPreferences`
 - 没有失败自动换线路（只有「返回 null 就提示」）。要做得再稳，需要在 `AiClient` 外层加一次重试到备用账号

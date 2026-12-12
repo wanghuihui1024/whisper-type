@@ -143,13 +143,14 @@ object AiClient {
      *   所以任何模型点开开关都能看到思考区，而不是一片空白。
      *
      * @param thinking true 时展示思考过程；false 时推理模型关闭思考，直接出正文
+     * @param turns    多轮对话历史（见 [AiMemory]），按时间顺序，最后一条应是本轮提问
      * @param onDelta  (思考全文, 正文全文)，在 IO 线程回调，调用方自行切主线程
      * @return 最终正文
      */
     fun streamChat(
         provider: Provider,
         system: String,
-        user: String,
+        turns: List<AiTurn>,
         maxTokens: Int = 500,
         temperature: Double = 0.6,
         thinking: Boolean = false,
@@ -163,7 +164,9 @@ object AiClient {
             put("model", provider.model)
             put("messages", JSONArray().apply {
                 put(JSONObject().put("role", "system").put("content", sys))
-                put(JSONObject().put("role", "user").put("content", user))
+                turns.forEach { t ->
+                    put(JSONObject().put("role", t.role).put("content", t.content))
+                }
             })
             put("temperature", temperature)
             put("max_tokens", limit)
@@ -174,7 +177,10 @@ object AiClient {
             }
         }
         val url = provider.baseUrl.trimEnd('/') + "/chat/completions"
-        Diag.d("chat stream: model=${provider.model} thinking=$thinking native=$nativeThink inline=$inlineThink")
+        Diag.d(
+            "chat stream: model=${provider.model} thinking=$thinking native=$nativeThink " +
+                "inline=$inlineThink turns=${turns.size}"
+        )
         val conn = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (e: Exception) {
@@ -253,6 +259,20 @@ object AiClient {
             conn.disconnect()
         }
     }
+
+    /** 单轮流式对话（无历史）：一次性、无上下文的场景用这个。 */
+    fun streamChat(
+        provider: Provider,
+        system: String,
+        user: String,
+        maxTokens: Int = 500,
+        temperature: Double = 0.6,
+        thinking: Boolean = false,
+        onDelta: (thinkingSoFar: String, contentSoFar: String) -> Unit
+    ): String = streamChat(
+        provider, system, listOf(AiTurn("user", user)),
+        maxTokens, temperature, thinking, onDelta
+    )
 
     fun testConnection(provider: Provider): String {
         val reply = chat(provider, "只回复 pong", "ping", maxTokens = 12, temperature = 0.0)

@@ -45,6 +45,8 @@ import com.aiime.keyboard.SettingsActivity
 import com.aiime.keyboard.ai.AccountCache
 import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.ai.AiException
+import com.aiime.keyboard.ai.AiMemory
+import com.aiime.keyboard.ai.AiTurn
 import com.aiime.keyboard.ai.PredictEngine
 import com.aiime.keyboard.ai.AsrClient
 import com.aiime.keyboard.ai.BaiduOcr
@@ -82,6 +84,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * 「问一下 AI」的系统提示。多轮提醒必须写在这里：
+ * 历史消息只是「上文」，不明确要求模型用它，追问照样会被当成全新问题答。
+ */
+private const val ASK_SYSTEM =
+    "你是中文助手，回答简洁明确，不要客套话。" +
+        "这是多轮对话：结合上文理解省略和指代（如「他」「那个」「这首歌」），" +
+        "上文没有的信息不要编造；与上文无关的新问题正常回答即可。"
 
 class AiImeService : InputMethodService() {
 
@@ -187,6 +198,8 @@ class AiImeService : InputMethodService() {
     private var hwButton: TextView? = null
     private var askPane: android.widget.FrameLayout? = null
     private var askInput: android.widget.EditText? = null
+    /** 面板顶部「已记住前 N 轮 · 点此新对话」提示行，无记忆时隐藏 */
+    private var askCtxView: TextView? = null
     private var askAnswerView: TextView? = null
     private var askInsertRow: LinearLayout? = null
     /** 面板版思考过程：外框（限高可滚动）+ 文字 */
@@ -2372,6 +2385,21 @@ class AiImeService : InputMethodService() {
             }
         )
 
+        // 记忆提示行：有上文时才出现，点了立刻开新对话
+        val ctxLine = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextColor(pal.accent)
+            setPadding(0, 0, 0, dp(4))
+            visibility = View.GONE
+            setOnClickListener {
+                AiMemory.clear()
+                renderAskCtx()
+                toast(getString(R.string.ask_ai_ctx_cleared))
+            }
+        }
+        column.addView(ctxLine)
+        askCtxView = ctxLine
+
         // 真可编辑的输入框：点一下能放光标、能选中，键盘输入按光标位置插入
         val question = android.widget.EditText(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -2478,12 +2506,22 @@ class AiImeService : InputMethodService() {
         askBusy = false
         resetAskThink()
         renderAskPanel()
+        renderAskCtx()
         askInput?.requestFocus()
         askInput?.setSelection(prefill.length)
         pane.visibility = View.VISIBLE
         // 键盘要留着：面板自己不能打字，用户还得用下面的键盘输入问题
         RimeEngine.clearComposition()
         refreshCandidates()
+    }
+
+    /** 记忆提示行：有上文就显示「已记住前 N 轮 · 点此新对话」，没有就隐藏。 */
+    private fun renderAskCtx() {
+        val turns = AiMemory.userTurns()
+        askCtxView?.apply {
+            visibility = if (turns > 0) View.VISIBLE else View.GONE
+            if (turns > 0) text = getString(R.string.ask_ai_ctx_active, turns)
+        }
     }
 
     private fun closeAskPanel() {
@@ -2581,12 +2619,14 @@ class AiImeService : InputMethodService() {
         askJob = scope.launch {
             var lastUiAt = 0L
             var lastThink = ""
+            // 历史 + 本轮提问一起发：模型看得到上文，才答得懂「他」「那个」这类追问
+            val turns = AiMemory.snapshot() + AiTurn("user", q)
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     AiClient.streamChat(
                         provider,
-                        "你是中文助手，回答简洁明确，不要客套话。",
-                        q,
+                        ASK_SYSTEM,
+                        turns,
                         maxTokens = 500,
                         temperature = 0.6,
                         thinking = showThinking
@@ -2610,6 +2650,12 @@ class AiImeService : InputMethodService() {
             } else {
                 askAnswerText = answer
                 renderAskPanelFinal(lastThink, answer)
+                // 成功了才记账：历史里不留失败重试的残句
+                AiMemory.add("user", q)
+                AiMemory.add("assistant", answer)
+                // 输入框让出来，用户接着打字追问；失败时才保留原问题方便重试
+                askInput?.setText("")
+                renderAskCtx()
             }
             renderAskPanel()
         }
@@ -3878,11 +3924,27 @@ class AiImeService : InputMethodService() {
             setOnCheckedChangeListener { _, checked ->
                 Prefs.askShowThinking = checked
                 // 设置变了就重新问一遍，不然用户会觉得开关没生效
-                startAsk(question, provider)
+                // resend=true：同一个问题的第二次发送，不要再往记忆里记一遍
+                startAsk(question, provider, resend = true)
             }
         }
         switchRow.addView(thinkingSwitch)
         b.panelContent.addView(switchRow)
+
+        // 有记忆时才出现：一键扔掉上文，避免旧话题污染新问题
+        val clearRow = panelText(
+            getString(R.string.ask_ai_ctx_reset),
+            pal.accent, 11.5f
+        ).apply {
+            setPadding(0, 0, 0, dp(4))
+            visibility = if (AiMemory.userTurns() > 0) View.VISIBLE else View.GONE
+            setOnClickListener {
+                AiMemory.clear()
+                visibility = View.GONE
+                toast(getString(R.string.ask_ai_ctx_cleared))
+            }
+        }
+        b.panelContent.addView(clearRow)
 
         askThinkView = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
@@ -3902,8 +3964,13 @@ class AiImeService : InputMethodService() {
         startAsk(question, provider)
     }
 
-    /** 发起（或按新设置重发）一次提问；旧请求先取消 */
-    private fun startAsk(question: String, provider: com.aiime.keyboard.data.Provider) {
+    /** 发起（或按新设置重发）一次提问；旧请求先取消。
+     *  @param resend true 表示同一个问题的重发（如切换思考开关），不重复记账 */
+    private fun startAsk(
+        question: String,
+        provider: com.aiime.keyboard.data.Provider,
+        resend: Boolean = false
+    ) {
         askJob?.cancel()
         askActionRow?.let { (it.parent as? ViewGroup)?.removeView(it) }
         askActionRow = null
@@ -3918,6 +3985,8 @@ class AiImeService : InputMethodService() {
         askBodyView?.text = if (showThinking) "" else getString(R.string.ask_ai_connecting)
 
         val ask = question.take(500)
+        // 历史 + 本轮提问一起发：长按选词提问、切换思考开关重发都吃同一份记忆
+        val turns = AiMemory.snapshot() + AiTurn("user", ask)
         askJob = scope.launch {
             var lastUiAt = 0L
             var lastThink = ""
@@ -3925,8 +3994,8 @@ class AiImeService : InputMethodService() {
                 runCatching {
                     AiClient.streamChat(
                         provider,
-                        "你是中文助手，回答简洁明确，不要客套话。",
-                        ask,
+                        ASK_SYSTEM,
+                        turns,
                         maxTokens = 500,
                         temperature = 0.6,
                         thinking = showThinking
@@ -3953,6 +4022,11 @@ class AiImeService : InputMethodService() {
             }
             renderAskStreamFinal(lastThink, answer)
             addAskActionRow(question, answer)
+            // 成功了才记账；失败重发不往历史里塞重复提问，开关重发同理
+            if (!resend) {
+                AiMemory.add("user", ask)
+                AiMemory.add("assistant", answer)
+            }
         }
     }
 

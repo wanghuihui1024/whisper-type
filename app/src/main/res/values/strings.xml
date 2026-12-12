@@ -248,6 +248,10 @@
     <string name="ask_ai_thinking">正在思考…</string>
     <string name="ask_ai_answer">回答</string>
     <string name="ask_ai_insert">插入</string>
+    <!-- 多轮对话记忆 -->
+    <string name="ask_ai_ctx_active">已记住前 %1$d 轮对话 · 点此开新对话</string>
+    <string name="ask_ai_ctx_reset">清除记忆，开始新对话</string>
+    <string name="ask_ai_ctx_cleared">已开始新对话</string>
     <string name="dialog_close">关闭</string>
     <string name="pt_label">轻语 AI</string>
     <string name="pt_title">用轻语 AI 处理这段文字</string>
