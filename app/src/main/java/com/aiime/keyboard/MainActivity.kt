@@ -113,6 +113,11 @@ class MainActivity : AppCompatActivity() {
             Triple("double_pinyin_mspy", "nihk", "你好"),
             // 整句 + 同音字排序：语法模型没挂上时「长」会顶掉「唱」（ASSET_VERSION 25 修的就是这个）
             Triple("double_pinyin_mspy", "vkbfujzvjnihleyiubge", "赵本山最近唱了一首歌"),
+            // 日常整句抽查（微软双拼码）
+            Triple("double_pinyin_mspy", "m;tmzkuhbadmklhv", "明天早上八点开会"),
+            Triple("double_pinyin_mspy", "tazotmgzwofaleyigehsbk", "他昨天给我发了一个红包"),
+            Triple("double_pinyin_mspy", "nizlgjufmene", "你在干什么呢"),
+            Triple("double_pinyin_mspy", "wodekydidklemzyb", "我的快递到了没有"),
             Triple("double_pinyin_abc", "nihk", "你好"),
             Triple("double_pinyin_pyjj", "nihd", "你好"),
             Triple("wubi86", "wqvb", "你好")

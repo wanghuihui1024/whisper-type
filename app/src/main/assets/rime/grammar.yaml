@@ -1,16 +1,12 @@
-# Rime 语法模型（八股文）配置配方
-# 参考 lotem/rime-octagram-data；本方案使用精简版模型 zh-hans-t-essay-bgc-compact.gram（9.9MB）
-# 作用：给整句组句加语言模型打分，避免「最省市」这类单字拼凑的荒谬结果
+# Rime 语法模型（八股文）配置配方 —— 照抄官方 lotem/rime-octagram-data
+# 模型文件：zh-hans-t-essay-bgw.gram（41MB，官方 hans 变体，用于全拼/双拼整句输入）
+# 注意：hans_char 变体用的 bgc 是「搭配模型」，给码表输入用；拼音整句必须用 bgw，
+# 之前用 bgc 配 collocation 2..6 是拿错了模型，同音字消歧反而变差。
+# 体积大，release 可改为首启下载，不放 APK。
 
-hans_compact:
+hans:
   grammar:
-    language: zh-hans-t-essay-bgc-compact
-    collocation_max_length: 6
-    collocation_min_length: 2
-    collocation_penalty: -12
-    non_collocation_penalty: -12
-    weak_collocation_penalty: -24
-    rear_penalty: -18
+    language: zh-hans-t-essay-bgw
   translator/contextual_suggestions: true
   translator/max_homophones: 7
   translator/max_homographs: 7

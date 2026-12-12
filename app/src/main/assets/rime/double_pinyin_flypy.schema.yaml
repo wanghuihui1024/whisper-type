@@ -126,3 +126,7 @@ key_binder:
 recognizer:
   import_preset: default
   patterns: null
+
+# 语言模型（八股文）：整句组句按语言模型打分，用官方 bgw 整句模型
+__patch:
+- grammar:/hans

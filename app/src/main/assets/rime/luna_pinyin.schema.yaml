@@ -102,4 +102,5 @@ recognizer:
   patterns:
     punct: ^/([0-9]0?|[A-Za-z]+)$
 __patch:
+- grammar:/hans
 - luna_pinyin.custom:/patch?

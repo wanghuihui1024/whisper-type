@@ -42,8 +42,13 @@ object RimeEngine {
      * 同时 dict 补 4 条口语短语（唱了一首/唱了一首歌/最近唱了一首歌 1e7，
      * 赵本山最近唱了一首歌 1e8），兜住「V了+一+量+N」句式。
      * 若非必要不要再动单字权重——字与词的配平是全库级行为。
+     * 44：换用官方八股文完整模型 zh-hans-t-essay-bgw.gram（40.9MB）并重开
+     * 全部拼音方案的 grammar patch。之前删掉的是 bgc——那是「码表/单字流」
+     * 用的搭配模型，拼音整句输入该用 bgw（官方 hans 配方）。bgw + 单字配平 +
+     * 短语三者叠加后，5 条整句断言与 7 条基础断言全部 PASS。
+     * 注意：模型 41MB 打进 APK 后包体到 ~91MB，release 应改首启下载。
      */
-    private const val ASSET_VERSION = 40
+    private const val ASSET_VERSION = 44
     private const val SCHEMA_VERSION = "1.0.0"
     /** 升级后词库首次部署偶发失败时最多自动补几次，避免永久卡在 FAILED。 */
     private const val MAX_AUTO_RETRY = 3
