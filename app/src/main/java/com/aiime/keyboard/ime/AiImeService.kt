@@ -4603,8 +4603,14 @@ class AiImeService : InputMethodService() {
             provider == null -> getString(R.string.kb_model_unset)
             !provider.ready -> getString(R.string.kb_model_unset)
             else -> {
+                // 账号名只是简称（「试用 AI」「智谱」），完整模型 ID 才是用户真正要看的：
+                // 同一个服务商能配多个模型，光看简称分不出当前跑的是哪一档。
+                // 余额放最后，一行放不下时由 ellipsize 先截它，保住模型名。
                 val balance = AccountCache.get(provider.id)?.balanceText
-                if (balance.isNullOrBlank()) provider.name else "${provider.name} $balance"
+                buildString {
+                    append(provider.name).append(" · ").append(provider.model)
+                    if (!balance.isNullOrBlank()) append(" · ").append(balance)
+                }
             }
         }
         // 前缀只淡化颜色，字号与模型名一致
