@@ -150,8 +150,14 @@
     <string name="kb_generate">✨ 生成回复</string>
     <string name="kb_generating">正在生成…</string>
     <string name="kb_setup_model">去配置 ›</string>
-    <!-- 前缀要够短：这一行右侧已经排了 5 个按钮，留给账号的只有 ~126dp，7 个字的前缀会把模型名挤成省略号 -->
-    <string name="kb_model_prefix">当前使用模型：</string>
+    <!--
+      第二行轮播三帧：AI / 语音 / 手写各自可能跑不同的模型，一行放不下，
+      前缀必须同长（都是「XX 模型：」5 个字），换帧时左边缘的字才不会来回跳。
+    -->
+    <string name="kb_model_prefix">AI 模型：</string>
+    <string name="kb_model_voice_prefix">语音模型：</string>
+    <string name="kb_model_hw_prefix">手写模型：</string>
+    <string name="kb_hw_model_baidu">百度手写 OCR</string>
     <string name="kb_model_unset">未配置 ›</string>
     <string name="kb_need_provider">还没有可用的模型，点状态栏右侧「设置」填一个</string>
     <string name="kb_setup_title">还没有可用的模型</string>
@@ -326,6 +332,7 @@
     <string name="tools_empty_clip">剪贴板是空的</string>
     <string name="tools_clip_history">剪贴板历史（点击粘贴，长按删除）</string>
     <string name="tools_copied">已复制</string>
+    <string name="tools_rewritten">已改写</string>
     <string name="tools_no_selection">没有选中内容</string>
     <string name="voice_need_permission">需要麦克风权限才能语音输入</string>
     <string name="voice_unavailable">当前设备没有可用的语音识别服务</string>

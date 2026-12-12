@@ -26,7 +26,7 @@ import javax.net.ssl.SSLException
 object ZhipuVisionOcr {
 
     /** 免费视觉模型；glm-4.6v-flash 经常 1305（访问量过大），这个稳定。 */
-    private const val MODEL = "glm-4v-flash"
+    const val MODEL = "glm-4v-flash"
 
     private const val TIMEOUT_CONNECT = 12_000
     private const val TIMEOUT_READ = 30_000

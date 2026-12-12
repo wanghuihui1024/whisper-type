@@ -117,6 +117,9 @@ class AiImeService : InputMethodService() {
         var isVisible: Boolean = false
             private set
 
+        /** 状态栏模型行每帧停留时长：短于 3 秒读者跟不上，长于 5 秒轮一圈要等太久 */
+        private const val MODEL_FRAME_MS = 3500L
+
         /**
          * 语音转写标点修正的提示词。
          * 核心约束是「只动标点、不动文字」，否则 delete+rewrite 会破坏用户内容。
@@ -154,6 +157,21 @@ class AiImeService : InputMethodService() {
 
     /** 当前面板是否「高度贴内容」模式（工具面板用），见 [openPanel] */
     private var panelFitsContent = false
+
+    /**
+     * 状态栏第二行的轮播帧号。三个功能各用各的模型（AI / 语音 / 手写），
+     * 一行装不下，就按 [MODEL_FRAME_MS] 逐帧轮。
+     */
+    private var modelFrame = 0
+
+    private val modelTick = object : Runnable {
+        override fun run() {
+            if (!isVisible) return
+            modelFrame++
+            updateAccountBar()
+            handler.postDelayed(this, MODEL_FRAME_MS)
+        }
+    }
 
     /** 键盘内更新检查：12 小时最多发一次请求，与主界面共用同一条时间戳 */
     private var updateChecking = false
@@ -469,7 +487,11 @@ class AiImeService : InputMethodService() {
         renderKeyboard()
         updateMode()
         updateContextBar()
+        // 每次新会话从「AI 模型」这一帧起轮，用户先看到最常用的那个
+        modelFrame = 0
         updateAccountBar()
+        handler.removeCallbacks(modelTick)
+        handler.postDelayed(modelTick, MODEL_FRAME_MS)
         binding?.let { maybeCheckUpdate(it) }
         refreshAccountQuietly()
         notifyAccessEnabled()
@@ -3880,6 +3902,25 @@ class AiImeService : InputMethodService() {
         b.toolsHint.visibility = View.GONE
     }
 
+    /**
+     * 工具面板里的按钮统一走这里：面板不收，动作就地作用于宿主输入框。
+     *
+     * 以前是「先关面板、等 350ms 再执行」，防止个别 App 在输入法窗口变形后重建
+     * InputConnection 导致 commitText 打空。实测面板开着时连接一直是活的，所以改成
+     * 就地执行；只有连接真的没了（切了 App / 输入框被移除）才退回老做法兜底。
+     *
+     * @param refresh 动作会改变面板内容（如撤销按钮用完即失效）时重画面板
+     */
+    private fun runInPanel(refresh: Boolean = false, action: () -> Unit) {
+        if (currentInputConnection == null) {
+            closePanel()
+            handler.postDelayed(action, 350)
+            return
+        }
+        action()
+        if (refresh && binding?.panel?.visibility == View.VISIBLE) showEditTools()
+    }
+
     /** 编辑工具栏：问 AI / 全选 / 复制 / 粘贴 / 清空 */
     private fun showEditTools() {
         val b = binding ?: return
@@ -3894,13 +3935,14 @@ class AiImeService : InputMethodService() {
             // 点击：在键盘内部开一个输入框，问题在这里打，与宿主输入框无关。
             // 宿主框里若选中了文字，顺手带过去当问题，省一次复制粘贴。
             val sel = hostSelectedText().trim()
+            // 目标页面本身是「提问面板 + 键盘」，必须让键盘区回来，所以这里照旧先收掉工具面板
             closePanel()
             handler.postDelayed({ openAskPanel(sel) }, 350)
         }.apply {
             // 长按：不打开输入框，直接拿宿主输入框里的内容提问（流式回答面板）
             setOnLongClickListener {
-                closePanel()
-                handler.postDelayed({ showAskAi() }, 350)
+                // 回答面板自己就是一块面板，直接换成它，不用先退回键盘
+                showAskAi()
                 true
             }
         })
@@ -3919,34 +3961,26 @@ class AiImeService : InputMethodService() {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         }
-        // 三元组第三位 = 点完要不要留在面板里。光标键要留：用户往往要连按好几次，
-        // 每按一次就弹回键盘、还得重新开面板，很难受。
-        val actions = mutableListOf<Triple<String, Boolean, () -> Unit>>(
-            Triple(getString(R.string.tools_select_all), false, { selectAllText() }),
-            Triple(getString(R.string.tools_copy), false, { copySelection() }),
-            Triple(getString(R.string.tools_paste), false, { pasteFromClipboard() }),
-            Triple(getString(R.string.tools_clear), false, { clearAllText() }),
+        // 全部按钮都留在面板里执行：面板每秒都在用，一点就弹回键盘等于把人往外赶。
+        // 光标键尤其明显——连按三下就得重开三次面板。
+        val actions = mutableListOf<Pair<String, () -> Unit>>(
+            getString(R.string.tools_select_all) to { selectAllText() },
+            getString(R.string.tools_copy) to { copySelection() },
+            getString(R.string.tools_paste) to { pasteFromClipboard() },
+            getString(R.string.tools_clear) to { clearAllText() },
             // 光标左右移：原来挂在候选栏里，候选栏改成单行后位置让给了候选本身。
             // 用两字文字而不是箭头：等分布的键一格约 57dp，四字会折行，箭头又看不出是干什么的。
-            Triple(getString(R.string.tools_cursor_left), true, { moveCursor(-1) }),
-            Triple(getString(R.string.tools_cursor_right), true, { moveCursor(1) })
+            getString(R.string.tools_cursor_left) to { moveCursor(-1) },
+            getString(R.string.tools_cursor_right) to { moveCursor(1) }
         )
         // 撤销上屏：3 秒内有效，过期就不列出来，免得点了没反应
         if (canUndoNow()) {
-            actions.add(Triple(getString(R.string.tools_undo), false, { undoLastCommit() }))
+            actions.add(getString(R.string.tools_undo) to { undoLastCommit() })
         }
-        actions.forEach { (label, keepPanel, action) ->
+        actions.forEach { (label, action) ->
             row.addView(toolButton(label) {
-                if (keepPanel) {
-                    // setSelection 走的是当前输入连接，面板开着也照样作用于宿主输入框，
-                    // 所以不用关面板，连点几下就是连续移动光标。
-                    action()
-                } else {
-                    // 先关面板再执行：面板显示期间输入法被视为失焦，
-                    // getExtractedText / deleteSurroundingText 会失效
-                    closePanel()
-                    handler.postDelayed({ action() }, 350)
-                }
+                // 撤销点完这一项就该消失，所以事后整块重画；其余动作直接就地执行
+                runInPanel(refresh = label == getString(R.string.tools_undo), action = action)
             })
         }
         b.panelContent.addView(row)
@@ -3967,8 +4001,8 @@ class AiImeService : InputMethodService() {
             getString(R.string.ai_formal) to getString(R.string.ai_ask_formal)
         ).forEach { (label, ask) ->
             aiRow.addView(toolButton(label) {
-                closePanel()
-                handler.postDelayed({ aiRewrite(ask) }, 350)
+                // 留在面板里改：改完直接替换宿主输入框的文字，面板不闪
+                runInPanel { aiRewrite(ask) }
             })
         }
         b.panelContent.addView(aiRow)
@@ -4661,6 +4695,8 @@ class AiImeService : InputMethodService() {
                 }
                 ic.commitText(result, 1)
                 ic.endBatchEdit()
+                // 面板挡着正文，不给个回执用户以为没反应
+                toast(getString(R.string.tools_rewritten))
             }.onFailure { Diag.e("ai rewrite apply failed", it) }
         }
     }
@@ -4883,39 +4919,71 @@ class AiImeService : InputMethodService() {
         }
     }
 
+    /** 状态栏第二行的一帧：前缀（淡化） + 正文 + 是否已配置好 */
+    private data class ModelFrame(val prefix: String, val body: String, val ready: Boolean)
+
+    /**
+     * 三个功能各跑各的模型，一行塞不下，所以轮播：
+     * AI 用 [Provider.model]，语音转文字用 [Provider.asrModelName]，
+     * 手写优先百度 OCR（配了 AK/SK 才算），否则复用智谱视觉模型。
+     */
+    private fun modelFrames(): List<ModelFrame> {
+        val provider = Prefs.activeProvider()
+        val usable = provider != null && provider.ready
+        val unset = getString(R.string.kb_model_unset)
+        // 账号名只是简称（「试用 AI」「智谱」），完整模型 ID 才是用户真正要看的：
+        // 同一个服务商能配多个模型，光看简称分不出当前跑的是哪一档。
+        val name = provider?.name.orEmpty()
+        val balance = provider?.let { AccountCache.get(it.id)?.balanceText }
+        val tail = if (!balance.isNullOrBlank()) " · $balance" else ""
+
+        val ai = ModelFrame(
+            getString(R.string.kb_model_prefix),
+            if (usable) "$name · ${provider!!.model}$tail" else unset,
+            usable
+        )
+        val asrReady = usable && provider!!.asrModelName.isNotBlank()
+        val voice = ModelFrame(
+            getString(R.string.kb_model_voice_prefix),
+            if (asrReady) "$name · ${provider!!.asrModelName}$tail" else unset,
+            asrReady
+        )
+        val baidu = Prefs.handwritingAk.isNotBlank() && Prefs.handwritingSk.isNotBlank()
+        val hwProvider = handwritingProvider()
+        val hw = ModelFrame(
+            getString(R.string.kb_model_hw_prefix),
+            when {
+                baidu -> getString(R.string.kb_hw_model_baidu)
+                hwProvider != null -> "$name · ${ZhipuVisionOcr.MODEL}$tail"
+                else -> unset
+            },
+            baidu || hwProvider != null
+        )
+        return listOf(ai, voice, hw)
+    }
+
     private fun updateAccountBar() {
         val b = binding ?: return
-        val provider = Prefs.activeProvider()
-        val body = when {
-            provider == null -> getString(R.string.kb_model_unset)
-            !provider.ready -> getString(R.string.kb_model_unset)
-            else -> {
-                // 账号名只是简称（「试用 AI」「智谱」），完整模型 ID 才是用户真正要看的：
-                // 同一个服务商能配多个模型，光看简称分不出当前跑的是哪一档。
-                // 余额放最后，一行放不下时由 ellipsize 先截它，保住模型名。
-                val balance = AccountCache.get(provider.id)?.balanceText
-                buildString {
-                    append(provider.name).append(" · ").append(provider.model)
-                    if (!balance.isNullOrBlank()) append(" · ").append(balance)
-                }
-            }
-        }
+        val frames = modelFrames()
+        val f = frames[modelFrame % frames.size]
         // 前缀只淡化颜色，字号与模型名一致
-        val prefix = getString(R.string.kb_model_prefix)
         b.accText.text = android.text.SpannableStringBuilder().apply {
-            append(prefix)
+            append(f.prefix)
             val end = length
-            append(body)
+            append(f.body)
             setSpan(
                 android.text.style.ForegroundColorSpan(pal.muted), 0, end,
                 android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
             )
         }
-        b.accText.typeface = if (provider == null || !provider.ready) {
-            android.graphics.Typeface.DEFAULT_BOLD
-        } else {
+        // 没配好的一帧加粗：轮播时一眼能分清「哪个功能还没通」
+        b.accText.typeface = if (f.ready) {
             android.graphics.Typeface.DEFAULT
+        } else {
+            android.graphics.Typeface.DEFAULT_BOLD
         }
+        // 提示可点：三帧轮播容易被当成静态文字，不点开就不知道这里能进账号面板
+        b.accText.contentDescription = f.prefix + f.body
     }
 
     private fun refreshAccountQuietly() {
