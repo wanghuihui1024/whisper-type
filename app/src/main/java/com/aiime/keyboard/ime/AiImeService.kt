@@ -208,6 +208,8 @@ class AiImeService : InputMethodService() {
     private var askInput: android.widget.EditText? = null
     /** 面板顶部「已记住前 N 轮 · 点此新对话」提示行，无记忆时隐藏 */
     private var askCtxView: TextView? = null
+    /** 面板版回答区：外框（限高可滚动）+ 文字。裸 TextView 会随内容无限长把键盘撑出屏幕 */
+    private var askAnswerBox: android.widget.ScrollView? = null
     private var askAnswerView: TextView? = null
     private var askInsertRow: LinearLayout? = null
     /** 面板版思考过程：外框（限高可滚动）+ 文字 */
@@ -2522,13 +2524,31 @@ class AiImeService : InputMethodService() {
         askPanelThinkBox = thinkBox
         askPanelThink = thinkText
 
+        // 回答区：固定上限 + 内部滚动。正文动辄几千字，裸 TextView 会随内容无限长，
+        // 把整个键盘（pane 是 WRAP_CONTENT）顶出屏幕，超出部分没有滚动容器就完全滑不动。
+        // 上限按可用键盘高度留一部分，短回答 WRAP_CONTENT 跟着内容走，不留空白。
+        val answerBox = android.widget.ScrollView(this).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            isFillViewport = false
+            // 留一条滚动条当视觉提示，用户才知道下面还有内容能滑
+            isVerticalScrollBarEnabled = true
+            scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
+        }
         val answer = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(pal.onSurface)
             setPadding(dp(2), dp(8), dp(2), dp(2))
-            visibility = View.GONE
         }
-        column.addView(answer)
+        answerBox.addView(answer, android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        column.addView(answerBox)
+        askAnswerBox = answerBox
 
         val insertRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2592,6 +2612,12 @@ class AiImeService : InputMethodService() {
         askBusy = false
         askInput?.setText("")
         askAnswerText = ""
+        askAnswerBox?.apply {
+            layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            layoutParams = layoutParams
+            scrollTo(0, 0)
+            visibility = View.GONE
+        }
         clearAskImage(silent = true)
         resetAskThink()
         askPane?.visibility = View.GONE
@@ -2677,13 +2703,62 @@ class AiImeService : InputMethodService() {
         // 思考区已经在显示「正在思考…」了，回答区就别再来一条同样的占位
         val thinkShowing = askPanelThinkBox?.visibility == View.VISIBLE
         val showPlaceholder = askBusy && !hasAnswer && !thinkShowing
-        askAnswerView?.visibility = if (hasAnswer || showPlaceholder) View.VISIBLE else View.GONE
+        val showAnswer = hasAnswer || showPlaceholder
+        askAnswerBox?.visibility = if (showAnswer) View.VISIBLE else View.GONE
         askAnswerView?.text = when {
             hasAnswer -> askAnswerText
             showPlaceholder -> getString(R.string.ask_ai_thinking)
             else -> ""
         }
+        if (showAnswer) {
+            fitAskAnswerBoxHeight()
+            if (hasAnswer) followAskAnswerBottom()
+        }
         askInsertRow?.visibility = if (hasAnswer && !askBusy) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * 回答区高度跟内容自适应：短回答 WRAP_CONTENT 不留白，超过上限就限高并交给内部滚动。
+     * 上限取屏幕高度的 1/4（钳在 150~280dp），任何机型都不会把键盘撑出屏幕。
+     */
+    private fun fitAskAnswerBoxHeight() {
+        val box = askAnswerBox ?: return
+        val tv = askAnswerView ?: return
+        box.post {
+            if (askAnswerText.isBlank()) {
+                // 占位或已清空：高度跟内容走，别留下一次限高的空白
+                if (box.layoutParams.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+                    box.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    box.layoutParams = box.layoutParams
+                }
+                return@post
+            }
+            val w = box.width - box.paddingLeft - box.paddingRight
+            if (w <= 0) return@post
+            tv.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            val dm = resources.displayMetrics
+            val screenDp = dm.heightPixels.toFloat() / dm.density
+            val maxPx = dp((screenDp * 0.25f).toInt().coerceIn(150, 280))
+            val need = tv.measuredHeight + box.paddingTop + box.paddingBottom
+            val target = minOf(need, maxPx)
+            if (box.layoutParams.height != target) {
+                box.layoutParams.height = target
+                box.layoutParams = box.layoutParams
+            }
+        }
+    }
+
+    /** 流式回答变长时贴底；用户已经手动上滑看历史就不抢滚动位置。 */
+    private fun followAskAnswerBottom() {
+        val box = askAnswerBox ?: return
+        box.post {
+            val tv = askAnswerView ?: return@post
+            val atBottom = box.scrollY + box.height >= tv.height - dp(24)
+            if (atBottom) box.fullScroll(View.FOCUS_DOWN)
+        }
     }
 
     /** 往面板输入框的光标处插入文字（支持替换选中内容）。 */
