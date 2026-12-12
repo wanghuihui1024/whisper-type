@@ -63,6 +63,9 @@ android {
         buildConfigField("String", "AI_BUILTIN_KEY", "\"${cfg("AI_BUILTIN_KEY")}\"")
         buildConfigField("String", "AI_BUILTIN_BASE", "\"${cfg("AI_BUILTIN_BASE")}\"")
         buildConfigField("String", "AI_BUILTIN_MODEL", "\"${cfg("AI_BUILTIN_MODEL")}\"")
+        // 内置账号的语音模型单独可配：厂商 Key 没买 ASR 资源包时留空，
+        // 免得语音按钮点下去只会拿到「余额不足」。
+        buildConfigField("String", "AI_BUILTIN_ASR_MODEL", "\"${cfg("AI_BUILTIN_ASR_MODEL")}\"")
 
         // 版本来源：多源，; 分隔按顺序尝试，可在 local.properties 覆盖。
         // 第一源为仓库内静态 update.json（raw 直链，不占 API 配额）；

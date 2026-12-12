@@ -56,7 +56,8 @@ enum class ProviderType(
         price = "内置额度",
         site = "https://open.bigmodel.cn/",
         keyPage = "https://open.bigmodel.cn/usercenter/apikeys",
-        defaultAsrModel = "glm-asr-2512"
+        // 内置通道可能是转发代理，也可能只有文本额度；ASR 模型交给构建参数决定。
+        defaultAsrModel = BuildConfig.AI_BUILTIN_ASR_MODEL
     ),
     TRIAL(
         label = "公共试用通道",

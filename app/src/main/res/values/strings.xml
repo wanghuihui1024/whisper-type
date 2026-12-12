@@ -372,7 +372,7 @@
     <string name="hw_recognize">识别</string>
     <string name="hw_close">收起</string>
     <string name="hw_hint">在下方手写，写完点识别</string>
-    <string name="hw_need_key">请先在 设置 → 手写输入 里填百度 API Key / Secret</string>
+    <string name="hw_need_key">请先在设置里配百度 Key，或给 AI 通道配智谱 Key</string>
     <string name="hw_recognizing">识别中…</string>
     <string name="hw_empty">先写点什么再识别</string>
     <string name="hw_failed">识别失败：%1$s</string>
@@ -382,7 +382,7 @@
     <string name="layout_t9">九宫格拼音</string>
     <string name="layout_t9_wubi">九宫格五笔</string>
     <string name="settings_handwriting">手写输入</string>
-    <string name="settings_handwriting_hint">用百度「手写文字识别」接口。没配过就点上面的链接创建应用，把 API Key / Secret Key 复制回来填上。</string>
+    <string name="settings_handwriting_hint">优先用百度「手写文字识别」；没填百度 Key 时，复用当前智谱 AI 通道的 Key 走视觉模型识别。两条都没有就用不了手写。</string>
     <string name="hw_ak">API Key</string>
     <string name="hw_sk">Secret Key</string>
     <string name="hw_key_hint">粘贴后点确定</string>
@@ -394,7 +394,7 @@
     <string name="settings_voice_hint">按住语音键说话，先转成文字再上屏。上面的选项只影响语音识别这一路，与回复生成无关。</string>
     <string name="settings_voice_no_model">当前账号没配语音模型，按语音键只会一直报错 · 点这里去配（智谱 GLM、硅基流动）</string>
     <string name="settings_model_warn">当前账号还不可用，键盘里的 AI 回复点了没反应 · 点这里设置模型服务商</string>
-    <string name="settings_hw_no_key">手写要百度 OCR 的 AK/SK，缺一个都画不出字 · 点这里去百度智能云创建应用</string>
+    <string name="settings_hw_no_key">手写要百度 AK/SK，或已配 Key 的智谱 AI 通道 · 点这里去配</string>
 
     <!-- 版本更新 -->
     <string name="settings_version">版本 %1$s</string>
@@ -427,7 +427,7 @@
     <string name="onboard_start">开始使用</string>
     <string name="onboard_1_title">读懂对话，一键回复</string>
     <string name="onboard_1_body">键盘弹出时读取当前聊天内容，直接给出几条接得上的回复。点一下就上屏，不用自己组织语言。</string>
-    <string name="onboard_1_key_note">AI 回复、语音转文字、手写三处 Key 分开配，多半不是同一家；不配也能正常打字</string>
+    <string name="onboard_1_key_note">AI 回复和手写可共用智谱 Key；语音另需带语音模型的账号；不配也能正常打字</string>
     <string name="onboard_2_title">说话就是打字</string>
     <string name="onboard_2_body">按住麦克风说完，文字自动上屏。方言也认，还能边说边翻成外语。</string>
     <string name="onboard_2_key_note">语音转文字要走带语音模型的账号（如智谱 GLM、硅基流动），没配会一直识别失败</string>
@@ -440,7 +440,7 @@
     <string name="onboard_step2_title">切换到轻语</string>
     <string name="onboard_step2_body">回首页点「去切换」，选「轻语输入法」；打字时点输入法切换图标也行</string>
     <string name="onboard_step3_title">配置 API Key（按需）</string>
-    <string name="onboard_step3_body">AI 回复配模型服务商的 Key；语音转文字要带语音模型的账号；手写配百度 OCR 的 AK/SK；用不到的跳过</string>
+    <string name="onboard_step3_body">AI 回复配模型服务商的 Key；手写没填百度 Key 时可用智谱 Key；语音要带语音模型的账号；用不到的跳过</string>
     <string name="onboard_step4_title">开启屏幕读取（需无障碍权限）</string>
     <string name="onboard_step4_body">到系统设置里给轻语开启无障碍权限，AI 才看得懂聊天内容；不开也能正常打字</string>
     <string name="onboard_step_done">已启用</string>

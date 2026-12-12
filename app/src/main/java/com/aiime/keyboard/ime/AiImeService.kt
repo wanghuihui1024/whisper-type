@@ -53,6 +53,7 @@ import com.aiime.keyboard.ai.AsrClient
 import com.aiime.keyboard.ai.BaiduOcr
 import com.aiime.keyboard.ai.ReplyEngine
 import com.aiime.keyboard.ai.VoiceRecorder
+import com.aiime.keyboard.ai.ZhipuVisionOcr
 import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.context.ScreenReaderService
@@ -62,6 +63,8 @@ import com.aiime.keyboard.data.ClipHistory
 import com.aiime.keyboard.data.ClipItem
 import com.aiime.keyboard.data.Phrase
 import com.aiime.keyboard.data.PhraseStore
+import com.aiime.keyboard.data.Provider
+import com.aiime.keyboard.data.ProviderType
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.Updater
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
@@ -2837,9 +2840,18 @@ class AiImeService : InputMethodService() {
         btn.background = if (active) SkinDrawables.hwActive(pal) else null
     }
 
-    /** 手写必须走百度 OCR，没配 Key 就先别让用户白写一场，直接送去设置页。 */
+    /**
+     * 手写有两条路：百度 OCR（AK/SK），或复用当前智谱通道的 Key 走视觉模型。
+     * 百度优先——用户专门配过 AK/SK 就说明他要走那条；没配才用 AI 通道兜底。
+     */
+    private fun handwritingProvider(): Provider? = Prefs.activeProvider()?.takeIf {
+        it.ready && it.apiKey.isNotBlank() &&
+            (it.type == ProviderType.ZHIPU || it.baseUrl.contains("bigmodel.cn", ignoreCase = true))
+    }
+
     private fun handwritingReady(): Boolean {
         if (Prefs.handwritingAk.isNotBlank() && Prefs.handwritingSk.isNotBlank()) return true
+        if (handwritingProvider() != null) return true
         toast(getString(R.string.hw_need_key))
         openSettings(scrollTo = SETTINGS_ANCHOR_HW)
         return false
@@ -2876,13 +2888,18 @@ class AiImeService : InputMethodService() {
             toggleHandwriting(false)
             return
         }
+        val baiduReady = Prefs.handwritingAk.isNotBlank() && Prefs.handwritingSk.isNotBlank()
         val ak = Prefs.handwritingAk
         val sk = Prefs.handwritingSk
+        val visionProvider = if (baiduReady) null else handwritingProvider()
         hwRecognizing = true
         toast(getString(R.string.hw_recognizing))
         val bitmap = canvas.exportBitmap()
         scope.launch {
-            val result = runCatching { BaiduOcr.recognize(ak, sk, bitmap) }
+            val result = runCatching {
+                if (visionProvider != null) ZhipuVisionOcr.recognize(visionProvider, bitmap)
+                else BaiduOcr.recognize(ak, sk, bitmap)
+            }
             hwRecognizing = false
             result.onSuccess { text ->
                 if (text.isBlank()) {

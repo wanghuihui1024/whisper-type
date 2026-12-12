@@ -719,10 +719,12 @@ class SettingsActivity : AppCompatActivity() {
     private fun renderHandwriting() {
         val c = binding.hwCard
         c.removeAllViews()
-        bindWarn(
-            binding.hwWarn,
-            Prefs.handwritingAk.isBlank() || Prefs.handwritingSk.isBlank()
-        ) { WebLink.open(this, HW_CONSOLE_URL) }
+        val baiduReady = Prefs.handwritingAk.isNotBlank() && Prefs.handwritingSk.isNotBlank()
+        val zhipuReady = Prefs.activeProvider()?.let {
+            it.ready && it.apiKey.isNotBlank() &&
+                (it.type == ProviderType.ZHIPU || it.baseUrl.contains("bigmodel.cn", ignoreCase = true))
+        } == true
+        bindWarn(binding.hwWarn, !baiduReady && !zhipuReady) { WebLink.open(this, HW_CONSOLE_URL) }
         c.addView(FormUi.textRow(this, getString(R.string.hw_ak), Prefs.handwritingAk) {
             Prefs.handwritingAk = it
             renderHandwriting()

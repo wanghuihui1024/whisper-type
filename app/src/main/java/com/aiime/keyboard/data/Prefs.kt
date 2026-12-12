@@ -21,8 +21,9 @@ object Prefs {
     private const val KEY_AI_SCHEMA = "ai_schema_version"
 
     /** 2：引入「默认 AI + 试用通道」，服务商从 3 家扩到全量目录
-     *  3：术语表统一，账号默认名「试用通道」→「试用 AI」 */
-    private const val AI_SCHEMA = 3
+     *  3：术语表统一，账号默认名「试用通道」→「试用 AI」
+     *  4：构建参数变化时同步内置通道（含清空 ASR 模型） */
+    private const val AI_SCHEMA = 4
 
     const val ID_BUILTIN = "builtin"
     const val ID_TRIAL = "trial"
@@ -101,6 +102,23 @@ object Prefs {
             changed = true
         }
 
+        // 4：老版本只在首次安装时把 BuildConfig 写进内置账号，换 Key / 换模型后
+        // 覆盖安装不生效。这里按构建参数刷新一次；ASR 模型允许配置成空（没有 ASR 额度时）。
+        val bi = list.indexOfFirst { it.id == ID_BUILTIN && it.type == ProviderType.BUILTIN }
+        if (bi >= 0) {
+            val old = list[bi]
+            val updated = old.copy(
+                baseUrl = BuildConfig.AI_BUILTIN_BASE.ifBlank { old.baseUrl },
+                model = BuildConfig.AI_BUILTIN_MODEL.ifBlank { old.model },
+                apiKey = BuildConfig.AI_BUILTIN_KEY.ifBlank { old.apiKey },
+                asrModel = BuildConfig.AI_BUILTIN_ASR_MODEL
+            )
+            if (updated != old) {
+                list[bi] = updated
+                changed = true
+            }
+        }
+
         if (list.none { it.id == ID_TRIAL }) {
             list.add(
                 Provider(
@@ -117,6 +135,11 @@ object Prefs {
         }
 
         if (changed) saveProviders(list)
+
+        // 试用通道只是兜底：内置通道一旦有了可用 Key，就切回内置（用户明确选过别的则不动）。
+        if (activeId() == ID_TRIAL && list.firstOrNull { it.id == ID_BUILTIN }?.ready == true) {
+            sp.edit().putString(KEY_ACTIVE, ID_BUILTIN).apply()
+        }
 
         if (activeId().isBlank() || list.none { it.id == activeId() }) {
             val firstReady = list.firstOrNull { it.ready }
