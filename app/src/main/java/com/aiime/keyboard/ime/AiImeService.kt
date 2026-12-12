@@ -979,10 +979,59 @@ class AiImeService : InputMethodService() {
      */
     private fun isMeaningful(text: String): Boolean = text.any { it.isLetterOrDigit() }
 
+    /**
+     * 语音写字的落点：问 AI 面板开着时写进面板输入框，否则写进宿主 App。
+     *
+     * 面板里键盘打字本来就走 commit() → insertIntoAskInput()，语音必须跟它一致；
+     * 之前这里直接 commitText 到 currentInputConnection，光标明明在面板输入框里，
+     * 文字却跑到微信等宿主输入框，就是因为漏了这个分支。
+     */
+    private fun commitVoice(text: String) {
+        if (askMode) insertIntoAskInput(text) else currentInputConnection?.commitText(text, 1)
+    }
+
+    /** 取当前编辑目标的全文与光标位置；面板与宿主的差异都收在这里 */
+    private fun voiceTarget(): Pair<String, Int>? {
+        if (askMode) {
+            val t = askInput?.text?.toString() ?: return null
+            val cur = (askInput?.selectionEnd ?: t.length).coerceIn(0, t.length)
+            return t to cur
+        }
+        val ic = currentInputConnection ?: return null
+        val et = runCatching {
+            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        }.getOrNull() ?: return null
+        val full = et.text?.toString().orEmpty()
+        val cur = if (et.selectionEnd in 1..full.length) et.selectionEnd else full.length
+        return full to cur
+    }
+
+    /** 把光标左侧 len 个字符替换成 text；返回是否真的替换了 */
+    private fun replaceBeforeCursor(len: Int, text: String): Boolean {
+        if (askMode) {
+            val edit = askInput ?: return false
+            val editable = edit.text ?: return false
+            val cur = edit.selectionEnd.coerceIn(0, editable.length)
+            if (cur < len) return false
+            editable.replace(cur - len, cur, text)
+            edit.setSelection(cur - len + text.length)
+            renderAskPanel()
+            return true
+        }
+        val ic = currentInputConnection ?: return false
+        return runCatching {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(len, 0)
+            ic.commitText(text, 1)
+            ic.endBatchEdit()
+            true
+        }.getOrDefault(false)
+    }
+
     /** 语音结果直接插入，不触发联想，避免打断正在进行的下一段识别 */
     private fun appendVoiceText(text: String) {
         Diag.d("voice chunk=\"${text}\", len=${text.length}")
-        currentInputConnection?.commitText(text, 1)
+        commitVoice(text)
         voiceCommitted.append(text)
         voiceChars += text.length
         voiceStatus = if (recorder.isRecording) {
@@ -1074,16 +1123,14 @@ class AiImeService : InputMethodService() {
     private fun applyVoiceFix(fix: String) {
         val raw = voiceCommitted.toString()
         voiceFix = null
-        val ic = currentInputConnection
         if (raw.isEmpty()) {
             refreshCandidates()
             return
         }
-        val et = runCatching {
-            ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-        }.getOrNull()
-        val cursor = et?.selectionEnd ?: -1
-        val full = et?.text?.toString().orEmpty()
+        val (full, cursor) = voiceTarget() ?: run {
+            refreshCandidates()
+            return
+        }
         if (cursor < raw.length || full.length < cursor) {
             refreshCandidates()
             return
@@ -1093,18 +1140,14 @@ class AiImeService : InputMethodService() {
             refreshCandidates()
             return
         }
-        runCatching {
-            ic?.beginBatchEdit()
-            ic?.deleteSurroundingText(raw.length, 0)
-            ic?.commitText(fix, 1)
-            ic?.endBatchEdit()
-        }.onFailure { Diag.e("voice fix apply failed", it) }
-            .onSuccess {
-                Diag.d("voice fix applied: ${raw.length} -> ${fix.length}")
-                voiceChars = fix.length
-                voiceCommitted.setLength(0)
-                voiceCommitted.append(fix)
-            }
+        if (replaceBeforeCursor(raw.length, fix)) {
+            Diag.d("voice fix applied: ${raw.length} -> ${fix.length}")
+            voiceChars = fix.length
+            voiceCommitted.setLength(0)
+            voiceCommitted.append(fix)
+        } else {
+            Diag.e("voice fix apply failed", null)
+        }
         refreshCandidates()
     }
 
@@ -1134,29 +1177,18 @@ class AiImeService : InputMethodService() {
         if (translated.isBlank() || translated == raw) return
         if (translated.length > raw.length * 6 + 40) return
 
-        val ic = currentInputConnection ?: return
-        val et = runCatching {
-            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-        }.getOrNull() ?: return
-        val full = et.text?.toString().orEmpty()
-        val cursor = when {
-            et.selectionEnd in 1..full.length -> et.selectionEnd
-            else -> full.length
-        }
+        val (full, cursor) = voiceTarget() ?: return
         if (cursor < raw.length || full.length < cursor) return
         if (full.substring(cursor - raw.length, cursor) != raw) return
 
-        runCatching {
-            ic.beginBatchEdit()
-            ic.deleteSurroundingText(raw.length, 0)
-            ic.commitText(translated, 1)
-            ic.endBatchEdit()
-        }.onSuccess {
+        if (replaceBeforeCursor(raw.length, translated)) {
             Diag.d("voice translated: ${raw.length} -> ${translated.length}")
             voiceChars = translated.length
             voiceCommitted.setLength(0)
             voiceCommitted.append(translated)
-        }.onFailure { Diag.e("translate apply failed", it) }
+        } else {
+            Diag.e("translate apply failed", null)
+        }
     }
 
     private suspend fun applyPunctuationPass() {
@@ -1185,34 +1217,23 @@ class AiImeService : InputMethodService() {
         }
         if (fixed == raw) return
 
-        val ic = currentInputConnection ?: return
-
         // 替换前先确认「语音文本还在原处、没被用户改过」，
         // 否则按长度删除会误删用户手动输入的内容
-        val et = runCatching {
-            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-        }.getOrNull() ?: return
-        val cursor = et.selectionEnd
-        val full = et.text?.toString().orEmpty()
+        val (full, cursor) = voiceTarget() ?: return
         if (cursor < raw.length || full.length < cursor) return
         if (full.substring(cursor - raw.length, cursor) != raw) {
             Diag.d("punct skipped: 文本已被用户改动")
             return
         }
 
-        runCatching {
-            ic.beginBatchEdit()
-            // 光标此刻停在语音文本末尾，往前删掉原文再写入整理版
-            ic.deleteSurroundingText(raw.length, 0)
-            ic.commitText(fixed, 1)
-            ic.endBatchEdit()
-        }.onFailure { Diag.e("punct apply failed", it) }
-            .onSuccess {
-                Diag.d("punct applied: ${raw.length} -> ${fixed.length}")
-                voiceChars = fixed.length
-                voiceCommitted.setLength(0)
-                voiceCommitted.append(fixed)
-            }
+        if (replaceBeforeCursor(raw.length, fixed)) {
+            Diag.d("punct applied: ${raw.length} -> ${fixed.length}")
+            voiceChars = fixed.length
+            voiceCommitted.setLength(0)
+            voiceCommitted.append(fixed)
+        } else {
+            Diag.e("punct apply failed", null)
+        }
     }
 
     private val autoStopVoice = Runnable {
@@ -1445,6 +1466,21 @@ class AiImeService : InputMethodService() {
      * 且要求它此刻仍紧贴光标左侧，避免用户已经改过内容时误删。
      */
     private fun undoLastCommit() {
+        // 面板里的内容不受 undoText 管理（commit() 早就 return 掉了），
+        // 语音指令「撤销」只能按已上屏的语音文本回退
+        if (askMode) {
+            val raw = voiceCommitted.toString()
+            if (raw.isEmpty()) return
+            val (full, cursor) = voiceTarget() ?: return
+            if (cursor < raw.length || full.length < cursor) return
+            if (full.substring(cursor - raw.length, cursor) != raw) return
+            if (replaceBeforeCursor(raw.length, "")) {
+                voiceCommitted.setLength(0)
+                voiceChars = 0
+                Diag.d("undo ask voice: ${raw.length}")
+            }
+            return
+        }
         val text = undoText ?: return
         val ic = currentInputConnection ?: return
         runCatching {
@@ -2102,6 +2138,11 @@ class AiImeService : InputMethodService() {
     }
 
     private fun sendEnter() {
+        // 问 AI 面板里回车 = 换行，不能走宿主的 editor action（会把微信消息直接发出去）
+        if (askMode) {
+            insertIntoAskInput("\n")
+            return
+        }
         if (!sendDefaultEditorAction(true)) {
             commit("\n")
         }
