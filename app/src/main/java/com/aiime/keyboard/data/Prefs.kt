@@ -247,6 +247,11 @@ object Prefs {
         get() = sp.getBoolean("ask_show_thinking", true)
         set(v) = sp.edit().putBoolean("ask_show_thinking", v).apply()
 
+    /** 带图片提问时用的模型；留空表示按服务商自动挑一个视觉模型。 */
+    var askVisionModel: String
+        get() = sp.getString("ask_vision_model", "") ?: ""
+        set(v) = sp.edit().putString("ask_vision_model", v.trim()).apply()
+
     /**
      * 「问一下 AI」多轮对话记忆的 JSON（AiTurn 数组），结构与轮数上限见 AiMemory。
      * 单独两个字段而不是塞进 providers：记忆是会话态数据，跟账号配置生命周期不同。

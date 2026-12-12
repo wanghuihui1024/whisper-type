@@ -14,6 +14,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnPreDraw
+import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.PhraseStore
@@ -892,6 +893,41 @@ class SettingsActivity : AppCompatActivity() {
                 Prefs.askShowThinking
             ) { Prefs.askShowThinking = it }
         )
+        c.addView(FormUi.divider(this))
+        val autoVision = Prefs.activeProvider()?.let { AiClient.visionModel(it) }.orEmpty()
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.pref_ask_vision_model),
+                if (Prefs.askVisionModel.isBlank()) {
+                    getString(R.string.pref_ask_vision_auto, autoVision)
+                } else {
+                    Prefs.askVisionModel
+                }
+            ) { showVisionModelSetup(autoVision) }
+        )
+    }
+
+    /** 图片提问走视觉模型；留空自动按服务商选，手动填则覆盖。 */
+    private fun showVisionModelSetup(auto: String) {
+        val ctx = this
+        val input = android.widget.EditText(ctx).apply {
+            setText(Prefs.askVisionModel)
+            setSingleLine()
+            hint = auto.ifBlank { "glm-4v-flash" }
+            setPadding(FormUi.dp(ctx, 16), FormUi.dp(ctx, 10),
+                FormUi.dp(ctx, 16), FormUi.dp(ctx, 10))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.pref_ask_vision_model)
+            .setMessage(R.string.pref_ask_vision_model_sub)
+            .setView(input)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                Prefs.askVisionModel = input.text.toString()
+                renderAsk()
+            }
+            .show()
     }
 
     /** 回复生成：读屏取上下文后由 AI 给候选，下面这些参数只影响这一步。 */

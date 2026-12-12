@@ -154,19 +154,20 @@ object AiClient {
         maxTokens: Int = 500,
         temperature: Double = 0.6,
         thinking: Boolean = false,
+        imageModel: String = "",
         onDelta: (thinkingSoFar: String, contentSoFar: String) -> Unit
     ): String {
-        val nativeThink = isThinkingModel(provider.model)
+        // 带图片时改用视觉模型：同一个 Key/Base URL，只是模型 ID 不同
+        val model = imageModel.ifBlank { provider.model }
+        val nativeThink = isThinkingModel(model)
         val inlineThink = thinking && !nativeThink
         val sys = if (inlineThink) "$system\n\n$INLINE_THINK_RULE" else system
         val limit = if (inlineThink) maxTokens + 200 else maxTokens
         val body = JSONObject().apply {
-            put("model", provider.model)
+            put("model", model)
             put("messages", JSONArray().apply {
                 put(JSONObject().put("role", "system").put("content", sys))
-                turns.forEach { t ->
-                    put(JSONObject().put("role", t.role).put("content", t.content))
-                }
+                turns.forEach { t -> put(t.toMessageJson()) }
             })
             put("temperature", temperature)
             put("max_tokens", limit)
@@ -178,8 +179,8 @@ object AiClient {
         }
         val url = provider.baseUrl.trimEnd('/') + "/chat/completions"
         Diag.d(
-            "chat stream: model=${provider.model} thinking=$thinking native=$nativeThink " +
-                "inline=$inlineThink turns=${turns.size}"
+            "chat stream: model=$model thinking=$thinking native=$nativeThink " +
+                "inline=$inlineThink turns=${turns.size} images=${turns.sumOf { it.images.size }}"
         )
         val conn = try {
             URL(url).openConnection() as HttpURLConnection
@@ -268,11 +269,50 @@ object AiClient {
         maxTokens: Int = 500,
         temperature: Double = 0.6,
         thinking: Boolean = false,
+        imageModel: String = "",
         onDelta: (thinkingSoFar: String, contentSoFar: String) -> Unit
     ): String = streamChat(
         provider, system, listOf(AiTurn("user", user)),
-        maxTokens, temperature, thinking, onDelta
+        maxTokens, temperature, thinking, imageModel, onDelta
     )
+
+    /**
+     * 图片提问用哪个模型。优先用户设置；否则按服务商推断一个免费/常见的视觉模型。
+     * 模型名本身已是视觉模型（qwen-vl / gpt-4o / gemini …）时直接用，不额外换。
+     */
+    fun visionModel(provider: Provider, configured: String = ""): String {
+        if (configured.isNotBlank()) return configured.trim()
+        val model = provider.model.lowercase()
+        if (listOf("vl", "vision", "4v", "4o", "gemini", "step-1v").any { model.contains(it) }) {
+            return provider.model
+        }
+        val host = provider.baseUrl.lowercase()
+        return when {
+            host.contains("bigmodel") -> "glm-4v-flash"
+            host.contains("dashscope") -> "qwen-vl-max-latest"
+            host.contains("api.openai.com") -> "gpt-4o-mini"
+            host.contains("generativelanguage") -> "gemini-2.0-flash"
+            else -> provider.model
+        }
+    }
+
+    /**
+     * OpenAI 兼容协议的多模态 content：文本 + 若干 image_url。
+     * 纯文字轮次仍发字符串，保证不破坏现有的纯文本服务商。
+     */
+    private fun AiTurn.toMessageJson(): JSONObject = JSONObject()
+        .put("role", role)
+        .put("content", if (images.isEmpty()) {
+            content
+        } else {
+            JSONArray().apply {
+                put(JSONObject().put("type", "text").put("text", content))
+                images.forEach { url ->
+                    put(JSONObject().put("type", "image_url")
+                        .put("image_url", JSONObject().put("url", url)))
+                }
+            }
+        })
 
     fun testConnection(provider: Provider): String {
         val reply = chat(provider, "只回复 pong", "ping", maxTokens = 12, temperature = 0.0)

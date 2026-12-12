@@ -8,8 +8,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.util.Base64
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
 import android.os.Handler
@@ -36,6 +38,7 @@ import com.aiime.keyboard.BuildConfig
 import com.aiime.keyboard.Diag
 import com.aiime.keyboard.EXTRA_OPEN_UPDATE
 import com.aiime.keyboard.EXTRA_SETTINGS_SCROLL_TO
+import com.aiime.keyboard.ImagePickActivity
 import com.aiime.keyboard.MainActivity
 import com.aiime.keyboard.Perf
 import com.aiime.keyboard.SETTINGS_ANCHOR_AI
@@ -46,6 +49,7 @@ import com.aiime.keyboard.SettingsActivity
 import com.aiime.keyboard.ai.AccountCache
 import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.ai.AiException
+import com.aiime.keyboard.ai.AiImage
 import com.aiime.keyboard.ai.AiMemory
 import com.aiime.keyboard.ai.AiTurn
 import com.aiime.keyboard.ai.PredictEngine
@@ -210,6 +214,17 @@ class AiImeService : InputMethodService() {
     private var askPanelThinkBox: android.widget.ScrollView? = null
     private var askPanelThink: TextView? = null
     private var askPanelThinkExpanded = false
+    /** 本轮附图（base64 data URL）。只活内存里：发完/收起就清，不写记忆 */
+    private var askAttachedImage: String? = null
+    private var askImageButton: TextView? = null
+    private var askImagePreviewRow: LinearLayout? = null
+    private var askImagePreview: android.widget.ImageView? = null
+    /** 图片按钮归属：true=键盘内提问面板，false=宿主输入框那套流式面板 */
+    private var askImageTargetPanel = true
+    /** 流式面板的当前问题/账号：相册回来后要按同样的参数重发一次 */
+    private var askStreamQuestion = ""
+    private var askStreamProvider: Provider? = null
+    private var askStreamImageButton: TextView? = null
     private val askBuffer = StringBuilder()
     private var askAnswerText: String = ""
     private var askMode = false
@@ -2428,6 +2443,26 @@ class AiImeService : InputMethodService() {
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(2) })
 
+        // 附图预览：有图才出现，点一下就移除，避免用户不知道怎么撤销
+        val previewRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(dp(2), dp(6), dp(2), 0)
+            setOnClickListener { clearAskImage() }
+        }
+        val thumb = android.widget.ImageView(this).apply {
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            background = SkinDrawables.key(pal)
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        }
+        previewRow.addView(thumb)
+        previewRow.addView(panelText(getString(R.string.ask_ai_image_added), pal.muted, 11.5f)
+            .apply { setPadding(dp(8), 0, 0, 0) })
+        column.addView(previewRow)
+        askImagePreviewRow = previewRow
+        askImagePreview = thumb
+
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(6), 0, 0)
@@ -2439,7 +2474,10 @@ class AiImeService : InputMethodService() {
         buttons.addView(hwButton(getString(R.string.hw_close)) {
             closeAskPanel()
         }, btnParams(1f))
-        // 三个按钮同权重：都是同级操作，主次靠颜色区分（发送用强调色），不靠宽度
+        askImageButton = hwButton(getString(R.string.ask_ai_image)) {
+            startAskImagePick(true)
+        }.also { buttons.addView(it, btnParams(1f)) }
+        // 四个按钮同权重：都是同级操作，主次靠颜色区分（发送用强调色），不靠宽度
         buttons.addView(hwButton(getString(R.string.ask_ai_send), accent = true) {
             sendAskQuestion()
         }, btnParams(1f))
@@ -2506,6 +2544,8 @@ class AiImeService : InputMethodService() {
         val b = binding ?: return
         val pane = askPane ?: return
         askMode = true
+        // 相册选图时面板可能还没建好/已收起，取回寄存在那儿的图
+        AiImage.takePending()?.let { onAskImagePicked(it) }
         askInput?.setText(prefill)
         askAnswerText = ""
         askBusy = false
@@ -2535,11 +2575,69 @@ class AiImeService : InputMethodService() {
         askBusy = false
         askInput?.setText("")
         askAnswerText = ""
+        clearAskImage(silent = true)
         resetAskThink()
         askPane?.visibility = View.GONE
         // 面板里可能留下了未上屏的组合串，收起时一并清掉
         RimeEngine.clearComposition()
         refreshCandidates()
+    }
+
+    /** Service 拿不到相册的 onActivityResult，借透明 Activity 中转 */
+    private fun startAskImagePick(panel: Boolean) {
+        askImageTargetPanel = panel
+        runCatching {
+            startActivity(Intent(this, ImagePickActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        }.onFailure { toast(getString(R.string.ask_ai_image_fail)) }
+    }
+
+    /** 相册回传图片：返回 true 表示键盘面板已接手 */
+    fun onAskImagePicked(dataUrl: String): Boolean {
+        askAttachedImage = dataUrl
+        renderAskImage()
+        if (!askImageTargetPanel) {
+            val p = askStreamProvider ?: Prefs.activeProvider()
+            if (p != null && p.ready) {
+                val q = askStreamQuestion.ifBlank { getString(R.string.ask_ai_image_prompt) }
+                startAsk(q, p, resend = true)
+            }
+        } else if (!askMode) {
+            openAskPanel()
+        }
+        toast(getString(R.string.ask_ai_image_added))
+        return true
+    }
+
+    private fun clearAskImage(silent: Boolean = false) {
+        askAttachedImage = null
+        renderAskImage()
+        if (!silent) toast(getString(R.string.ask_ai_image_removed))
+    }
+
+    /** 两个提问面板的图片按钮和缩略图共用一份状态 */
+    private fun renderAskImage() {
+        val has = askAttachedImage != null
+        askImageButton?.apply {
+            text = getString(R.string.ask_ai_image) + if (has) " ✓" else ""
+            setTextColor(if (has) pal.accent else pal.onSurface)
+        }
+        askStreamImageButton?.apply {
+            text = getString(R.string.ask_ai_image) + if (has) " ✓" else " +"
+            setTextColor(if (has) pal.accent else pal.onSurface)
+        }
+        askImagePreviewRow?.visibility = if (has) View.VISIBLE else View.GONE
+        if (has) {
+            runCatching {
+                val bytes = Base64.decode(
+                    askAttachedImage.orEmpty().substringAfter(",", ""), Base64.NO_WRAP
+                )
+                askImagePreview?.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+            }
+        } else {
+            askImagePreview?.setImageBitmap(null)
+        }
     }
 
     /** 清掉面板版思考区，避免下次打开看到上一次的推理 */
@@ -2599,16 +2697,23 @@ class AiImeService : InputMethodService() {
 
     private fun sendAskQuestion() {
         if (askBusy) return
-        val q = askInput?.text?.toString()?.trim().orEmpty()
+        val image = askAttachedImage
+        var q = askInput?.text?.toString()?.trim().orEmpty()
         if (q.isEmpty()) {
-            toast(getString(R.string.hw_empty))
-            return
+            // 只有图片也能问：贴图时文字不是必填
+            if (image == null) {
+                toast(getString(R.string.hw_empty))
+                return
+            }
+            q = getString(R.string.ask_ai_image_prompt)
         }
         val provider = Prefs.activeProvider() ?: return
         if (!provider.ready) {
             toast(getString(R.string.voice_need_provider))
             return
         }
+        // 有图就换视觉模型；同一个 Key 和 Base URL 不变
+        val imageModel = if (image == null) "" else AiClient.visionModel(provider, Prefs.askVisionModel)
         askBusy = true
         askAnswerText = ""
         val showThinking = Prefs.askShowThinking
@@ -2625,7 +2730,10 @@ class AiImeService : InputMethodService() {
             var lastUiAt = 0L
             var lastThink = ""
             // 历史 + 本轮提问一起发：模型看得到上文，才答得懂「他」「那个」这类追问
-            val turns = AiMemory.snapshot() + AiTurn("user", q)
+            // 图片只放进本轮：历史记忆里不存 base64，否则后续每轮都被撑爆
+            val turns = AiMemory.snapshot() + AiTurn(
+                "user", q, image?.let { listOf(it) } ?: emptyList()
+            )
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     AiClient.streamChat(
@@ -2634,7 +2742,8 @@ class AiImeService : InputMethodService() {
                         turns,
                         maxTokens = 500,
                         temperature = 0.6,
-                        thinking = showThinking
+                        thinking = showThinking,
+                        imageModel = imageModel
                     ) { think, content ->
                         lastThink = think
                         val now = android.os.SystemClock.uptimeMillis()
@@ -2660,6 +2769,7 @@ class AiImeService : InputMethodService() {
                 AiMemory.add("assistant", answer)
                 // 输入框让出来，用户接着打字追问；失败时才保留原问题方便重试
                 askInput?.setText("")
+                clearAskImage(silent = true)
                 renderAskCtx()
             }
             renderAskPanel()
@@ -3948,6 +4058,13 @@ class AiImeService : InputMethodService() {
             }
         }
         switchRow.addView(thinkingSwitch)
+        // 附图入口：宿主输入框里的文字 + 相册图片一起发；图片回来后自动重发
+        askStreamImageButton = hwButton(getString(R.string.ask_ai_image) + " +") {
+            startAskImagePick(false)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(72), dp(32)).apply { marginStart = dp(6) }
+        }
+        switchRow.addView(askStreamImageButton)
         b.panelContent.addView(switchRow)
 
         // 有记忆时才出现：一键扔掉上文，避免旧话题污染新问题
@@ -3979,6 +4096,7 @@ class AiImeService : InputMethodService() {
         }
         b.panelContent.addView(askThinkView)
         b.panelContent.addView(askBodyView)
+        renderAskImage()
 
         startAsk(question, provider)
     }
@@ -3990,10 +4108,14 @@ class AiImeService : InputMethodService() {
         provider: com.aiime.keyboard.data.Provider,
         resend: Boolean = false
     ) {
+        askStreamQuestion = question
+        askStreamProvider = provider
         askJob?.cancel()
         askActionRow?.let { (it.parent as? ViewGroup)?.removeView(it) }
         askActionRow = null
 
+        val image = askAttachedImage
+        val imageModel = if (image == null) "" else AiClient.visionModel(provider, Prefs.askVisionModel)
         val showThinking = Prefs.askShowThinking
         // 点下发送就先把思考区亮出来，否则推理模型前两秒静悄悄，用户以为没反应
         askThinkExpanded = true
@@ -4005,7 +4127,9 @@ class AiImeService : InputMethodService() {
 
         val ask = question.take(500)
         // 历史 + 本轮提问一起发：长按选词提问、切换思考开关重发都吃同一份记忆
-        val turns = AiMemory.snapshot() + AiTurn("user", ask)
+        val turns = AiMemory.snapshot() + AiTurn(
+            "user", ask, image?.let { listOf(it) } ?: emptyList()
+        )
         askJob = scope.launch {
             var lastUiAt = 0L
             var lastThink = ""
@@ -4017,7 +4141,8 @@ class AiImeService : InputMethodService() {
                         turns,
                         maxTokens = 500,
                         temperature = 0.6,
-                        thinking = showThinking
+                        thinking = showThinking,
+                        imageModel = imageModel
                     ) { think, content ->
                         // 思考全文每帧都留底，UI 才节流（150ms 一次，避免抖动）
                         lastThink = think
@@ -4041,6 +4166,7 @@ class AiImeService : InputMethodService() {
             }
             renderAskStreamFinal(lastThink, answer)
             addAskActionRow(question, answer)
+            clearAskImage(silent = true)
             // 成功了才记账；失败重发不往历史里塞重复提问，开关重发同理
             if (!resend) {
                 AiMemory.add("user", ask)

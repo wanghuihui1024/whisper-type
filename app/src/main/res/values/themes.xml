@@ -23,6 +23,15 @@
         <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
     </style>
 
+    <!-- 相册选择的中转页：一闪而过，不能露出白底或切换动画 -->
+    <style name="Theme.AiIme.PickImage" parent="Theme.AiIme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
     <style name="Text.Title" parent="">
         <item name="android:textSize">26sp</item>
         <item name="android:textStyle">bold</item>

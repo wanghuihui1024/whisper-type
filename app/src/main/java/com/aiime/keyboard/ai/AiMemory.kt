@@ -4,8 +4,18 @@ import com.aiime.keyboard.data.Prefs
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 一条对话记录。role 取值 user / assistant。 */
-data class AiTurn(val role: String, val content: String) {
+/**
+ * 一条对话记录。role 取值 user / assistant。
+ *
+ * [images] 是 base64 data URL，只用于「本轮提问」：视觉请求发完即弃，
+ * 不写进 SharedPreferences——一张图转成 base64 就几百 KB，塞进记忆会
+ * 直接把后续每轮请求的 token 和延迟撑爆。历史记忆只保留文字。
+ */
+data class AiTurn(
+    val role: String,
+    val content: String,
+    val images: List<String> = emptyList()
+) {
     fun toJson(): JSONObject = JSONObject().put("role", role).put("content", content)
 
     companion object {

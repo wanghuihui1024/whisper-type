@@ -50,6 +50,11 @@
             android:theme="@style/Theme.AiIme" />
         <activity android:name=".VendorPickerActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <!-- 问 AI 附图片：输入法 Service 借它调起系统相册并接收结果 -->
+        <activity
+            android:name=".ImagePickActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AiIme.PickImage" />
         <!-- 划词处理：出现在任意应用的文字选择菜单里 -->
         <activity
             android:name=".ProcessTextActivity"
