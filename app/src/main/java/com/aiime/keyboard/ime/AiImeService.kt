@@ -266,6 +266,50 @@ class AiImeService : InputMethodService() {
     private val askBuffer = StringBuilder()
     private var askAnswerText: String = ""
     private var askMode = false
+
+    /**
+     * 光标当前是否真在面板输入框里。
+     *
+     * 上屏/删除/清空一律跟着它走：面板开着不等于光标在面板里，
+     * 用户可能已经点回宿主 App 的输入框。之前用 [askMode] 当判据，
+     * 结果面板开着时语音、退格全打在宿主的输入框上。
+     */
+    private var askCursor = false
+
+    /** 光标落在面板输入框里才算；宿主输入框重新接管后自动为 false */
+    private fun editingInPanel(): Boolean = askMode && askCursor
+
+    /**
+     * 刚把光标交给面板的时刻。宿主的 selection 回调常常只是弹键盘的副作用，
+     * 在这个窗口内收到先当成噪声，别把目标抢回去。
+     */
+    private var askCursorGuardAt = 0L
+
+    /**
+     * 宿主编辑框的选区变了 —— 用户点回了宿主输入框，光标不在面板里了。
+     *
+     * 面板自己是独立窗口，宿主那边的点击不会发给我们任何触摸事件，
+     * 只有这个回调能把「光标已经走了」这个事实告诉输入法。
+     */
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(
+            oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd
+        )
+        val same = oldSelStart == newSelStart && oldSelEnd == newSelEnd
+        if (askMode && askCursor && !same &&
+            System.currentTimeMillis() - askCursorGuardAt > 400
+        ) {
+            askCursor = false
+            Diag.d("askCursor -> host: sel $oldSelStart/$oldSelEnd -> $newSelStart/$newSelEnd")
+        }
+    }
     private var candidateBar: LinearLayout? = null
     private var preeditView: TextView? = null
     private var candidateRow: LinearLayout? = null
@@ -468,6 +512,13 @@ class AiImeService : InputMethodService() {
         super.onStartInputView(info, restarting)
         isVisible = true
         Diag.d("onStartInputView viewShown=${isInputViewShown}")
+        // 输入视图被重建过（换皮肤/换 App）时面板可能已经不在屏幕上，
+        // 这时不能还认为文字要往面板里送，否则字会打进看不见的输入框。
+        // 面板还在屏上的情况不动光标判定：交给 onUpdateSelection 判断宿主是否接管。
+        if (askMode && askPane?.visibility != View.VISIBLE) {
+            askMode = false
+            askCursor = false
+        }
         // 皮肤或明暗模式在上次弹出之后变过：整块重建，别让旧配色残留
         if (binding != null && builtSkin != skinSignature()) {
             runCatching { setInputView(onCreateInputView()) }
@@ -987,12 +1038,12 @@ class AiImeService : InputMethodService() {
      * 文字却跑到微信等宿主输入框，就是因为漏了这个分支。
      */
     private fun commitVoice(text: String) {
-        if (askMode) insertIntoAskInput(text) else currentInputConnection?.commitText(text, 1)
+        if (editingInPanel()) insertIntoAskInput(text) else currentInputConnection?.commitText(text, 1)
     }
 
     /** 取当前编辑目标的全文与光标位置；面板与宿主的差异都收在这里 */
     private fun voiceTarget(): Pair<String, Int>? {
-        if (askMode) {
+        if (editingInPanel()) {
             val t = askInput?.text?.toString() ?: return null
             val cur = (askInput?.selectionEnd ?: t.length).coerceIn(0, t.length)
             return t to cur
@@ -1008,7 +1059,7 @@ class AiImeService : InputMethodService() {
 
     /** 把光标左侧 len 个字符替换成 text；返回是否真的替换了 */
     private fun replaceBeforeCursor(len: Int, text: String): Boolean {
-        if (askMode) {
+        if (editingInPanel()) {
             val edit = askInput ?: return false
             val editable = edit.text ?: return false
             val cur = edit.selectionEnd.coerceIn(0, editable.length)
@@ -1468,7 +1519,7 @@ class AiImeService : InputMethodService() {
     private fun undoLastCommit() {
         // 面板里的内容不受 undoText 管理（commit() 早就 return 掉了），
         // 语音指令「撤销」只能按已上屏的语音文本回退
-        if (askMode) {
+        if (editingInPanel()) {
             val raw = voiceCommitted.toString()
             if (raw.isEmpty()) return
             val (full, cursor) = voiceTarget() ?: return
@@ -1742,9 +1793,8 @@ class AiImeService : InputMethodService() {
      * 再按光标前后分别删除，兼容光标停在中间的情况。
      */
     private fun clearAllText() {
-        // 问 AI 面板开着时，键盘打进的是面板里的 EditText，不是宿主输入框；
-        // 清空也必须清它，否则长按 ⌫ 等于什么都没发生。
-        if (askMode) {
+        // 光标在面板输入框里就清面板，在宿主输入框里就清宿主，跟着光标走
+        if (editingInPanel()) {
             if (RimeEngine.isComposing()) {
                 RimeEngine.clearComposition()
                 refreshCandidates()
@@ -1822,7 +1872,8 @@ class AiImeService : InputMethodService() {
             }
             KeyAction.Delete -> deleteBackward()
             KeyAction.Enter -> {
-                if (askMode) {
+                // 光标在面板里：回车＝发送问题；光标在宿主里：回车就该是宿主的动作
+                if (editingInPanel()) {
                     if (RimeEngine.isComposing()) {
                         RimeEngine.commitComposition()
                         RimeEngine.takeCommit()?.let { commit(it) }
@@ -1975,7 +2026,8 @@ class AiImeService : InputMethodService() {
         }
 
     private fun commit(text: String) {
-        if (askMode) {
+        // 光标在面板输入框里就写面板，否则写宿主——不能只看面板开没开
+        if (editingInPanel()) {
             insertIntoAskInput(text)
             return
         }
@@ -2117,7 +2169,7 @@ class AiImeService : InputMethodService() {
             refreshCandidates()
             return
         }
-        if (askMode && !RimeEngine.isComposing()) {
+        if (editingInPanel() && !RimeEngine.isComposing()) {
             deleteFromAskInput()
             return
         }
@@ -2138,8 +2190,8 @@ class AiImeService : InputMethodService() {
     }
 
     private fun sendEnter() {
-        // 问 AI 面板里回车 = 换行，不能走宿主的 editor action（会把微信消息直接发出去）
-        if (askMode) {
+        // 光标在面板里：回车＝换行，不能走宿主的 editor action（会把微信消息直接发出去）
+        if (editingInPanel()) {
             insertIntoAskInput("\n")
             return
         }
@@ -2564,6 +2616,16 @@ class AiImeService : InputMethodService() {
             isFocusableInTouchMode = true
             setShowSoftInputOnFocus(false)
             setSelectAllOnFocus(false)
+            // 用户点了这个框＝光标就在这儿：上屏/删除都改投面板
+            setOnTouchListener { _, e ->
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                    askCursor = true
+                    askCursorGuardAt = System.currentTimeMillis()
+                }
+                false // 返回 false，交给 EditText 自己处理点击/光标
+            }
+            // 真拿到焦点时再确认一次（是否触发取决于机型的输入法窗口焦点策略）
+            setOnFocusChangeListener { _, has -> if (has) askCursor = true }
         }
         column.addView(question, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2700,6 +2762,9 @@ class AiImeService : InputMethodService() {
         renderAskCtx()
         askInput?.requestFocus()
         askInput?.setSelection(prefill.length)
+        // 打开面板时光标就落在面板输入框里，上屏目标跟着切过来
+        askCursor = true
+        askCursorGuardAt = System.currentTimeMillis()
         pane.visibility = View.VISIBLE
         // 键盘要留着：面板自己不能打字，用户还得用下面的键盘输入问题
         RimeEngine.clearComposition()
@@ -2717,6 +2782,7 @@ class AiImeService : InputMethodService() {
 
     private fun closeAskPanel() {
         askMode = false
+        askCursor = false
         askRestorePending = false
         askPendingDraft = null
         askJob?.cancel()
