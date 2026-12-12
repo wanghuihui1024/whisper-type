@@ -565,6 +565,12 @@ class AiImeService : InputMethodService() {
     private var voiceStatus: String? = null
     private var voiceDots = 0
 
+    /** 本轮语音识别最后一次失败原因；收尾时用它替换「没听清」，别让真原因被盖掉 */
+    private var lastAsrError: String? = null
+
+    /** 错误提示的展示截止时间；在此之前录音/识别状态不许覆盖状态行 */
+    private var voiceErrorUntil = 0L
+
     // region 语音：波形反馈 / 说完自动结束（对标微信输入法）
 
     /** 音量柱状图字符，从静音到最大 */
@@ -618,23 +624,29 @@ class AiImeService : InputMethodService() {
                     }
                 }
 
-                val sec = (recorder.elapsedMs / 1000).toInt()
-                // 波形按 0~5e-3 映射到 8 档，适配本机的低音量量级
-                val wave = levelHistory.joinToString("") {
-                    VOICE_BARS[(it / 5e-3f * 7f).toInt().coerceIn(0, 7)].toString()
+                // 报错提示的展示窗口内不刷录音状态，否则 ⚠ 行 200ms 就被冲掉，
+                // 用户只看到「没听清」，真正的原因（余额不足等）根本看不到
+                if (System.currentTimeMillis() >= voiceErrorUntil) {
+                    val sec = (recorder.elapsedMs / 1000).toInt()
+                    // 波形按 0~5e-3 映射到 8 档，适配本机的低音量量级
+                    val wave = levelHistory.joinToString("") {
+                        VOICE_BARS[(it / 5e-3f * 7f).toInt().coerceIn(0, 7)].toString()
+                    }
+                    voiceStatus = buildString {
+                        append("%d:%02d ".format(sec / 60, sec % 60))
+                        append(wave)
+                        if (voiceChars > 0) append(" · 已上屏 $voiceChars 字")
+                        else if (quietSince > 0) append(" · 停顿中")
+                    }
+                    applyVoiceStatus()
                 }
-                voiceStatus = buildString {
-                    append("%d:%02d ".format(sec / 60, sec % 60))
-                    append(wave)
-                    if (voiceChars > 0) append(" · 已上屏 $voiceChars 字")
-                    else if (quietSince > 0) append(" · 停顿中")
-                }
-                applyVoiceStatus()
                 handler.postDelayed(this, 200)
             } else if (recognizing) {
-                voiceDots = (voiceDots + 1) % 4
-                voiceStatus = "正在识别" + ".".repeat(voiceDots)
-                applyVoiceStatus()
+                if (System.currentTimeMillis() >= voiceErrorUntil) {
+                    voiceDots = (voiceDots + 1) % 4
+                    voiceStatus = "正在识别" + ".".repeat(voiceDots)
+                    applyVoiceStatus()
+                }
                 handler.postDelayed(this, 400)
             }
         }
@@ -736,6 +748,7 @@ class AiImeService : InputMethodService() {
         voiceDots = 0
         voiceSpoke = false
         quietSince = 0L
+        lastAsrError = null
         levelHistory.clear()
         handler.removeCallbacks(voiceTick)
         handler.post(voiceTick)
@@ -903,6 +916,8 @@ class AiImeService : InputMethodService() {
     /** 在候选栏编码行短暂显示语音失败原因（余额不足 / 网络 / 超时等） */
     private fun showVoiceError(msg: String) {
         handler.post {
+            lastAsrError = msg
+            voiceErrorUntil = System.currentTimeMillis() + 4_000
             voiceStatus = "⚠ " + msg
             applyVoiceStatus()
             handler.postDelayed({
@@ -985,7 +1000,10 @@ class AiImeService : InputMethodService() {
             }
             val produced = voiceChars
             if (produced == 0) {
-                toast(getString(R.string.voice_no_result))
+                // 有明确失败原因（余额不足 / Key 无效 / 超时…）就照实说，
+                // 别用「没听清」盖掉——用户会以为是自己没说话
+                toast(lastAsrError ?: getString(R.string.voice_no_result))
+                clearVoiceStatus()
                 return@launch
             }
             // 标点/翻译是锦上添花，放到状态复位之后再做，且限时，

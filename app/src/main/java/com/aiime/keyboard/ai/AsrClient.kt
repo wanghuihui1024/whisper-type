@@ -121,10 +121,14 @@ object AsrClient {
                 // 智谱是 {"error":{"code":1113,"message":".."}}，硅基流动是顶层 {"code":..,"message":".."}
                 val root = runCatching { JSONObject(text) }.getOrNull()
                 val err = root?.optJSONObject("error")
-                val codeNum = err?.optInt("code") ?: root?.optInt("code") ?: 0
+                // code 有时是数字有时是字符串（智谱实测 "1113"），optInt 解析不了字符串会返回 0，
+                // 必须自己转，否则余额不足会被当成限流，提示完全对不上
+                val codeNum = err?.opt("code").asIntOrNull()
+                    ?: root?.opt("code").asIntOrNull() ?: 0
                 val msg = (err?.optString("message").orEmpty().ifBlank { root?.optString("message").orEmpty() })
                 val vendor = provider.name.ifBlank { provider.type.label }
                 val friendly = when {
+                    // 智谱余额不足实测是 HTTP 429 + code=1113，必须在限流分支之前命中
                     codeNum == 1113 || msg.contains("余额不足") || msg.contains("资源包") ||
                         msg.contains("insufficient", true) || msg.contains("balance", true) ->
                         "语音服务余额不足，请到 $vendor 充值后重试"
@@ -160,5 +164,12 @@ object AsrClient {
             return ""
         }
         return text
+    }
+
+    /** 服务端错误码可能是数字或字符串，统一转成 Int；实在转不出返回 null */
+    private fun Any?.asIntOrNull(): Int? = when (this) {
+        is Number -> toInt()
+        is String -> trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+        else -> null
     }
 }
