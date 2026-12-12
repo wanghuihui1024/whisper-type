@@ -1,8 +1,8 @@
 {
-  "versionCode": 11,
-  "versionName": "1.2.8",
-  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.8/qingyu_type_v1.2.8.apk",
-  "changelog": "按键音与震动强度可调：滑条拖动即时试听，拖到 0 自动关掉对应开关。问 AI 体验优化：等待提示只显示一次、思考区高度按内容自适应、发送走流式输出。",
-  "sha256": "5c6e46ba5251ac2efc794617b24510b9ce04d10b139d0702422b12034d900acc",
-  "size": 55791487
+  "versionCode": 12,
+  "versionName": "1.2.9",
+  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.9/qingyu_type_v1.2.9.apk",
+  "changelog": "按键音新增 11 种音色（麻将音、机械轴、打字机等）并调闷麻将音；问 AI 支持多轮对话与附图提问，回答区可滚动、思考区不再卡在“正在思考”；修复双拼整句候选排序、废码吞键与设置页跳转锚点。",
+  "sha256": "221d45d0f6358f2ba1692b075d0d07360fcf7d8272e6462fa504f639e80c6fc5",
+  "size": 80351192
 }
