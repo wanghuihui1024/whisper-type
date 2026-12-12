@@ -335,7 +335,7 @@
     <string name="voice_need_asr_model">「%1$s」没有语音识别模型，请先到设置里配置语音模型（推荐智谱 GLM、硅基流动）</string>
     <string name="voice_model_unset">未配置 · 点此去配置</string>
     <string name="voice_model_unset_title">语音识别模型未配置</string>
-    <string name="voice_model_unset_msg">当前账号「%1$s」没有语音转写模型，语音输入会一直失败。\n\n可以去服务商那里填语音模型名，或者换一家自带语音识别的服务商：智谱 GLM（glm-asr-2512）、硅基流动（TeleAI/TeleSpeechASR）。</string>
+    <string name="voice_model_unset_msg">当前账号「%1$s」没有语音转写模型，语音输入会一直失败。\n\n可以去服务商那里填语音模型名，或者换一家自带语音识别的服务商：智谱 GLM（glm-asr-2512，按用量收费）、硅基流动（FunAudioLLM/SenseVoiceSmall、XingChenASR-V3.2，免费）。</string>
     <string name="voice_model_fill">填语音模型名</string>
     <string name="voice_model_switch_vendor">换服务商</string>
     <string name="voice_record_failed">无法启动录音</string>

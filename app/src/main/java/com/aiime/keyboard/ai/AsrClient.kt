@@ -17,7 +17,7 @@ import javax.net.ssl.SSLException
  *
  * 支持两类服务商，统一走 POST {base}/audio/transcriptions + multipart：
  *  - 智谱 glm-asr-2512：额外接受 stream=false 与 hotwords；返回 {"text":..}
- *  - OpenAI 兼容（硅基流动 FunAudioLLM/SenseVoiceSmall、TeleAI/TeleSpeechASR 等）：只需 file + model
+ *  - OpenAI 兼容（硅基流动 FunAudioLLM/SenseVoiceSmall、XingChenAGI/XingChenASR-V3.2 等）：只需 file + model
  *
  * 格式差异按 provider.type 自动适配，模型名走 provider.asrModel（可在设置里改）。
  */

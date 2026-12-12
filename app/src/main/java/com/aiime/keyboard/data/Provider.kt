@@ -203,13 +203,13 @@ enum class ProviderType(
         defaultBase = "https://api.siliconflow.cn/v1",
         defaultModel = "Qwen/Qwen3-8B",
         balancePath = null,
-        hint = "一个 Key 可调 Qwen / DeepSeek / GLM 等开源模型，部分小模型免费。\n语音识别默认 TeleAI/TeleSpeechASR，实测比 SenseVoice 更准且不带表情符号。",
+        hint = "一个 Key 可调 Qwen / DeepSeek / GLM 等开源模型，部分小模型免费。\n语音识别默认 FunAudioLLM/SenseVoiceSmall（免费）；要方言可换 XingChenASR-V3.2（免费，60 种方言）。",
         group = VendorGroup.AGGREGATE,
         free = true,
         price = "部分模型 0 元",
         site = "https://cloud.siliconflow.cn/",
         keyPage = "https://cloud.siliconflow.cn/account/ak",
-        defaultAsrModel = "TeleAI/TeleSpeechASR"
+        defaultAsrModel = "FunAudioLLM/SenseVoiceSmall"
     ),
     MODELSCOPE(
         label = "魔搭 ModelScope",
@@ -367,18 +367,28 @@ data class Provider(
     }
 
     companion object {
-        fun fromJson(o: JSONObject) = Provider(
-            id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
-            type = ProviderType.of(o.optString("type")),
-            name = o.optString("name").ifBlank { ProviderType.of(o.optString("type")).defaultName },
-            baseUrl = o.optString("baseUrl"),
-            model = o.optString("model"),
-            apiKey = o.optString("apiKey"),
-            enabled = o.optBoolean("enabled", true),
-            builtin = o.optBoolean("builtin", false),
-            asrModel = o.optString("asrModel")
-                .ifBlank { ProviderType.of(o.optString("type")).defaultAsrModel }
-        )
+        /**
+         * 硅基流动已从 /v1/models 下架的旧默认 ASR 模型（仍能调用但随时失效）。
+         * 读配置时自动迁移到当前默认，否则老用户会一直泡在这个下架模型上。
+         */
+        private const val DEPRECATED_TELE_ASR = "TeleAI/TeleSpeechASR"
+
+        fun fromJson(o: JSONObject): Provider {
+            val type = ProviderType.of(o.optString("type"))
+            val storedAsr = o.optString("asrModel")
+            return Provider(
+                id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
+                type = type,
+                name = o.optString("name").ifBlank { type.defaultName },
+                baseUrl = o.optString("baseUrl"),
+                model = o.optString("model"),
+                apiKey = o.optString("apiKey"),
+                enabled = o.optBoolean("enabled", true),
+                builtin = o.optBoolean("builtin", false),
+                asrModel = if (storedAsr.isBlank() || storedAsr == DEPRECATED_TELE_ASR) type.defaultAsrModel
+                else storedAsr
+            )
+        }
     }
 }
 

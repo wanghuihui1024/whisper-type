@@ -886,10 +886,12 @@ class SettingsActivity : AppCompatActivity() {
         if (curAsr.isNotBlank()) {
             c.addView(
                 FormUi.linkRow(this, getString(R.string.pref_voice_model), curAsr) {
+                    // 只列官方价格页标「免费」且在 /audio/transcriptions 上架的模型；
+                    // TeleAI/TeleSpeechASR 已从模型列表下架，不再推荐
                     val opts = when (ap?.type) {
                         ProviderType.SILICON -> listOf(
                             "FunAudioLLM/SenseVoiceSmall",
-                            "TeleAI/TeleSpeechASR"
+                            "XingChenAGI/XingChenASR-V3.2"
                         )
                         ProviderType.ZHIPU -> listOf("glm-asr-2512")
                         else -> listOf(curAsr)
