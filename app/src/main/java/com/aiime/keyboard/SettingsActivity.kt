@@ -545,7 +545,9 @@ class SettingsActivity : AppCompatActivity() {
             FormUi.linkRow(
                 this,
                 getString(R.string.pref_key_style),
-                getString(R.string.pref_key_style_current, getString(currentSound.labelRes))
+                getString(R.string.pref_key_style_current, getString(currentSound.labelRes)),
+                // 展开 = 箭头朝下，收起 = 箭头朝右，和输入方案分组的三角一致
+                arrow = if (soundExpanded) "▾" else "›"
             ) {
                 soundExpanded = !soundExpanded
                 renderFeedback()

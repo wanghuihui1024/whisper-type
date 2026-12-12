@@ -224,6 +224,7 @@ object FormUi {
         activity: AppCompatActivity,
         title: String,
         subtitle: String?,
+        arrow: String = "›",
         onClick: () -> Unit
     ): View {
         val row = LinearLayout(activity).apply {
@@ -241,7 +242,7 @@ object FormUi {
             })
         }
         row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(label(activity, "›", 20f, R.color.muted))
+        row.addView(label(activity, arrow, 20f, R.color.muted))
         return row
     }
 
