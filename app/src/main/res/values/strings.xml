@@ -84,6 +84,14 @@
     <string name="sound_black_sub">重手线性，低沉厚实</string>
     <string name="sound_topre">静电容键盘</string>
     <string name="sound_topre_sub">沉闷圆润的「噗」声</string>
+    <string name="sound_silver">机械键盘 · 银轴</string>
+    <string name="sound_silver_sub">线性快轴，短促轻快</string>
+    <string name="sound_silent_red">机械键盘 · 静音红轴</string>
+    <string name="sound_silent_red_sub">带消音圈，轻而闷</string>
+    <string name="sound_typewriter">复古打字机</string>
+    <string name="sound_typewriter_sub">金属杆敲击，带余韵</string>
+    <string name="sound_membrane">薄膜键盘</string>
+    <string name="sound_membrane_sub">软胶碗，闷而柔</string>
     <string name="settings_model_section">模型服务</string>
     <string name="settings_model_current">当前模型</string>
     <string name="settings_model_current_sub">生成回复与润色时使用这个模型</string>

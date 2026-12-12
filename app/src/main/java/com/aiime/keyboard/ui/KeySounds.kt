@@ -19,6 +19,10 @@ object KeySounds {
     const val BROWN = "brown"
     const val BLACK = "black"
     const val TOPRE = "topre"
+    const val SILVER = "silver"
+    const val SILENT_RED = "silent_red"
+    const val TYPEWRITER = "typewriter"
+    const val MEMBRANE = "membrane"
 
     data class Sound(
         val id: String,
@@ -35,7 +39,11 @@ object KeySounds {
         Sound(RED, R.string.sound_red, R.string.sound_red_sub, R.raw.key_red),
         Sound(BROWN, R.string.sound_brown, R.string.sound_brown_sub, R.raw.key_brown),
         Sound(BLACK, R.string.sound_black, R.string.sound_black_sub, R.raw.key_black),
-        Sound(TOPRE, R.string.sound_topre, R.string.sound_topre_sub, R.raw.key_topre)
+        Sound(TOPRE, R.string.sound_topre, R.string.sound_topre_sub, R.raw.key_topre),
+        Sound(SILVER, R.string.sound_silver, R.string.sound_silver_sub, R.raw.key_silver),
+        Sound(SILENT_RED, R.string.sound_silent_red, R.string.sound_silent_red_sub, R.raw.key_silent_red),
+        Sound(TYPEWRITER, R.string.sound_typewriter, R.string.sound_typewriter_sub, R.raw.key_typewriter),
+        Sound(MEMBRANE, R.string.sound_membrane, R.string.sound_membrane_sub, R.raw.key_membrane)
     )
 
     /** 存档里读到不认识的 id（老版本/手改）时退回默认，不让播放直接哑掉。 */

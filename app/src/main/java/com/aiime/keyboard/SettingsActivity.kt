@@ -538,7 +538,7 @@ class SettingsActivity : AppCompatActivity() {
                 if (v > 0) KeyFeedback.playSound(this)
             }
         )
-        // 音色列表：默认收起，点开才铺 7 行；选中即试听，关着按键音也能听
+        // 音色列表：默认收起，点开才铺满全部音色；选中即试听，关着按键音也能听
         c.addView(FormUi.divider(this))
         val currentSound = KeySounds.find(Prefs.keySoundStyle)
         c.addView(
