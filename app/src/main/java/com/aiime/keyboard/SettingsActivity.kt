@@ -890,8 +890,8 @@ class SettingsActivity : AppCompatActivity() {
                     // TeleAI/TeleSpeechASR 已从模型列表下架，不再推荐
                     val opts = when (ap?.type) {
                         ProviderType.SILICON -> listOf(
-                            "FunAudioLLM/SenseVoiceSmall",
-                            "XingChenAGI/XingChenASR-V3.2"
+                            "XingChenAGI/XingChenASR-V3.2",
+                            "FunAudioLLM/SenseVoiceSmall"
                         )
                         ProviderType.ZHIPU -> listOf("glm-asr-2512")
                         else -> listOf(curAsr)

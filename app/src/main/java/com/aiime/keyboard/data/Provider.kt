@@ -203,13 +203,13 @@ enum class ProviderType(
         defaultBase = "https://api.siliconflow.cn/v1",
         defaultModel = "Qwen/Qwen3-8B",
         balancePath = null,
-        hint = "一个 Key 可调 Qwen / DeepSeek / GLM 等开源模型，部分小模型免费。\n语音识别默认 FunAudioLLM/SenseVoiceSmall（免费）；要方言可换 XingChenASR-V3.2（免费，60 种方言）。",
+        hint = "一个 Key 可调 Qwen / DeepSeek / GLM 等开源模型，部分小模型免费。\n语音识别默认 XingChenASR-V3.2（免费，60 种方言，实测 0.7s 出字）。",
         group = VendorGroup.AGGREGATE,
         free = true,
         price = "部分模型 0 元",
         site = "https://cloud.siliconflow.cn/",
         keyPage = "https://cloud.siliconflow.cn/account/ak",
-        defaultAsrModel = "FunAudioLLM/SenseVoiceSmall"
+        defaultAsrModel = "XingChenAGI/XingChenASR-V3.2"
     ),
     MODELSCOPE(
         label = "魔搭 ModelScope",

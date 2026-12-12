@@ -128,10 +128,12 @@ object AsrClient {
                 val msg = (err?.optString("message").orEmpty().ifBlank { root?.optString("message").orEmpty() })
                 val vendor = provider.name.ifBlank { provider.type.label }
                 val friendly = when {
-                    // 智谱余额不足实测是 HTTP 429 + code=1113，必须在限流分支之前命中
-                    codeNum == 1113 || msg.contains("余额不足") || msg.contains("资源包") ||
+                    // 智谱余额不足实测是 HTTP 429 + code=1113，必须在限流分支之前命中。
+                    // 硅基流动是 402 + code=30001（未实名或余额为 0 时连免费模型也拦）
+                    codeNum == 1113 || codeNum == 30001 || code == 402 ||
+                        msg.contains("余额不足") || msg.contains("资源包") ||
                         msg.contains("insufficient", true) || msg.contains("balance", true) ->
-                        "语音服务余额不足，请到 $vendor 充值后重试"
+                        "语音服务被拒绝：$vendor 账户需完成实名认证并保证余额可用（免费模型也要实名）"
                     code == 401 || code == 403 || codeNum == 1001 ||
                         msg.contains("认证", true) || msg.contains("api key", true) ||
                         msg.contains("unauthorized", true) || msg.contains("invalid token", true) ->
