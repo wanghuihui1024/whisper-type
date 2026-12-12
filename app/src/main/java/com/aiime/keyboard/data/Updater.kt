@@ -30,6 +30,20 @@ import java.security.MessageDigest
  */
 object Updater {
 
+    /** 仅调试形态有效：伪造一条最新版本信息看更新弹窗排版，正式包永远返回 null。 */
+    fun mockLatest(): Info? {
+        if (!BuildConfig.DEBUG) return null
+        return Info(
+            versionCode = Int.MAX_VALUE,
+            versionName = "9.9.9",
+            apkUrl = "http://127.0.0.1/update.apk",
+            changelog = "新增按键声音效；修复状态栏图标;\n优化启动速度：版本号已带序号不会重复编号",
+            force = false,
+            sizeBytes = 12L * 1024 * 1024,
+            sha256 = ""
+        )
+    }
+
     data class Info(
         val versionCode: Int,
         val versionName: String,

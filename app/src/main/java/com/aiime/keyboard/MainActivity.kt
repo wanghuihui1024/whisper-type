@@ -90,6 +90,12 @@ class MainActivity : AppCompatActivity() {
         binding.btnAbout.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        // 仅调试：adb shell am start -n com.aiime.keyboard/.MainActivity --ez mock_update true
+        // 直接弹更新窗看说明排版（一个功能点一行 + 数字序号），正式包不生效
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("mock_update", false)) {
+            intent.removeExtra("mock_update")
+            Updater.mockLatest()?.let { UpdatePrompt.show(this, it) }
+        }
         // 首次启动先把词库部署好，避免第一次打字等太久
         RimeEngine.prepareAsync(this) { ok ->
             Diag.d("rime prepare ok=$ok schema=${RimeEngine.currentSchema()}")

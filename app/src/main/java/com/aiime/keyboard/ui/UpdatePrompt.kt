@@ -37,8 +37,30 @@ object UpdatePrompt {
         .replace(Regex("\n{3,}"), "\n\n")
         .trim()
 
+    /** 行首已有的序号/项目符号（1. / （2） / ① / - / · ）统一去掉，改用我们自己重排的编号。 */
+    private val ITEM_PREFIX =
+        Regex("^\\s*(?:[（(]?\\d{1,2}[)）.、:：]|[\u2460-\u2473]|[-*+·•])\\s*")
+
+    /** 换行和分号都视为功能点分隔符：以前几个功能点写成一句用「；」连起来，现在一条一行。 */
+    private val ITEM_SEPARATOR = Regex("[；;]+\\s*|\\n+")
+
+    /**
+     * 更新说明重排：一个功能点一行，前面加数字序号。
+     * 输入里已经有序号也不会重复编号（先剥掉再重排），所以发版脚本编不编号都能正确显示。
+     */
+    private fun itemize(text: String): String {
+        val items = ITEM_SEPARATOR.split(text)
+            .map { it.replace(Regex("[ \\t\\u3000]+"), " ").trim() }
+            .map { it.replace(ITEM_PREFIX, "").trim() }
+            .map { it.trimEnd('。', '；', ';', '，', ',', ' ') }
+            .filter { it.isNotEmpty() }
+        if (items.isEmpty()) return ""
+        if (items.size == 1) return items.first()
+        return items.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")
+    }
+
     fun show(activity: AppCompatActivity, info: Updater.Info) {
-        val changelog = sanitize(info.changelog)
+        val changelog = itemize(sanitize(info.changelog))
         val body = buildString {
             if (changelog.isNotBlank()) append(changelog)
             if (info.sizeBytes > 0) {

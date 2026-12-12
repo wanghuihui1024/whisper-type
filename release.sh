@@ -5,6 +5,11 @@
 #   bash release.sh -m "修复状态栏间距"          # 只产出 apk + 说明，手动上传
 #   bash release.sh -m "..." --publish           # 自动建 Release 并上传附件（需 GITEE_TOKEN）
 #
+# 更新说明规范（弹窗里一个功能点一行、带数字序号）：
+#   -m 条目用「；」分隔，如：-m "新增xx；修复yy；优化zz"
+#   脚本会按条目生成 "1. 新增xx\n2. 修复yy\n3. 优化zz"，已有序号/纯换行写法也能自动整理。
+#   就一句话时不加序号；分号后直接写下一条，不要把几个功能点写在同一条里。
+#
 # 发版前必须做的两件事：
 #   1. 改 app/build.gradle.kts 里的 versionCode（+1）和 versionName
 #      versionCode 不递增，老版本就收不到更新提示
@@ -105,6 +110,20 @@ cp -f "$APK" "$DIST"
 echo "→ 产物：$DIST"
 
 # ---------- 3.1 说明（不放 versionCode/sha256，技术字段不进发行说明） ----------
+# NOTE 里的换行、「；」都算一条功能点的分隔符，统一整理成「1. xx / 2. yy」一行一条，
+# 已经带序号的去掉原序号再重排。客户端弹窗也会再整理一遍，双保险。
+NOTES=$(RELEASE_NOTE="$NOTE" python -c 'import os,re
+raw=os.environ.get("RELEASE_NOTE","")
+items=[]
+for part in re.split(r"[；;]+ *|\n+", raw):
+    p=re.sub(r"[ \t\u3000]+"," ",part).strip()
+    p=re.sub(r"^\s*(?:[（(]?\d{1,2}[)）.、:：]|[-*+·•])\s*","",p).strip()
+    p=p.rstrip("。；;，, ").strip()
+    if p: items.append(p)
+if len(items)==1: print(items[0])
+elif items: print("\n".join(f"{i+1}. {s}" for i,s in enumerate(items)))
+else: print("常规更新。")')
+[ -n "${NOTES:-}" ] || NOTES="${NOTE:-常规更新。}"
 SIZE=$(stat -c %s "$DIST" 2>/dev/null || echo 0)
 HASH=$(sha256sum "$DIST" | cut -d' ' -f1)
 OUT="build/release-notes-v$NAME.md"
@@ -112,7 +131,7 @@ mkdir -p build
 cat >"$OUT" <<EOF
 ## 轻语输入法 v$NAME
 
-${NOTE:-常规更新。}
+${NOTES}
 
 安装包大小：$(awk -v s="$SIZE" 'BEGIN{printf "%.1f MB", s/1048576}')
 EOF
