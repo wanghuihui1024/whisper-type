@@ -102,11 +102,11 @@ keystore 缺失时编译会退回 debug 签名（仍能编译，但别拿去发�
 一条命令：
 
 ```bash
-bash release.sh -m "本次更新说明"        # 编译 + 算 sha256 + 生成发行版说明
-bash release.sh -m "..." --publish       # 再自动建 Release 并上传附件（需 GITEE_TOKEN）
+bash release.sh -m "新增功能A；修复问题B"   # 编译 + 算 sha256 + 生成发行版说明（条目用「；」分隔）
+bash release.sh -m "..." --publish         # 再自动建 Release 并上传附件（需 GITEE_TOKEN）
 ```
 
-发版前只改 `app/build.gradle.kts` 的 `versionCode`（必须 +1）和 `versionName`，客户端靠这两个值判断要不要提示。
+发版前只改 `app/build.gradle.kts` 的 `versionCode`（必须 +1）和 `versionName`，客户端靠这两个值判断要不要提示。更新说明用「；」分隔条目（一个功能点一条，不要写成一句），弹窗里会逐条编号显示。
 
 更新链路：键盘每次弹出 / 主界面回前台时静默检查（12 小时节流）→ 有新版本在键盘顶部出「有新版本 vX 可用 · 去更新」→ 点击进主界面弹窗 → 下载 → **校验签名** → 拉起系统安装器。用户点「稍后再说」后该版本不再打扰。
 
