@@ -54,6 +54,9 @@
         <activity
             android:name=".ImagePickActivity"
             android:exported="false"
+            android:taskAffinity="com.aiime.keyboard.imagepicker"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
             android:theme="@style/Theme.AiIme.PickImage" />
         <!-- 划词处理：出现在任意应用的文字选择菜单里 -->
         <activity

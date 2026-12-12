@@ -225,6 +225,10 @@ class AiImeService : InputMethodService() {
     private var askStreamQuestion = ""
     private var askStreamProvider: Provider? = null
     private var askStreamImageButton: TextView? = null
+    /** 去相册前先存下未发的问题，回来重建面板时还原 */
+    private var askPendingDraft: String? = null
+    /** 相册返回后输入视图可能已重建，等 onStartInputView 再恢复一次 */
+    private var askRestorePending = false
     private val askBuffer = StringBuilder()
     private var askAnswerText: String = ""
     private var askMode = false
@@ -453,6 +457,16 @@ class AiImeService : InputMethodService() {
         binding?.let { maybeCheckUpdate(it) }
         refreshAccountQuietly()
         notifyAccessEnabled()
+        // 从相册选图回来时输入视图可能被重建，等它稳下来把提问面板恢复回去
+        if (askRestorePending) {
+            handler.postDelayed({
+                if (!isVisible || !askRestorePending) return@postDelayed
+                askRestorePending = false
+                val draft = askPendingDraft ?: ""
+                askPendingDraft = null
+                openAskPanel(draft)
+            }, 150)
+        }
         // 首次使用先问一次无障碍授权，问完这轮不自动生成（面板挡着，生成了也看不见）
         if (maybePromptAccessFirstRun()) return
         if (Prefs.autoSuggest && !accPromptPending) {
@@ -2550,6 +2564,7 @@ class AiImeService : InputMethodService() {
         askAnswerText = ""
         askBusy = false
         resetAskThink()
+        renderAskImage()
         renderAskPanel()
         renderAskCtx()
         askInput?.requestFocus()
@@ -2571,6 +2586,8 @@ class AiImeService : InputMethodService() {
 
     private fun closeAskPanel() {
         askMode = false
+        askRestorePending = false
+        askPendingDraft = null
         askJob?.cancel()
         askBusy = false
         askInput?.setText("")
@@ -2586,6 +2603,7 @@ class AiImeService : InputMethodService() {
     /** Service 拿不到相册的 onActivityResult，借透明 Activity 中转 */
     private fun startAskImagePick(panel: Boolean) {
         askImageTargetPanel = panel
+        if (panel) askPendingDraft = askInput?.text?.toString()
         runCatching {
             startActivity(Intent(this, ImagePickActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -2603,8 +2621,12 @@ class AiImeService : InputMethodService() {
                 val q = askStreamQuestion.ifBlank { getString(R.string.ask_ai_image_prompt) }
                 startAsk(q, p, resend = true)
             }
-        } else if (!askMode) {
-            openAskPanel()
+        } else {
+            // 不管旧面板在不在，都强制回到提问面板：跨 App 选图后输入视图可能被重建
+            askRestorePending = true
+            val draft = askPendingDraft ?: ""
+            askPendingDraft = null
+            openAskPanel(draft)
         }
         toast(getString(R.string.ask_ai_image_added))
         return true
