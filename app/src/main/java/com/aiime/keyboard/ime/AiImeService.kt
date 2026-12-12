@@ -2889,12 +2889,21 @@ class AiImeService : InputMethodService() {
     /** 面板版收尾：思考区折叠成一行，答案定格 */
     private fun renderAskPanelFinal(think: String, answer: String) {
         if (think.isNotBlank()) {
+            askPanelThinkExpanded = false
             askPanelThink?.apply {
                 tag = think.trim()
                 text = getString(R.string.ask_ai_thinking_done) + " · " + getString(R.string.ask_ai_thinking_expand)
             }
             askPanelThinkBox?.visibility = View.VISIBLE
             setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
+        } else {
+            // 带图提问走视觉模型，通常没有思考文本；发送时的「正在思考…」占位必须收掉
+            askPanelThinkExpanded = false
+            askPanelThink?.apply {
+                tag = null
+                text = ""
+            }
+            askPanelThinkBox?.visibility = View.GONE
         }
         askAnswerText = answer
     }
@@ -4256,8 +4265,7 @@ class AiImeService : InputMethodService() {
                 // 失败原因直接摆出来，别都报一句「语音失败」让人无从下手
                 val msg = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
                     ?: getString(R.string.voice_failed)
-                if (lastThink.isNotBlank()) renderAskStreamFinal(lastThink, msg)
-                else askBodyView?.text = msg
+                renderAskStreamFinal(lastThink, msg)
                 addAskActionRow(question, null)
                 return@launch
             }
@@ -4290,12 +4298,20 @@ class AiImeService : InputMethodService() {
 
     /** 收尾：正文定格；思考区折叠成一行，点击可展开全文 */
     private fun renderAskStreamFinal(think: String, answer: String) {
+        askThinkExpanded = false
         if (think.isNotBlank()) {
-            askThinkExpanded = false
             askThinkView?.apply {
                 tag = think.trim()
                 visibility = View.VISIBLE
                 text = getString(R.string.ask_ai_thinking_done) + " · " + getString(R.string.ask_ai_thinking_expand)
+            }
+        } else {
+            // 视觉模型（带图提问）往往不吐思考文本：发送时的「正在思考…」占位没人清，
+            // 答完了还挂在屏幕上。没有思考内容就该把整块收掉。
+            askThinkView?.apply {
+                tag = null
+                text = ""
+                visibility = View.GONE
             }
         }
         askBodyView?.text = answer
