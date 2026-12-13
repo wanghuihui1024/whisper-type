@@ -9,7 +9,7 @@
 ```
 发版：bash release.sh -m "说明" → 建 Release（tag v1.1.1）→ 上传 apk 附件
                     │
-用户侧：键盘弹出 / 主界面回前台 ──► GET /repos/{owner}/{repo}/releases/latest（12 小时节流）
+用户侧：键盘弹出 / 主界面回前台 ──► GET /repos/{owner}/{repo}/releases/latest（实时，不节流）
                     │              │
                     │              ├─ tag 比本机版本新 → 键盘顶部「有新版本 vX 可用 · 去更新」
                     │              │   点击 → 主界面弹窗（说明 + 体积 + 立即更新 / 稍后再说）
@@ -85,7 +85,8 @@ UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/you/aiime/releases/latest;htt
 
 留空则彻底关闭自动检查。GitHub 的地址格式：`https://api.github.com/repos/{owner}/{repo}/releases/latest`（公开仓库匿名可读，UA 已带）。
 
-注意 Gitee 匿名 API 有按 IP 的频率限制，12 小时节流下正常使用不会触发。
+注意 Gitee 匿名 API 有按 IP 的频率限制。现在每次弹键盘 / 主界面回前台都会查一次，
+正常使用频率（一天几十次）远低于限制；同一进程内查到新版本后会复用结果，不再重复请求。
 
 ## 六、本地联调
 
@@ -123,7 +124,7 @@ UPDATE_MANIFEST_URL=https://gitee.com/api/v5/repos/you/aiime/releases/latest;htt
 
 ## 八、客户端行为细节
 
-- **节流**：`Prefs.updateLastCheck`，12 小时一次，避免每次回前台都发请求
+- **不节流**：键盘每次弹出、主界面每次回前台都实时查一次；只防「上一次还没回来就再发一次」的并发重复请求。查到结果后缓存在内存里，同一进程内键盘顶端直接复用，不再重复请求
 - **「稍后再说」**：记住该版本号（`Prefs.updateSkippedVersion`），同一版本不再弹
 - **安装未知应用**：Android 8+ 需授权。没授权时弹说明并跳授权页，用户返回后 `onResume` 自动续装，不用重新下载
 - **进度与失败**：下载中弹不可取消的进度框（百分比 + MB）；HTTP 非 2xx、网络异常、sha256 不符都弹「更新失败」
