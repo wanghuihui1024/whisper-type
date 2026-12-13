@@ -3359,6 +3359,9 @@ class AiImeService : InputMethodService() {
     // region 候选栏
 
     private fun setupCandidateBar(b: ViewKeyboardBinding) {
+        // 换肤 / 系统切深浅色都会整块重建输入视图，候选 chip 池必须先清空，
+        // 否则池里的 TextView 还挂在上一棵树的 candidateRow 上（详见 resetChipPool）。
+        resetChipPool()
         // 候选栏 = 两行：上行是用户敲出来的编码，下行是对应的候选 + 翻页/展开。
         //
         // 为什么是两行：用户要一眼看清「我敲的是什么码、对应哪些候选」，挤成一行时
@@ -3835,6 +3838,23 @@ class AiImeService : InputMethodService() {
     private val chipPool = ArrayList<TextView>()
 
     /**
+     * 候选 chip 池清空。
+     *
+     * 池子是 Service 的成员变量，跨「输入视图重建」存活；而重建时（换肤、系统切深浅色）
+     * candidateRow 是一棵全新的 LinearLayout，池里的 TextView 却还挂在旧 row 上，
+     * parent 不是 null。于是 bindChips 的「parent == null 才挂回新行」判断不成立，
+     * 新行一个子 View 都没有 —— 表现就是「切完深色，编码行还在、候选区整条空白」。
+     *
+     * 而且就算硬挂回去也不对：chip 的文字色是建池那一刻按当时的皮肤取的，
+     * 深色下仍是浅色模式的深色字，落在深色底上照样看不见。
+     * 所以这里直接清池，让新行用当前配色重建一遍。
+     */
+    private fun resetChipPool() {
+        chipPool.forEach { tv -> (tv.parent as? ViewGroup)?.removeView(tv) }
+        chipPool.clear()
+    }
+
+    /**
      * 候选 chip 池预热。
      *
      * 池子平时是按需扩容的（见 [bindChips] 里的 while 循环），于是「空闲 → 第一次组合」
@@ -3876,8 +3896,14 @@ class AiImeService : InputMethodService() {
             val child = row.getChildAt(i)
             if (chipPool.none { it === child }) row.removeViewAt(i)
         }
-        // 冷路径清过行，池子里的 View 需要重新挂回去（顺序即池子顺序）
-        chipPool.forEach { tv -> if (tv.parent == null) row.addView(tv) }
+        // 池子里的 View 要挂到本行：不是本行的先从旧容器摘下来
+        //（一个 View 只能有一个父容器，直接 addView 会抛 "already has a parent"）
+        chipPool.forEach { tv ->
+            if (tv.parent !== row) {
+                (tv.parent as? ViewGroup)?.removeView(tv)
+                row.addView(tv)
+            }
+        }
         while (chipPool.size < specs.size) {
             val tv = TextView(this)
             tv.setOnClickListener { v ->
