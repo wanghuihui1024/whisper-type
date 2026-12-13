@@ -1,8 +1,8 @@
 {
-  "versionCode": 14,
-  "versionName": "1.2.11",
-  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.11/qingyu_type_v1.2.11.apk",
-  "changelog": "1. 字母键统一大写，⇧ 支持单击一次性大写、双击或长按锁定\n2. 键盘四行统一 10 格对齐，键宽不再参差\n3. 底行放大空格并新增表情一键直达，标点不再挤占位置\n4. 符号页重排为 5 屏：中文标点在第一屏，右下角加页码键循环翻页\n5. 中文模式下标点键面显示全角「，」「。」，与实际出字一致\n6. 退格一次删掉一个完整表情，不再需要按两下\n7. 应用图标重绘；打字机音色补足余韵\n8. 词库补充品牌与行业热词（如「懂车帝」「财务报表」「光伏」）",
-  "sha256": "d3468e815c15c783974ffcea9d1ff0956f30ed2b45dd1b51b2af3f5db7299b54",
-  "size": 95765585
+  "versionCode": 15,
+  "versionName": "1.2.12",
+  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.12/qingyu_type_v1.2.12.apk",
+  "changelog": "1. 字符键字号统一为 18sp，字母键面不再拥挤、盲打更清晰\n2. 剪贴板按钮配色跟随主题，深色模式下不再发白",
+  "sha256": "c61f6d9a64b3fef1bfcc034207810f747f355388857916cc917a4fb95e869fff",
+  "size": 95765581
 }
