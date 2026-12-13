@@ -88,6 +88,7 @@
             android:name=".ime.AiImeService"
             android:exported="true"
             android:label="@string/ime_label"
+            android:theme="@style/Theme.AiIme.Ime"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />

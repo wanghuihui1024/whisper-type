@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -24,6 +25,7 @@ import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.data.ProviderType
 import com.aiime.keyboard.databinding.ActivitySettingsBinding
 import com.aiime.keyboard.rime.RimeEngine
+import com.aiime.keyboard.theme.GlassStyle
 import com.aiime.keyboard.theme.Skin
 import com.aiime.keyboard.theme.SkinManager
 import com.aiime.keyboard.theme.SkinPalette
@@ -378,7 +380,10 @@ class SettingsActivity : AppCompatActivity() {
         column.addView(
             FormUi.label(
                 this@SettingsActivity,
-                "${skin.name} · ${SkinManager.modeLabel(this@SettingsActivity)}",
+                buildString {
+                    skin.family?.let { append(it).append(" · ") }
+                    append(skin.name).append(" · ").append(SkinManager.modeLabel(this@SettingsActivity))
+                },
                 11f,
                 R.color.muted
             ).apply { setPadding(0, dp(3), 0, 0) }
@@ -396,12 +401,30 @@ class SettingsActivity : AppCompatActivity() {
         var dialog: androidx.appcompat.app.AlertDialog? = null
         val current = SkinManager.skin().id
 
+        var lastFamily: String? = null
         Skins.ALL.forEach { skin ->
             val active = skin.id == current
+            // 同一组（如「液态玻璃」）只在第一项前面插一次组标题，子皮肤缩进排在下面
+            if (skin.family != null && skin.family != lastFamily) {
+                val count = Skins.ALL.count { it.family == skin.family }
+                container.addView(
+                    FormUi.label(
+                        this@SettingsActivity,
+                        "${skin.family} · $count 款子皮肤",
+                        11f,
+                        R.color.muted
+                    ).apply {
+                        letterSpacing = 0.08f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        setPadding(dp(12), dp(10), dp(12), dp(4))
+                    }
+                )
+            }
+            lastFamily = skin.family
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(9), dp(12), dp(9))
+                setPadding(dp(if (skin.family != null) 20 else 12), dp(9), dp(12), dp(9))
                 setBackgroundResource(if (active) R.drawable.bg_row_selected else R.drawable.bg_card_click)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -457,9 +480,24 @@ class SettingsActivity : AppCompatActivity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(6), dp(6), dp(6), dp(6))
-            background = roundBg(p.surface, 10f, p.stroke)
+            // 玻璃皮肤的小样也要能看出「雾面 + 流光」，否则选择器里只是一块浅灰
+            background = when {
+                // 透明款本身几乎不上色，得先垫一张「底下的应用」，不然小样等于空白
+                p.glass == GlassStyle.CLEAR -> LayerDrawable(
+                    arrayOf(
+                        GradientDrawable(
+                            GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(0xFF8FC7FF.toInt(), 0xFFB9A0FF.toInt(), 0xFFFFC1A8.toInt())
+                        ).apply { cornerRadius = dp(10).toFloat() },
+                        SkinDrawables.keyboardBg(p, 10f, roundAll = true)
+                    )
+                )
+                p.glass != GlassStyle.NONE -> SkinDrawables.keyboardBg(p, 10f, roundAll = true)
+                else -> roundBg(p.surface, 10f, p.stroke)
+            }
         }
         box.addView(View(this).apply {
+            // 候选栏那条：玻璃皮肤本来就是半透明白，直接铺色就够
             background = roundBg(p.surfaceVariant, 3f)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -478,7 +516,7 @@ class SettingsActivity : AppCompatActivity() {
             repeat(4) { i ->
                 val accent = rowIndex == 1 && i == 3
                 row.addView(View(this).apply {
-                    background = roundBg(if (accent) p.accent else p.keyBg, 3f)
+                    background = SkinDrawables.keyFlat(p, 3f, accent)
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
                         .apply { marginEnd = if (i == 3) 0 else dp(3) }
                 })

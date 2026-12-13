@@ -34,6 +34,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import com.aiime.keyboard.R
 import com.aiime.keyboard.BuildConfig
 import com.aiime.keyboard.Diag
@@ -75,6 +76,7 @@ import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.Updater
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
 import com.aiime.keyboard.ui.HandwritingView
+import com.aiime.keyboard.theme.GlassStyle
 import com.aiime.keyboard.theme.SkinDrawables
 import com.aiime.keyboard.theme.SkinManager
 import com.aiime.keyboard.rime.PinyinGuess
@@ -410,7 +412,10 @@ class AiImeService : InputMethodService() {
 
     /** 设置页里改完皮肤或明暗模式后，键盘当场重绘；没显示时不折腾。 */
     private val skinListener: () -> Unit = {
-        if (isVisible) handler.post { runCatching { setInputView(onCreateInputView()) } }
+        if (isVisible) handler.post {
+            transparentImeWindow()
+            runCatching { setInputView(onCreateInputView()) }
+        }
     }
 
     override fun onCreate() {
@@ -431,13 +436,38 @@ class AiImeService : InputMethodService() {
                 prev?.uncaughtException(thread, error)
             }
         }
-        runCatching { window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)) }
+        transparentImeWindow()
         SkinManager.addListener(skinListener)
         // 按键音采样先解码好：服务一起就把 SoundPool 预热掉，
         // 别等第一次按键才 load——那一次会因为解码没完成而没声音
         KeyFeedback.warmUp(this)
         // 联想索引 2MB，读 assets 放到后台，避免阻塞输入法服务启动
         scope.launch(Dispatchers.IO) { PredictEngine.load(this@AiImeService) }
+    }
+
+    /**
+     * 输入法窗口的底色必须是透明的，否则玻璃皮肤里画多透的底板都叠在一层白纸上。
+     * 只在 onCreate 里设一次不够：部分 ROM（Flyme）在键盘每次重新挂到新界面、
+     * 或者窗口被重建时会重新按主题铺一遍 windowBackground，
+     * 于是「透明」皮肤时透时不透——每次弹出、每次换肤都再压一次。
+     */
+    private fun transparentImeWindow() {
+        val w = runCatching { window?.window }.getOrNull()
+        val decorColor = ((w?.decorView?.background) as? android.graphics.drawable.ColorDrawable)?.color
+        Diag.d("transparentImeWindow w=${w != null} fmt=${w?.attributes?.format} decorColor=${decorColor?.let { Integer.toHexString(it) }}")
+        runCatching {
+            w?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                // 光设 window 的背景还不够：decor 自己那层白底会把半透明的键盘重新垫白
+                decorView?.setBackgroundColor(Color.TRANSPARENT)
+                setDimAmount(0f)
+            }
+        }.onFailure { Diag.e("transparentImeWindow failed", it) }
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        transparentImeWindow()
     }
 
     override fun onCreateInputView(): View {
@@ -509,8 +539,10 @@ class AiImeService : InputMethodService() {
      * 动态创建的视图（按键、回复卡片、各面板）直接按 pal 现画，不走这一层。
      */
     private fun applyChromeSkin(b: ViewKeyboardBinding) {
+        Diag.d("chrome skin=${Prefs.skinId} glass=${pal.glass} surfA=${(Color.alpha(pal.surface))} keyA=${Color.alpha(pal.keyBg)}")
         b.root.background = SkinDrawables.keyboardBg(pal)
-        b.panel.setBackgroundColor(pal.surface)
+        // 玻璃皮肤下面板留一点透明度，透出底板的流光；其它皮肤就是原来的纯色
+        b.panel.background = SkinDrawables.panelBg(pal)
 
         b.ctxDot.background = SkinDrawables.dot(pal)
         b.ctxText.setTextColor(pal.muted)
@@ -532,7 +564,10 @@ class AiImeService : InputMethodService() {
         b.panelClose.setTextColor(pal.muted)
 
         // 顶部的 1dp 分隔线（布局里 kbColumn 的第一个子 View）
-        b.kbColumn.getChildAt(0)?.setBackgroundColor(pal.stroke)
+        // 玻璃皮肤的白描边压在浅色底上看不见，换成一层极淡的字色
+        b.kbColumn.getChildAt(0)?.setBackgroundColor(
+            if (pal.glass != GlassStyle.NONE) ColorUtils.setAlphaComponent(pal.onSurface, 0x14) else pal.stroke
+        )
 
         // 「回复建议」小标题 + 右侧「换一批」
         (b.suggestHeader.getChildAt(0) as? TextView)?.setTextColor(pal.muted)
@@ -564,6 +599,7 @@ class AiImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         isVisible = true
+        transparentImeWindow()
         Diag.d("onStartInputView viewShown=${isInputViewShown}")
         // 输入视图被重建过（换皮肤/换 App）时面板可能已经不在屏幕上，
         // 这时不能还认为文字要往面板里送，否则字会打进看不见的输入框。

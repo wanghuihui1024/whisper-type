@@ -3,6 +3,13 @@ package com.aiime.keyboard.theme
 import android.graphics.Color
 
 /**
+ * 玻璃皮肤的两种做法：
+ * - [FLOW]  雾面玻璃 + 流动光斑（底板自己发光，不依赖底下内容）
+ * - [CLEAR] 近乎无色的透明玻璃（底板让出透明度，直接看见下面的应用）
+ */
+enum class GlassStyle { NONE, FLOW, CLEAR }
+
+/**
  * 一套皮肤在某个明暗模式下的完整取色表。
  * 键盘与内嵌面板只从这里取色，不再直接读 R.color.*，
  * 这样换皮肤不需要重装资源、也不用管系统当前的深浅色配置。
@@ -19,7 +26,12 @@ data class SkinPalette(
     val accentSoft: Int,
     val ripple: Int,
     val success: Int,
-    val danger: Int
+    val danger: Int,
+    /**
+     * 玻璃质感：底板不是一块纯色，而是半透明玻璃层，
+     * 键帽也是半透明白而不是实心块。由 [SkinDrawables] 按需现画。
+     */
+    val glass: GlassStyle = GlassStyle.NONE
 )
 
 /** 一款皮肤 = 白天配色 + 夜间配色，两者成对出现。 */
@@ -28,7 +40,9 @@ data class Skin(
     val name: String,
     val tagline: String,
     val light: SkinPalette,
-    val dark: SkinPalette
+    val dark: SkinPalette,
+    /** 所属皮肤组（如「液态玻璃」）：非空时在皮肤选择器里归到同一组下当子皮肤。 */
+    val family: String? = null
 ) {
     fun palette(night: Boolean): SkinPalette = if (night) dark else light
 }
@@ -47,7 +61,8 @@ object Skins {
         accentSoft: String,
         ripple: String,
         success: String,
-        danger: String
+        danger: String,
+        glass: GlassStyle = GlassStyle.NONE
     ) = SkinPalette(
         surface = Color.parseColor(surface),
         surfaceVariant = Color.parseColor(surfaceVariant),
@@ -60,7 +75,8 @@ object Skins {
         accentSoft = Color.parseColor(accentSoft),
         ripple = Color.parseColor(ripple),
         success = Color.parseColor(success),
-        danger = Color.parseColor(danger)
+        danger = Color.parseColor(danger),
+        glass = glass
     )
 
     /** 默认：和 1.0 老版本一模一样，老用户升级不会有落差。 */
@@ -123,7 +139,63 @@ object Skins {
         )
     )
 
-    val ALL: List<Skin> = listOf(DEFAULT, INK, MINT, CLAY)
+    /**
+     * 液态玻璃 · 流光：底板是一层雾面玻璃，底下透出缓慢流动的蓝紫光斑；
+     * 键帽是半透明白 + 顶缘高光，按键像隔着玻璃按下去。
+     * 白天偏「冰蓝汽水」，夜间偏「深空玻璃」，两套都是同一块玻璃的两种光线。
+     */
+    val GLASS_FLOW = Skin(
+        id = "glass_flow",
+        name = "流光",
+        family = "液态玻璃",
+        tagline = "雾面玻璃 + 流动光斑，玻璃自己会发光",
+        light = pal(
+            "#EDF2FC", "#B8FFFFFF", "#A6FFFFFF", "#11151E", "#5C6879", "#8CFFFFFF",
+            "#0A6CFF", "#FFFFFF", "#330A6CFF", "#260A6CFF", "#12A06A", "#E5484D",
+            glass = GlassStyle.FLOW
+        ),
+        dark = pal(
+            "#0B101B", "#24FFFFFF", "#1AFFFFFF", "#F3F7FF", "#9AA7BC", "#38FFFFFF",
+            "#5AA7FF", "#04101F", "#335AA7FF", "#38FFFFFF", "#3AD29F", "#FF6B6B",
+            glass = GlassStyle.FLOW
+        )
+    )
 
-    fun byId(id: String?): Skin = ALL.firstOrNull { it.id == id } ?: DEFAULT
+    /**
+     * 液态玻璃 · 透明：照着微信输入法 5.2.0 那个透明版做的——
+     * 整块键盘是乳白玻璃，越往上越透（顶部能看见底图的蓝），
+     * 键帽接近纯白、几乎不描边，靠底下一层很浅的投影浮起来。
+     */
+    val GLASS_CLEAR = Skin(
+        id = "glass_clear",
+        name = "透明",
+        family = "液态玻璃",
+        tagline = "乳白玻璃，越往上越透，键帽几乎无边框",
+        light = pal(
+            "#3DF1F4FA", "#30F1F4FC", "#8CFBFCFE", "#0B1015", "#33404D", "#33FFFFFF",
+            "#0A84FF", "#FFFFFF", "#2E0A84FF", "#330A84FF", "#12A06A", "#E5484D",
+            glass = GlassStyle.CLEAR
+        ),
+        dark = pal(
+            "#3D000000", "#24FFFFFF", "#47FFFFFF", "#F5F8FF", "#D5DDE9", "#33FFFFFF",
+            "#5AA9FF", "#04101F", "#3D5AA9FF", "#40FFFFFF", "#3AD29F", "#FF6B6B",
+            glass = GlassStyle.CLEAR
+        )
+    )
+
+    val ALL: List<Skin> = listOf(DEFAULT, INK, MINT, CLAY, GLASS_FLOW, GLASS_CLEAR)
+
+    /** 老版本把液态玻璃存成 "glass"（只有一款），升级后落到「流光」上，别把皮肤丢了。 */
+    private val LEGACY_IDS = mapOf("glass" to "glass_flow")
+
+    fun byId(id: String?): Skin {
+        val key = id?.let { LEGACY_IDS[it] ?: it }
+        return ALL.firstOrNull { it.id == key } ?: DEFAULT
+    }
+
+    /** 皮肤组名（按 [Skin.family] 首次出现的顺序），选择器按这个分组渲染。 */
+    fun families(): List<String> = ALL.mapNotNull { it.family }.distinct()
 }
+
+
+

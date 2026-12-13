@@ -32,6 +32,21 @@
         <item name="android:backgroundDimEnabled">false</item>
     </style>
 
+    <!--
+      输入法窗口用这个主题：窗口底色必须真透明。
+      之前给 Application 用的 Theme.AiIme 里 windowBackground 是不透明的 surface，
+      输入法正好复用了它，结果键盘里再画多透的底板都叠在一层白纸上面，
+      「透明」皮肤再降 alpha 也只是从白变成更白——真机上永远透不出底下的应用。
+    -->
+    <style name="Theme.AiIme.Ime" parent="Theme.AiIme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
+
     <style name="Text.Title" parent="">
         <item name="android:textSize">26sp</item>
         <item name="android:textStyle">bold</item>
