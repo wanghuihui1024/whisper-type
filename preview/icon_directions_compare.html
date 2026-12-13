@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    background:#EEF1F6; color:#14161A; padding:36px 40px; width:1160px;
+  }
+  h1 { font-size:24px; font-weight:700; margin-bottom:6px; }
+  .sub { font-size:14px; color:#8B909A; margin-bottom:26px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .card {
+    background:#fff; border-radius:22px; padding:28px 30px 26px;
+    box-shadow:0 6px 24px rgba(20,22,26,.06);
+  }
+  .card h2 { font-size:18px; font-weight:700; margin-bottom:4px; }
+  .card p { font-size:13px; color:#8B909A; margin-bottom:20px; }
+  .stage { display:flex; align-items:center; gap:26px; }
+  .big { width:168px; height:168px; flex:none; overflow:hidden; }
+  .circle { border-radius:50%; }
+  .sq { border-radius:23%; }
+  .smallcol { display:flex; flex-direction:column; gap:14px; align-items:center; }
+  .small { width:56px; height:56px; overflow:hidden; }
+  .slabel { font-size:11px; color:#A6ABB5; margin-top:6px; text-align:center; }
+  .miniwrap { display:flex; flex-direction:column; align-items:center; }
+  .tag {
+    display:inline-block; font-size:11px; color:#2F6BFF; background:#EDF2FF;
+    border-radius:999px; padding:2px 10px; margin-left:8px; vertical-align:middle; font-weight:600;
+  }
+  .tag.violet { color:#5B5FE0; background:#EFEEFF; }
+</style>
+</head>
+<body>
+<h1>轻语输入法 · 两大方向候选</h1>
+<div class="sub">方向一：艺术化键盘（K1/K2）｜方向二：耳边私语（W1/W2）。左：圆角方形，中：圆形，右：48dp 小尺寸</div>
+<div class="grid">
+
+  <!-- K1 声纹键盘 -->
+  <div class="card">
+    <h2>K1 · 声纹键盘 <span class="tag">键盘 · 精修</span></h2>
+    <p>保留键盘结构，空格变成声纹曲线，白色卡片 + 蓝色渐变底，更精致</p>
+    <div class="stage">
+      <div class="big sq">
+        <svg viewBox="0 0 108 108" width="100%" height="100%">
+          <defs>
+            <linearGradient id="bgK1" x1="10" y1="4" x2="98" y2="104" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#5B93FF"/><stop offset=".48" stop-color="#2F6BFF"/><stop offset="1" stop-color="#1E49D6"/>
+            </linearGradient>
+            <radialGradient id="hlK1" cx=".3" cy=".18" r=".75">
+              <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="cardK1" x1="22" y1="32" x2="86" y2="76" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E4ECFF"/>
+            </linearGradient>
+          </defs>
+          <rect width="108" height="108" fill="url(#bgK1)"/>
+          <rect width="108" height="108" fill="url(#hlK1)"/>
+          <rect x="22" y="32" width="64" height="44" rx="15" fill="url(#cardK1)"/>
+          <g fill="#D3E0FF">
+            <rect x="26" y="42" width="8" height="8" rx="3"/>
+            <rect x="42" y="42" width="8" height="8" rx="3"/>
+            <rect x="58" y="42" width="8" height="8" rx="3"/>
+            <rect x="74" y="42" width="8" height="8" rx="3"/>
+          </g>
+          <rect x="32" y="56" width="44" height="11" rx="5.5" fill="#EAF1FF"/>
+          <path d="M37,61.5 H40 L42.5,57 L46,66 L49.5,58 L53,64.5 L56.5,57.5 L60,61.5 H71"
+                fill="none" stroke="#2F6BFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="big circle">
+        <svg viewBox="0 0 108 108" width="100%" height="100%">
+          <rect width="108" height="108" fill="url(#bgK1)"/>
+          <rect width="108" height="108" fill="url(#hlK1)"/>
+          <rect x="22" y="32" width="64" height="44" rx="15" fill="url(#cardK1)"/>
+          <g fill="#D3E0FF">
+            <rect x="26" y="42" width="8" height="8" rx="3"/>
+            <rect x="42" y="42" width="8" height="8" rx="3"/>
+            <rect x="58" y="42" width="8" height="8" rx="3"/>
+            <rect x="74" y="42" width="8" height="8" rx="3"/>
+          </g>
+          <rect x="32" y="56" width="44" height="11" rx="5.5" fill="#EAF1FF"/>
+          <path d="M37,61.5 H40 L42.5,57 L46,66 L49.5,58 L53,64.5 L56.5,57.5 L60,61.5 H71"
+                fill="none" stroke="#2F6BFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="smallcol">
+        <div class="miniwrap"><div class="small sq">
+          <svg viewBox="0 0 108 108" width="100%" height="100%">
+            <rect width="108" height="108" fill="url(#bgK1)"/>
+            <rect x="22" y="32" width="64" height="44" rx="15" fill="#fff"/>
+            <g fill="#D3E0FF">
+              <rect x="26" y="42" width="8" height="8" rx="3"/>
+              <rect x="42" y="42" width="8" height="8" rx="3"/>
+              <rect x="58" y="42" width="8" height="8" rx="3"/>
+              <rect x="74" y="42" width="8" height="8" rx="3"/>
+            </g>
+            <rect x="32" y="56" width="44" height="11" rx="5.5" fill="#EAF1FF"/>
+            <path d="M37,61.5 H40 L42.5,57 L46,66 L49.5,58 L53,64.5 L56.5,57.5 L60,61.5 H71"
+                  fill="none" stroke="#2F6BFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div><div class="slabel">48dp</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- K2 立体键帽 -->
+  <div class="card">
+    <h2>K2 · 语音键帽 <span class="tag">键盘 · 艺术化</span></h2>
+    <p>一枚有厚度的立体键帽，中央是麦克风，键盘属性和语音输入合二为一</p>
+    <div class="stage">
+      <div class="big sq">
+        <svg viewBox="0 0 108 108" width="100%" height="100%">
+          <defs>
+            <linearGradient id="bgK2" x1="10" y1="4" x2="98" y2="104" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#5B93FF"/><stop offset=".48" stop-color="#2F6BFF"/><stop offset="1" stop-color="#1E49D6"/>
+            </linearGradient>
+            <radialGradient id="hlK2" cx=".3" cy=".18" r=".75">
+              <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="keyK2" x1="30" y1="30" x2="78" y2="78" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D8E4FF"/>
+            </linearGradient>
+          </defs>
+          <rect width="108" height="108" fill="url(#bgK2)"/>
+          <rect width="108" height="108" fill="url(#hlK2)"/>
+          <rect x="30" y="35" width="48" height="48" rx="14" fill="#1B3FB8"/>
+          <rect x="30" y="30" width="48" height="48" rx="14" fill="url(#keyK2)"/>
+          <g fill="none" stroke="#2F6BFF" stroke-width="3.4" stroke-linecap="round">
+            <path d="M43.5,52 A10.5,10.5 0 0,1 64.5,52"/>
+            <path d="M54,62.5 V66.5"/>
+            <path d="M49.5,66.5 H58.5"/>
+          </g>
+          <rect x="49" y="41" width="10" height="17" rx="5" fill="#2F6BFF"/>
+        </svg>
+      </div>
+      <div class="big circle">
+        <svg viewBox="0 0 108 108" width="100%" height="100%">
+          <rect width="108" height="108" fill="url(#bgK2)"/>
+          <rect width="108" height="108" fill="url(#hlK2)"/>
+          <rect x="30" y="35" width="48" height="48" rx="14" fill="#1B3FB8"/>
+          <rect x="30" y="30" width="48" height="48" rx="14" fill="url(#keyK2)"/>
+          <g fill="none" stroke="#2F6BFF" stroke-width="3.4" stroke-linecap="round">
+            <path d="M43.5,52 A10.5,10.5 0 0,1 64.5,52"/>
+            <path d="M54,62.5 V66.5"/>
+            <path d="M49.5,66.5 H58.5"/>
+          </g>
+          <rect x="49" y="41" width="10" height="17" rx="5" fill="#2F6BFF"/>
+        </svg>
+      </div>
+      <div class="smallcol">
+        <div class="miniwrap"><div class="small sq">
+          <svg viewBox="0 0 108 108" width="100%" height="100%">
+            <rect width="108" height="108" fill="url(#bgK2)"/>
+            <rect x="30" y="35" width="48" height="48" rx="14" fill="#1B3FB8"/>
+            <rect x="30" y="30" width="48" height="48" rx="14" fill="#fff"/>
+            <g fill="none" stroke="#2F6BFF" stroke-width="3.4" stroke-linecap="round">
+              <path d="M43.5,52 A10.5,10.5 0 0,1 64.5,52"/>
+              <path d="M54,62.5 V66.5"/>
+              <path d="M49.5,66.5 H58.5"/>
+            </g>
+            <rect x="49" y="41" width="10" height="17" rx="5" fill="#2F6BFF"/>
+          </svg>
+        </div><div class="slabel">48dp</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- W1 耳边私语（24 网格绘制，整体放大 4.5） -->
+  <div class="card">
+    <h2>W1 · 耳边私语 <span class="tag violet">轻语 · 具象</span></h2>
+    <p>左侧嘴唇、右侧耳朵，中间三粒渐隐气音，表达“凑到耳边轻声说”</p>
+    <div class="stage">
+      <div class="big sq">
+        <svg viewBox="0 0 108 108" width="100%" height="100%">
+          <defs>
+            <linearGradient id="bgW1" x1="10" y1="4" x2="98" y2="104" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#8294FF"/><stop offset=".5" stop-color="#5B5FE0"/><stop offset="1" stop-color="#3F3AA8"/>
+            </linearGradient>
+            <radialGradient id="hlW1" cx=".3" cy=".18" r=".75">
+              <stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="108" height="108" fill="url(#bgW1)"/>
+          <rect width="108" height="108" fill="url(#hlW1)"/>
+          <g transform="scale(4.5)">
+            <ellipse cx="5.4" cy="12" rx="2.5" ry="1.5" fill="#FFFFFF"/>
+            <circle cx="8.6" cy="11.6" r=".55" fill="#FFFFFF"/>
+            <circle cx="9.9" cy="12.3" r=".45" fill="#FFFFFF" opacity=".7"/>
+            <circle cx="11" cy="11.7" r=".35" fill="#FFFFFF" opacity=".45"/>
+            <g transform="translate(9.2,4.1) scale(.66)" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/>
+              <path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div class="big circle">
+        <svg viewBox="0 0 108 108" width="100%" height="100%">
+          <rect width="108" height="108" fill="url(#bgW1)"/>
+          <rect width="108" height="108" fill="url(#hlW1)"/>
+          <g transform="scale(4.5)">
+            <ellipse cx="5.4" cy="12" rx="2.5" ry="1.5" fill="#FFFFFF"/>
+            <circle cx="8.6" cy="11.6" r=".55" fill="#FFFFFF"/>
+            <circle cx="9.9" cy="12.3" r=".45" fill="#FFFFFF" opacity=".7"/>
+            <circle cx="11" cy="11.7" r=".35" fill="#FFFFFF" opacity=".45"/>
+            <g transform="translate(9.2,4.1) scale(.66)" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/>
+              <path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div class="smallcol">
+        <div class="miniwrap"><div class="small sq">
+          <svg viewBox="0 0 108 108" width="100%" height="100%">
+            <rect width="108" height="108" fill="url(#bgW1)"/>
+            <g transform="scale(4.5)">
+              <ellipse cx="5.4" cy="12" rx="2.5" ry="1.5" fill="#fff"/>
+              <circle cx="8.6" cy="11.6" r=".55" fill="#fff"/>
+              <circle cx="9.9" cy="12.3" r=".45" fill="#fff" opacity=".7"/>
+              <circle cx="11" cy="11.7" r=".35" fill="#fff" opacity=".45"/>
+              <g transform="translate(9.2,4.1) scale(.66)" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/>
+                <path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>
+              </g>
+            </g>
+          </svg>
+        </div><div class="slabel">48dp</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- W2 声波入耳 -->
+  <div class="card">
+    <h2>W2 · 声波入耳 <span class="tag violet">轻语 · 抽象</span></h2>
+    <p>省略嘴部，用两道声波弧线进入耳朵，更简洁、小尺寸更清晰</p>
+    <div class="stage">
+      <div class="big sq">
+        <svg viewBox="0 0 108 108" width="100%" height="100%">
+          <defs>
+            <linearGradient id="bgW2" x1="10" y1="4" x2="98" y2="104" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#8294FF"/><stop offset=".5" stop-color="#5B5FE0"/><stop offset="1" stop-color="#3F3AA8"/>
+            </linearGradient>
+            <radialGradient id="hlW2" cx=".3" cy=".18" r=".75">
+              <stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="108" height="108" fill="url(#bgW2)"/>
+          <rect width="108" height="108" fill="url(#hlW2)"/>
+          <g transform="scale(4.5)" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.2,9.2 A3.2,3.2 0 0,1 5.2,14.8" stroke-width="1.3"/>
+            <path d="M2.8,10.4 A1.7,1.7 0 0,1 2.8,13.6" stroke-width="1.3"/>
+            <g transform="translate(6.4,2.6) scale(.8)" stroke-width="1.5">
+              <path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/>
+              <path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div class="big circle">
+        <svg viewBox="0 0 108 108" width="100%" height="100%">
+          <rect width="108" height="108" fill="url(#bgW2)"/>
+          <rect width="108" height="108" fill="url(#hlW2)"/>
+          <g transform="scale(4.5)" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.2,9.2 A3.2,3.2 0 0,1 5.2,14.8" stroke-width="1.3"/>
+            <path d="M2.8,10.4 A1.7,1.7 0 0,1 2.8,13.6" stroke-width="1.3"/>
+            <g transform="translate(6.4,2.6) scale(.8)" stroke-width="1.5">
+              <path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/>
+              <path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div class="smallcol">
+        <div class="miniwrap"><div class="small sq">
+          <svg viewBox="0 0 108 108" width="100%" height="100%">
+            <rect width="108" height="108" fill="url(#bgW2)"/>
+            <g transform="scale(4.5)" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.2,9.2 A3.2,3.2 0 0,1 5.2,14.8" stroke-width="1.3"/>
+              <path d="M2.8,10.4 A1.7,1.7 0 0,1 2.8,13.6" stroke-width="1.3"/>
+              <g transform="translate(6.4,2.6) scale(.8)" stroke-width="1.5">
+                <path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/>
+                <path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>
+              </g>
+            </g>
+          </svg>
+        </div><div class="slabel">48dp</div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

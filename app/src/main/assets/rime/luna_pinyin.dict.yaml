@@ -7,6 +7,186 @@ version: "2026-12-04"
 sort: by_weight
 use_preset_vocabulary: false
 ...
+
+# ===== 常用 App / 品牌热词（tools/hotwords.txt 生成，勿手改本段）=====
+懂车帝	dong che di	1000000000
+汽车之家	qi che zhi jia	1000000000
+瓜子二手车	gua zi er shou che	1000000000
+优信二手车	you xin er shou che	1000000000
+小鹏汽车	xiao peng qi che	1000000000
+零跑汽车	ling pao qi che	1000000000
+深蓝汽车	shen lan qi che	1000000000
+方程豹	fang cheng bao	1000000000
+阿维塔	a wei ta	1000000000
+智界	zhi jie	1000000
+岚图	lan tu	1000000
+智己	zhi ji	50000
+腾势	teng shi	1000000
+领克	ling ke	1000000
+高合	gao he	1000000
+哈弗	ha fu	1000000
+曹操出行	cao cao chu xing	1000000000
+嘀嗒出行	di da chu xing	1000000000
+哈啰出行	ha luo chu xing	1000000000
+青桔单车	qing ju dan che	1000000000
+花小猪	hua xiao zhu	1000000000
+天猫超市	tian mao chao shi	1000000000
+苏宁易购	su ning yi gou	1000000000
+橙心优选	cheng xin you xuan	1000000000
+盒马	he ma	30000
+朴朴超市	pu pu chao shi	1000000000
+库迪咖啡	ku di ka fei	1000000000
+番茄小说	fan qie xiao shuo	1000000000
+七猫免费小说	qi mao mian fei xiao shuo	1000000000
+微信读书	wei xin du shu	1000000000
+酷狗音乐	ku gou yin yue	1000000000
+酷我音乐	ku wo yin yue	1000000000
+西瓜视频	xi gua shi pin	1000000000
+阿里云盘	a li yun pan	1000000000
+企业微信	qi ye wei xin	1000000000
+印象笔记	yin xiang bi ji	1000000000
+文心一言	wen xin yi yan	1000000000
+通义千问	tong yi qian wen	1000000000
+智谱清言	zhi pu qing yan	1000000000
+腾讯元宝	teng xun yuan bao	1000000000
+讯飞星火	xun fei xing huo	1000000000
+即梦	ji meng	1000000
+可灵	ke ling	1000000
+快影	kuai ying	1000000
+王者荣耀	wang zhe rong yao	1000000000
+蛋仔派对	dan zai pai dui	1000000000
+黑神话悟空	hei shen hua wu kong	1000000000
+始祖鸟	shi zu niao	1000000000
+优衣库	you yi ku	1000000000
+显眼包	xian yan bao	1000000
+松弛感	song chi gan	1000000
+情绪价值	qing xu jia zhi	1000000
+外卖小哥	wai mai xiao ge	1000000
+快递小哥	kuai di xiao ge	1000000
+打工人	da gong ren	1000000
+特种兵式旅游	te zhong bing shi lv you	1000000
+大模型	da mo xing	1000000
+智能体	zhi neng ti	1000000
+多模态	duo mo tai	1000000
+# ===== 热词块结束 =====
+
+# ===== 行业常用词（tools/industry_words.txt 生成，勿手改本段）=====
+拨备覆盖率	bo bei fu gai lv	1000000
+不良贷款率	bu liang dai kuan lv	1000000
+保理	bao li	50000
+征信报告	zheng xin bao gao	1000000
+风控模型	feng kong mo xing	1000000
+押品	ya pin	50000
+抵押率	di ya lv	1000000
+委外投资	wei wai tou zi	1000000
+消费金融	xiao fei jin rong	1000000
+降准降息	jiang zhun jiang xi	1000000
+零售银行	ling shou yin hang	1000000
+跨境支付	kua jing zhi fu	1000000
+并购重组	bing gou chong zu	1000000
+量化交易	liang hua jiao yi	1000000
+做市商	zuo shi shang	1000000
+杠杆率	gang gan lv	1000000
+久期	jiu qi	50000
+利率债	li lv zhai	1000000
+地方债	di fang zhai	1000000
+转移定价	zhuan yi ding jia	1000000
+重要性水平	zhong yao xing shui ping	1000000
+函证	han zheng	50000
+尽职调查	jin zhi diao cha	1000000
+起付线	qi fu xian	1000000
+慕课	mu ke	50000
+校企合作	xiao qi he zuo	1000000
+灰度发布	hui du fa bu	1000000
+留存率	liu cun lv	1000000
+促活	cu huo	50000
+私域流量	si yu liu liang	1000000
+标签体系	biao qian ti xi	1000000
+监控告警	jian kong gao jing	1000000
+链路追踪	lian lu zhui zong	1000000
+预训练	yu xun lian	1000000
+向量数据库	xiang liang shu ju ku	1000000
+模型蒸馏	mo xing zheng liu	1000000
+模型量化	mo xing liang hua	1000000
+弹性伸缩	tan xing shen suo	1000000
+等保	deng bao	50000
+模拟芯片	mo ni xin pian	1000000
+功率器件	gong lv qi jian	1000000
+靶材	ba cai	50000
+印制电路板	yin zhi dian lu ban	1000000
+电池管理系统	dian chi guan li xi tong	1000000
+传输网	chuan shu wang	1000000
+携号转网	xie hao zhuan wang	1000000
+预防性维护	yu fang xing wei hu	1000000
+稼动率	jia dong lv	1000000
+三电	san dian	50000
+补能	bu neng	50000
+整车标定	zheng che biao ding	1000000
+自动驾驶	zi dong jia shi	1000000
+辅助驾驶	fu zhu jia shi	1000000
+绿电	lv dian	30000
+绿证	lv zheng	50000
+双碳	shuang tan	50000
+硅料	gui liao	50000
+塔筒	ta tong	50000
+氢能	qing neng	50000
+丙烯	bing xi	50000
+标底	biao di	50000
+幕墙	mu qiang	50000
+溢价率	yi jia lv	1000000
+限贷	xian dai	50000
+去化	qu hua	50000
+长租公寓	chang zu gong yu	1000000
+库存周转率	ku cun zhou zhuan lv	1000000
+关务	guan wu	50000
+铁运	tie yun	50000
+妥投率	tuo tou lv	1000000
+兽药	shou yao	50000
+地理标志	di li biao zhi	1000000
+退货率	tui huo lv	1000000
+社区团购	she qu tuan gou	1000000
+直播带货	zhi bo dai huo	1000000
+货盘	huo pan	50000
+会员体系	hui yuan ti xi	1000000
+店铺权重	dian pu quan zhong	1000000
+详情页	xiang qing ye	1000000
+保税仓	bao shui cang	1000000
+品牌调性	pin pai diao xing	1000000
+地接社	di jie she	1000000
+房态	fang tai	50000
+退改	tui gai	50000
+文旅	wen lv	50000
+人效	ren xiao	50000
+铺市	pu shi	50000
+账期	zhang qi	50000
+原产地证	yuan chan di zheng	1000000
+目的港	mu di gang	1000000
+基层治理	ji ceng zhi li	1000000
+社保卡	she bao ka	1000000
+载荷	zai he	50000
+比冲	bi chong	50000
+军贸	jun mao	50000
+军工配套	jun gong pei tao	1000000
+固废	gu fei	50000
+危废	wei fei	50000
+碳核算	tan he suan	1000000
+碳捕集	tan bu ji	1000000
+碳中和	tan zhong he	1000000
+版型	ban xing	50000
+打版	da ban	50000
+样衣	yang yi	30000
+大货	da huo	50000
+青训	qing xun	50000
+私教	si jiao	50000
+创新药	chuang xin yao	1000000
+医保谈判	yi bao tan pan	1000000
+白电	bai dian	50000
+黑电	hei dian	50000
+洗衣液	xi yi ye	1000000
+会计师事务所	kuai ji shi shi wu suo	1000000
+数字藏品	shu zi cang pin	1000000
+管廊	guan lang	50000
+# ===== 行业常用词块结束 =====
 喝奶茶	he nai cha	10000000
 喝可乐	he ke le	10000000
 喝雪碧	he xue bi	10000000
@@ -45764,8 +45944,8 @@ UP主	UP zhu	1000000000
 公地放领	gong di fang ling	100
 公报私仇	gong bao si chou	1430
 公安局长	gong an ju zhang	9365
-公差	gong cha	24275
-公差	gong chai	24275
+公差	gong cha	50000
+公差	gong chai	50000
 公差费	gong chai fei	100
 公帑	gong tang	100
 公廨	gong xie	100
@@ -47771,7 +47951,7 @@ UP主	UP zhu	1000000000
 土地信托	tu di xin tuo	100
 土地储备	tu di chu bei	29210
 土地公	tu di gong	2195
-土地出让	tu di chu rang	38585
+土地出让	tu di chu rang	1000000
 土地利用	tu di li yong	56815
 土地国有	tu di guo you	1525
 土地增值税	tu di zeng zhi shui	93440
@@ -48228,7 +48408,7 @@ UP主	UP zhu	1000000000
 报喏	bao re	100
 报差	bao chai	100
 报聘	bao pin	100
-报关行	bao guan hang	100
+报关行	bao guan hang	1000000
 场地	chang di	339470
 堵塞	du se	92030
 茔地	ying di	305
@@ -49282,7 +49462,7 @@ UP主	UP zhu	1000000000
 家长里短	jia chang li duan	3320
 家鸡野鹜	jia ji ye wu	100
 容俟	rong si	100
-容积率	rong ji lv	39040
+容积率	rong ji lv	1000000
 容臭	rong xiu	100
 容足地	rong zu di	100
 容身之地	rong shen zhi di	1545
@@ -49849,7 +50029,7 @@ UP主	UP zhu	1000000000
 市场占有率	shi chang zhan you lv	237293
 市场行情	shi chang hang qing	39250
 市场调查	shi chang diao cha	63110
-市场调研	shi chang diao yan	54395
+市场调研	shi chang diao yan	1000000
 市朝	shi chao	176
 市盈率	shi ying lv	319684
 市贾	shi gu	100
@@ -50239,7 +50419,7 @@ UP主	UP zhu	1000000000
 弹簧门	tan huang men	750
 弹丝品竹	tan si pin zhu	100
 弹腿	tan tui	1425
-弹药	dan yao	48610
+弹药	dan yao	50000
 弹觔估两	tan jin gu liang	100
 弹词	tan ci	2600
 弹跳	tan tiao	14890
@@ -50421,7 +50601,7 @@ UP主	UP zhu	1000000000
 微血管	wei xie guan	100
 微血管	wei xue guan	100
 微行	wei xing	865
-微调	wei tiao	32355
+微调	wei tiao	50000
 征地	zheng di	115260
 征聘	zheng pin	1160
 徵调	zheng diao	100
@@ -51263,7 +51443,7 @@ UP主	UP zhu	1000000000
 投手防御率	tou shou fang yu lv	100
 投洽	tou qia	1620
 投洽	tou xia	100
-投行	tou hang	19170
+投行	tou hang	50000
 投赁	tou lin	100
 投资报酬率	tou zi bao chou lv	100
 投资银行	tou zi yin hang	28845
@@ -52579,7 +52759,7 @@ UP主	UP zhu	1000000000
 旅行包	lv xing bao	8980
 旅行团	lv xing tuan	14910
 旅行支票	lv xing zhi piao	5755
-旅行社	lv xing she	500262
+旅行社	lv xing she	1000000
 旅行者	lv xing zhe	28580
 旅行车	lv xing che	14030
 旅游胜地	lv you sheng di	27525
@@ -53245,7 +53425,7 @@ UP主	UP zhu	1000000000
 末脚	mo jue	100
 本地	ben di	500294
 本地人	ben di ren	24965
-本地化	ben di hua	57425
+本地化	ben di hua	1000000
 本地区	ben di qu	171520
 本地网	ben di wang	8045
 本地货	ben di huo	100
@@ -53914,11 +54094,11 @@ UP主	UP zhu	1000000000
 枢衡	shu heng	100
 枢要	shu yao	100
 枢路	shu lu	100
-模具	mo ju	100
+模具	mo ju	50000
 模具	mu ju	302485
 模塑成形	mo su cheng xing	100
 模子	mu zi	977
-模板	mo ban	100
+模板	mo ban	50000
 模板	mu ban	331625
 模样	mo yang	100
 模样	mu yang	212695
@@ -54263,7 +54443,7 @@ UP主	UP zhu	1000000000
 毘昙宗	pi tan zong	100
 毛利率	mao li lv	34285
 毛地黄	mao di huang	410
-毛坯	mao pei	100
+毛坯	mao pei	50000
 毛厕	mao si	100
 毛糙	mao cao	3100
 毛细血管	mao xi xie guan	100
@@ -54959,7 +55139,7 @@ UP主	UP zhu	1000000000
 涮羊肉	shuan yang rou	20883
 涮锅子	shuan guo zi	250
 液化	ye hua	35955
-液化天然气	ye hua tian ran qi	9545
+液化天然气	ye hua tian ran qi	1000000
 液化瓦斯	ye hua wa si	100
 液化石油气	ye hua shi you qi	26580
 液压	ye ya	100465
@@ -55189,7 +55369,7 @@ UP主	UP zhu	1000000000
 溯流从源	su liu cong yuan	100
 溯流求源	su liu qiu yuan	100
 溯游	su you	100
-溯源	su yuan	15860
+溯源	su yuan	50000
 溯源穷流	su yuan qiong liu	100
 溲溺	sou niao	100
 溴中毒	xiu zhong du	100
@@ -58901,7 +59081,7 @@ UP主	UP zhu	1000000000
 自然增加率	zi ran zeng jia lv	100
 自然率	zi ran lv	100
 自由税率	zi you shui lv	100
-自由行	zi you xing	19400
+自由行	zi you xing	1000000
 自留地	zi liu di	12510
 自白	zi bai	11035
 自白	zi bo	100
@@ -59415,7 +59595,7 @@ UP主	UP zhu	1000000000
 叶面对称	ye mian dui chen	100
 叶面对称	ye mian dui cheng	100
 著作	zhu zuo	232950
-著作权	zhu zuo quan	165695
+著作权	zhu zuo quan	1000000
 著作权委员会	zhu zuo quan wei yuan hui	100
 著作权法	zhu zuo quan fa	36735
 著作物	zhu zuo wu	100
@@ -60174,7 +60354,7 @@ UP主	UP zhu	1000000000
 行政学	xing zheng xue	100
 行政官	xing zheng guan	100
 行政官署	xing zheng guan shu	100
-行政审批	xing zheng shen pi	82425
+行政审批	xing zheng shen pi	1000000
 行政效率	xing zheng xiao lv	13570
 行政救济	xing zheng jiu ji	2020
 行政村	xing zheng cun	62635
@@ -61039,7 +61219,7 @@ UP主	UP zhu	1000000000
 调合漆	tiao he qi	100
 调味	tiao wei	60830
 调味乳	tiao wei ru	100
-调味品	tiao wei pin	55785
+调味品	tiao wei pin	1000000
 调味料	tiao wei liao	26605
 调和	tiao he	68390
 调和鼎鼐	tiao he ding nai	100
@@ -61127,7 +61307,7 @@ UP主	UP zhu	1000000000
 调羹	tiao geng	5370
 调职	diao zhi	3425
 调至	tiao zhi	20525
-调色	tiao se	15930
+调色	tiao se	50000
 调色板	tiao se ban	14370
 调色盘	tiao se pan	1900
 调薪	tiao xin	4045
@@ -61176,7 +61356,7 @@ UP主	UP zhu	1000000000
 调音	tiao yin	8290
 调头	diao tou	100
 调头寸	diao tou cun	100
-调频	tiao pin	34185
+调频	tiao pin	50000
 调频广播	tiao pin guang bo	3450
 调类	diao lei	695
 调风弄月	tiao feng nong yue	100
@@ -61948,7 +62128,7 @@ UP主	UP zhu	1000000000
 轧轹	ya li	100
 轧进	ga jin	100
 轧道机	ya dao ji	100
-轧钢	zha gang	8110
+轧钢	zha gang	50000
 轧钢机	zha gang ji	935
 轧头寸	ga tou cun	100
 轨外行为	gui wai xing wei	100
@@ -65373,7 +65553,7 @@ UP主	UP zhu	1000000000
 点差	dian chai	100
 点扎	dian zha	100
 点拗	dian ao	100
-点击率	dian ji lv	90780
+点击率	dian ji lv	1000000
 点榜	dian bang	100
 点着	dian zhao	22655
 点砌	dian qie	100
@@ -65495,23 +65675,23 @@ UP主	UP zhu	1000000000
 有值	you zhi	100000
 绝味鸭脖	jue wei ya bo	1000000000
 蜜雪冰城	mi xue bing cheng	1000000000
-瑞幸咖啡	rui xing ka fei	10000
-霸王茶姬	ba wang cha ji	10000
-茶百道	cha bai dao	10000
-沪上阿姨	hu shang a yi	10000
-古茗	gu ming	10000
-奈雪的茶	nai xue de cha	10000
+瑞幸咖啡	rui xing ka fei	1000000000
+霸王茶姬	ba wang cha ji	1000000000
+茶百道	cha bai dao	1000000000
+沪上阿姨	hu shang a yi	1000000000
+古茗	gu ming	50000
+奈雪的茶	nai xue de cha	1000000000
 书亦烧仙草	shu yi shao xian cao	10000
-星巴克	xing ba ke	48600
-肯德基	ken de ji	63285
-麦当劳	mai dang lao	109060
+星巴克	xing ba ke	1000000000
+肯德基	ken de ji	1000000000
+麦当劳	mai dang lao	1000000000
 汉堡王	han bao wang	10000
 德克士	de ke shi	10000
 华莱士	hua lai shi	1000000000
 正新鸡排	zheng xin ji pai	10000
 塔斯汀	ta si ting	10000
-海底捞	hai di lao	10000
-老乡鸡	lao xiang ji	10000
+海底捞	hai di lao	1000000000
+老乡鸡	lao xiang ji	1000000000
 真功夫	zhen gong fu	10880
 吉野家	ji ye jia	10000
 西贝莜面村	xi bei you mian cun	10000
@@ -65548,14 +65728,14 @@ UP主	UP zhu	1000000000
 去哪儿	qu na er	10320
 飞猪	fei zhu	10000
 得物	de wu	10000
-唯品会	wei pin hui	10000
+唯品会	wei pin hui	1000000000
 滴滴出行	di di chu xing	10000
 高德地图	gao de di tu	10000
 百度地图	bai du di tu	10000
 共享单车	gong xiang dan che	10000
 充电宝	chong dian bao	10000
 网约车	wang yue che	10000
-高铁	gao tie	10000
+高铁	gao tie	50000
 动车	dong che	10000
 公交站	gong jiao zhan	10000
 菜鸟驿站	cai niao yi zhan	1000000000
@@ -65567,7 +65747,7 @@ UP主	UP zhu	1000000000
 充电器	chong dian qi	113620
 数据线	shu ju xian	125570
 蓝牙耳机	lan ya er ji	25590
-路由器	lu you qi	254545
+路由器	lu you qi	1000000
 移动硬盘	yi dong ying pan	38185
 打印机	da yin ji	334410
 投影仪	tou ying yi	34765
@@ -67237,7 +67417,7 @@ UP主	UP zhu	1000000000
 矮矮的	ai ai de	3455
 矮矮胖胖	ai ai pang pang	905
 爱俺	ai an	1111
-埃安	ai an	222
+埃安	ai an	1000000
 艾奥瓦	ai ao wa	1515
 艾奥瓦州	ai ao wa zhou	2709
 爱吧	ai ba	12625
@@ -68268,7 +68448,7 @@ UP主	UP zhu	1000000000
 暗角	an jiao	1234
 暗叫	an jiao	1111
 按揭	an jie	81585
-按揭贷款	an jie dai kuan	84457
+按揭贷款	an jie dai kuan	1000000
 安杰利娜·朱莉	an jie li na zhu li	1111
 安捷伦	an jie lun	7960
 按进	an jin	3333
@@ -68775,7 +68955,7 @@ UP主	UP zhu	1000000000
 氨酸	an suan	6145
 氨酸酶	an suan mei	1085
 暗锁	an suo	655
-安踏	an ta	9999
+安踏	an ta	1000000
 安胎	an tai	3640
 案台	an tai	1111
 安泰	an tai	111
@@ -69378,7 +69558,7 @@ UP主	UP zhu	1000000000
 熬药	ao yao	1430
 熬夜	ao ye	44460
 奥义	ao yi	9999
-凹印	ao yin	8045
+凹印	ao yin	50000
 凹印机	ao yin ji	1950
 熬鹰	ao ying	134
 遨游	ao you	25825
@@ -70697,7 +70877,7 @@ UP主	UP zhu	1000000000
 百度贴吧	bai du tie ba	1000000000
 百度推广	bai du tui guang	233
 百度推送	bai du tui song	288
-百度网盘	bai du wang pan	2843
+百度网盘	bai du wang pan	1000000000
 百度文库	bai du wen ku	1887
 百度下吧	bai du xia ba	2425
 百度一下	bai du yi xia	4115
@@ -72176,7 +72356,7 @@ UP主	UP zhu	1000000000
 半节课	ban jie ke	585
 半截子	ban jie zi	715
 搬进	ban jin	30580
-钣金	ban jin	17035
+钣金	ban jin	30000
 半斤	ban jin	14110
 半斤八两	ban jin ba liang	3225
 钣金加工	ban jin jia gong	1290
@@ -72450,7 +72630,7 @@ UP主	UP zhu	1000000000
 板式换热器	ban shi huan re qi	4095
 半世纪	ban shi ji	2615
 办事机构	ban shi ji gou	52480
-板式家具	ban shi jia ju	7715
+板式家具	ban shi jia ju	1000000
 办事情	ban shi qing	5715
 办事人	ban shi ren	2165
 半湿润	ban shi run	3395
@@ -72712,7 +72892,7 @@ UP主	UP zhu	1000000000
 绊住	ban zhu	3050
 班珠尔	ban zhu er	275
 版主们	ban zhu men	4600
-班主任	ban zhu ren	255415
+班主任	ban zhu ren	1000000
 搬砖	ban zhuan	9999
 板砖	ban zhuan	8888
 板状	ban zhuang	3520
@@ -73083,7 +73263,7 @@ UP主	UP zhu	1000000000
 抱残守缺	bao can shou que	1925
 饱餐秀色	bao can xiu se	210
 饱餐一顿	bao can yi dun	3685
-爆仓	bao cang	9999
+爆仓	bao cang	50000
 包藏着	bao cang zhe	1260
 薄层	bao ceng	1159
 爆插	bao cha	2222
@@ -73312,7 +73492,7 @@ UP主	UP zhu	1000000000
 包房	bao fang	41735
 包房里	bao fang li	2335
 报废	bao fei	104975
-保费	bao fei	14396
+保费	bao fei	50000
 报废车	bao fei che	2420
 报废单	bao fei dan	553
 报废汽车回收管理办法	bao fei qi che hui shou guan li ban fa	364
@@ -73427,7 +73607,7 @@ UP主	UP zhu	1000000000
 宝冠	bao guan	1610
 报馆	bao guan	485
 报关程序	bao guan cheng xu	1425
-报关单	bao guan dan	36905
+报关单	bao guan dan	1000000
 报关单位	bao guan dan wei	4810
 保管费	bao guan fei	9745
 报关费	bao guan fei	1150
@@ -73452,7 +73632,7 @@ UP主	UP zhu	1000000000
 曝光的	bao guang de	18195
 曝光过度	bao guang guo du	2495
 曝光后	bao guang hou	6175
-曝光量	bao guang liang	5720
+曝光量	bao guang liang	1000000
 曝光率	bao guang lv	6740
 曝光模式	bao guang mo shi	10000
 曝光时间	bao guang shi jian	7845
@@ -73489,7 +73669,7 @@ UP主	UP zhu	1000000000
 包涵	bao han	15065
 抱憾	bao han	2275
 暴汗	bao han	2055
-保函	bao han	213
+保函	bao han	50000
 饱汉不知饿汉饥	bao han bu zhi e han ji	430
 包含关系	bao han guan xi	1000
 包含了	bao han le	128745
@@ -73624,7 +73804,7 @@ UP主	UP zhu	1000000000
 保甲	bao jia	424
 报架	bao jia	168
 报价表	bao jia biao	6075
-报价单	bao jia dan	20430
+报价单	bao jia dan	1000000
 保价费	bao jia fei	3560
 报价格	bao jia ge	1690
 保驾护航	bao jia hu hang	17305
@@ -73644,7 +73824,7 @@ UP主	UP zhu	1000000000
 保健	bao jian	358285
 宝剑	bao jian	51125
 包间	bao jian	33235
-保荐	bao jian	25385
+保荐	bao jian	50000
 宝鉴	bao jian	5620
 保健按摩	bao jian an mo	6950
 薄煎饼	bao jian bing	3333
@@ -73742,7 +73922,7 @@ UP主	UP zhu	1000000000
 宝卷	bao juan	4540
 宝眷	bao juan	135
 暴君	bao jun	17335
-宝骏	bao jun	1415
+宝骏	bao jun	1000000
 剥开	bao kai	7945
 爆开	bao kai	4080
 报刊	bao kan	238950
@@ -74134,7 +74314,7 @@ UP主	UP zhu	1000000000
 保税货物	bao shui huo wu	4455
 保水剂	bao shui ji	2985
 保税库	bao shui ku	665
-保税区	bao shui qu	56790
+保税区	bao shui qu	1000000
 保税物流	bao shui wu liu	8265
 保水性	bao shui xing	2090
 报说	bao shuo	5260
@@ -74239,7 +74419,7 @@ UP主	UP zhu	1000000000
 保稳	bao wen	1111
 保温板	bao wen ban	5845
 保温杯	bao wen bei	5880
-保温材料	bao wen cai liao	18800
+保温材料	bao wen cai liao	1000000
 保温层	bao wen ceng	9200
 保温车	bao wen che	1975
 保温隔热材料	bao wen ge re cai liao	1368
@@ -74325,7 +74505,7 @@ UP主	UP zhu	1000000000
 保险界	bao xian jie	1780
 保险金	bao xian jin	86095
 保险金额	bao xian jin e	47920
-保险经纪	bao xian jing ji	23138
+保险经纪	bao xian jing ji	1000000
 保险经纪公司	bao xian jing ji gong si	5840
 保险经纪人	bao xian jing ji ren	6668
 保险经纪业务	bao xian jing ji ye wu	970
@@ -74418,7 +74598,7 @@ UP主	UP zhu	1000000000
 饱学之士	bao xue zhi shi	1440
 报讯	bao xun	25650
 报汛站	bao xun zhan	1135
-保研	bao yan	9999
+保研	bao yan	50000
 包烟	bao yan	999
 报验	bao yan	109
 饱眼福	bao yan fu	3270
@@ -74613,7 +74793,7 @@ UP主	UP zhu	1000000000
 保证合同	bao zheng he tong	13015
 保证基金	bao zheng ji jin	2390
 保证价格	bao zheng jia ge	4990
-保证金	bao zheng jin	175590
+保证金	bao zheng jin	1000000
 保证金额	bao zheng jin e	540
 保证金制度	bao zheng jin zhi du	4915
 保证满意	bao zheng man yi	465
@@ -74657,7 +74837,7 @@ UP主	UP zhu	1000000000
 保值率	bao zhi lv	2975
 报纸名	bao zhi ming	390
 报纸名称	bao zhi ming cheng	935
-保质期	bao zhi qi	53920
+保质期	bao zhi qi	1000000
 保值期	bao zhi qi	785
 报纸上	bao zhi shang	55350
 报之以	bao zhi yi	1570
@@ -75062,7 +75242,7 @@ UP主	UP zhu	1000000000
 北电网	bei dian wang	200
 北电网络	bei dian wang luo	5105
 被玷污	bei dian wu	1050
-背调	bei diao	3333
+背调	bei diao	50000
 被吊	bei diao	2222
 贝雕	bei diao	192
 被调查	bei diao cha	33800
@@ -75170,7 +75350,7 @@ UP主	UP zhu	1000000000
 被废除	bei fei chu	1530
 被非法	bei fei fa	5675
 被废弃	bei fei qi	2530
-备份	bei fen	9111
+备份	bei fen	50000
 辈分	bei fen	6505
 悲愤	bei fen	4760
 被分	bei fen	1975
@@ -75218,7 +75398,7 @@ UP主	UP zhu	1000000000
 北府兵	bei fu bing	1760
 被服厂	bei fu chang	945
 被附加	bei fu jia	435
-备付金	bei fu jin	3555
+备付金	bei fu jin	1000000
 被俘了	bei fu le	385
 贝弗利	bei fu li	740
 被父母	bei fu mu	7020
@@ -75420,7 +75600,7 @@ UP主	UP zhu	1000000000
 被夹在	bei jia zai	1220
 卑贱	bei jian	8325
 被剪	bei jian	3333
-备件	bei jian	3003
+备件	bei jian	50000
 被歼	bei jian	2735
 被减	bei jian	1620
 背剪	bei jian	777
@@ -78051,7 +78231,7 @@ UP主	UP zhu	1000000000
 毕生	bi sheng	32220
 毕生都	bi sheng dou	495
 毕生精力	bi sheng jing li	3745
-必胜客	bi sheng ke	12340
+必胜客	bi sheng ke	1000000000
 必胜信念	bi sheng xin nian	975
 必胜信心	bi sheng xin xin	980
 笔试	bi shi	195995
@@ -78703,7 +78883,7 @@ UP主	UP zhu	1000000000
 变电器	bian dian qi	9999
 变电所	bian dian suo	13990
 边点头	bian dian tou	490
-变电站	bian dian zhan	44505
+变电站	bian dian zhan	1000000
 编订	bian ding	2975
 变动	bian dong	343195
 变动情况	bian dong qing kuang	20750
@@ -80935,7 +81115,7 @@ UP主	UP zhu	1000000000
 秉持	bing chi	16850
 秉持着	bing chi zhe	3400
 病虫	bing chong	111
-病虫害	bing chong hai	68530
+病虫害	bing chong hai	1000000
 并处	bing chu	285845
 并出	bing chu	18540
 并除	bing chu	835
@@ -84495,7 +84675,7 @@ UP主	UP zhu	1000000000
 不靓	bu liang	700
 不良贷款	bu liang dai kuan	22770
 不亮的	bu liang de	970
-不良反应	bu liang fan ying	99645
+不良反应	bu liang fan ying	1000000
 不良分子	bu liang fen zi	1130
 不良风气	bu liang feng qi	7730
 不良后果	bu liang hou guo	26430
@@ -84519,7 +84699,7 @@ UP主	UP zhu	1000000000
 不良债权	bu liang zhai quan	2800
 不良者	bu liang zhe	478
 不良状态	bu liang zhuang tai	855
-不良资产	bu liang zi chan	31340
+不良资产	bu liang zi chan	1000000
 不良作风	bu liang zuo feng	1605
 不料	bu liao	88420
 布料	bu liao	74410
@@ -87290,7 +87470,7 @@ UP主	UP zhu	1000000000
 菜逼	cai bi	9999
 彩笔	cai bi	6000
 菜屄	cai bi	111
-采编	cai bian	33795
+采编	cai bian	50000
 踩扁	cai bian	1235
 采编部	cai bian bu	2950
 采标	cai biao	5075
@@ -88121,7 +88301,7 @@ UP主	UP zhu	1000000000
 财务	cai wu	500266
 财物	cai wu	179815
 财务安排	cai wu an pai	1040
-财务报表	cai wu bao biao	66210
+财务报表	cai wu bao biao	1000000
 财务报告	cai wu bao gao	51590
 财务部	cai wu bu	49075
 财务部门	cai wu bu men	19395
@@ -88135,7 +88315,7 @@ UP主	UP zhu	1000000000
 财务负责人	cai wu fu ze ren	13305
 财务公开	cai wu gong kai	7190
 财务工作	cai wu gong zuo	20390
-财务顾问	cai wu gu wen	17690
+财务顾问	cai wu gu wen	1000000
 财务官	cai wu guan	1135
 财务管理	cai wu guan li	204565
 财务管理制度	cai wu guan li zhi du	16370
@@ -88357,7 +88537,7 @@ UP主	UP zhu	1000000000
 财政投入	cai zheng tou ru	15505
 财政危机	cai zheng wei ji	3505
 财政性	cai zheng xing	21635
-财政预算	cai zheng yu suan	58545
+财政预算	cai zheng yu suan	1000000
 财政政策	cai zheng zheng ce	39825
 财政支持	cai zheng zhi chi	12515
 财政支出	cai zheng zhi chu	36410
@@ -88391,7 +88571,7 @@ UP主	UP zhu	1000000000
 踩住	cai zhu	4000
 采珠	cai zhu	1055
 才装	cai zhuang	89000
-彩妆	cai zhuang	6200
+彩妆	cai zhuang	50000
 才装的	cai zhuang de	62000
 裁酌	cai zhuo	9999
 蔡卓妍	cai zhuo yan	6120
@@ -88896,7 +89076,7 @@ UP主	UP zhu	1000000000
 仓促应战	cang cu ying zhan	950
 苍翠	cang cui	15735
 苍翠欲滴	cang cui yu di	1675
-仓单	cang dan	47032
+仓单	cang dan	50000
 仓单持有人	cang dan chi you ren	956
 藏到	cang dao	5555
 藏刀	cang dao	1111
@@ -90082,7 +90262,7 @@ UP主	UP zhu	1000000000
 插法	cha fa	1130
 茶饭	cha fan	2595
 茶饭不思	cha fan bu si	2815
-查房	cha fang	21945
+查房	cha fang	50000
 查访	cha fang	14590
 茶坊	cha fang	12035
 察访	cha fang	9999
@@ -90501,7 +90681,7 @@ UP主	UP zhu	1000000000
 搽一下	cha yi xia	223
 差一些	cha yi xie	6735
 差异性	cha yi xing	32725
-茶饮	cha yin	11260
+茶饮	cha yin	50000
 茶瘾	cha yin	180
 茶饮料	cha yin liao	13590
 茶油	cha you	6920
@@ -90898,7 +91078,7 @@ UP主	UP zhu	1000000000
 产品交易	chan pin jiao yi	5490
 产品结构	chan pin jie gou	67635
 产品介绍	chan pin jie shao	124545
-产品经理	chan pin jing li	15695
+产品经理	chan pin jing li	1000000
 产品开发	chan pin kai fa	91285
 产品链	chan pin lian	3390
 产品路线	chan pin lu xian	715
@@ -91380,7 +91560,7 @@ UP主	UP zhu	1000000000
 常服	chang fu	7615
 娼妇	chang fu	1670
 厂服	chang fu	900
-偿付能力	chang fu neng li	11250
+偿付能力	chang fu neng li	1000000
 长杆	chang gan	3110
 常感到	chang gan dao	2905
 肠杆菌属	chang gan jun shu	445
@@ -92967,7 +93147,7 @@ UP主	UP zhu	1000000000
 车船使用税	che chuan shi yong shui	13475
 车船税	che chuan shui	6035
 车窗	che chuang	49430
-车床	che chuang	28885
+车床	che chuang	30000
 车床工	che chuang gong	910
 车窗上	che chuang shang	2710
 车窗外	che chuang wai	10130
@@ -93115,7 +93295,7 @@ UP主	UP zhu	1000000000
 撤离计划	che li ji hua	305
 车厘子	che li zi	1110
 车链	che lian	390
-车联网	che lian wang	400
+车联网	che lian wang	1000000
 车链子	che lian zi	435
 车辆	che liang	500528
 车辆保险	che liang bao xian	5875
@@ -93267,7 +93447,7 @@ UP主	UP zhu	1000000000
 撤下来	che xia lai	1180
 撤下去	che xia qu	350
 扯下去	che xia qu	210
-车险	che xian	33830
+车险	che xian	50000
 扯闲篇	che xian pian	9999
 扯闲天	che xian tian	9999
 扯闲天儿	che xian tian er	9999
@@ -93798,7 +93978,7 @@ UP主	UP zhu	1000000000
 承包	cheng bao	643225
 城堡	cheng bao	130555
 撑爆	cheng bao	5555
-承保	cheng bao	4079
+承保	cheng bao	50000
 呈报	cheng bao	2643
 承包承租	cheng bao cheng zu	427
 承包单位	cheng bao dan wei	18365
@@ -93849,7 +94029,7 @@ UP主	UP zhu	1000000000
 成本分析	cheng ben fen xi	12575
 成本估算	cheng ben gu suan	2145
 成本管理	cheng ben guan li	42015
-成本核算	cheng ben he suan	34375
+成本核算	cheng ben he suan	1000000
 成本回收	cheng ben hui shou	895
 成本计划	cheng ben ji hua	3520
 成本计算	cheng ben ji suan	10810
@@ -94016,7 +94196,7 @@ UP主	UP zhu	1000000000
 成堆的	cheng dui de	5635
 成堆儿	cheng dui er	2222
 成对儿	cheng dui er	1111
-承兑汇票	cheng dui hui piao	4395
+承兑汇票	cheng dui hui piao	1000000
 承兑票据	cheng dui piao ju	395
 承兑人	cheng dui ren	2585
 承兑行	cheng dui xing	547
@@ -94841,7 +95021,7 @@ UP主	UP zhu	1000000000
 城厢镇	cheng xiang zhen	315
 城乡之间	cheng xiang zhi jian	13105
 成效	cheng xiao	297040
-承销	cheng xiao	33745
+承销	cheng xiao	50000
 程小东	cheng xiao dong	255
 承销商	cheng xiao shang	6545
 承销团	cheng xiao tuan	215
@@ -96129,7 +96309,7 @@ UP主	UP zhu	1000000000
 充电时	chong dian shi	6000
 充电式	chong dian shi	5805
 充电时间	chong dian shi jian	9245
-充电桩	chong dian zhuang	9999
+充电桩	chong dian zhuang	1000000
 冲掉	chong diao	5925
 重叠部分	chong die bu fen	605
 冲顶	chong ding	6020
@@ -96625,7 +96805,7 @@ UP主	UP zhu	1000000000
 冲下去	chong xia qu	1445
 冲向	chong xiang	37615
 冲向前	chong xiang qian	525
-冲销	chong xiao	7105
+冲销	chong xiao	50000
 冲霄	chong xiao	2315
 重写规则	chong xie gui ze	674
 宠信	chong xin	4450
@@ -96776,7 +96956,7 @@ UP主	UP zhu	1000000000
 冲呀	chong ya	9999
 冲牙	chong ya	5555
 虫牙	chong ya	1325
-冲压	chong ya	342
+冲压	chong ya	50000
 冲压成	chong ya cheng	345
 冲压的	chong ya de	575
 冲压机	chong ya ji	1055
@@ -97032,7 +97212,7 @@ UP主	UP zhu	1000000000
 抽紧	chou jin	2790
 丑剧	chou ju	1420
 绸绢	chou juan	385
-抽卡	chou ka	1111
+抽卡	chou ka	50000
 抽开	chou kai	1111
 抽开身	chou kai shen	1111
 抽考	chou kao	1845
@@ -97369,7 +97549,7 @@ UP主	UP zhu	1000000000
 出不起	chu bu qi	1055
 出不去	chu bu qu	4880
 初步认识	chu bu ren shi	6350
-初步设计	chu bu she ji	30735
+初步设计	chu bu she ji	1000000
 初步审查	chu bu shen cha	13390
 初步审定	chu bu shen ding	7935
 初步完成	chu bu wan cheng	3170
@@ -97418,7 +97598,7 @@ UP主	UP zhu	1000000000
 出场费	chu chang fei	5490
 出厂价	chu chang jia	32795
 出厂价格	chu chang jia ge	33615
-出厂检验	chu chang jian yan	8790
+出厂检验	chu chang jian yan	1000000
 出场了	chu chang le	5130
 出唱片	chu chang pian	2695
 出厂日期	chu chang ri qi	9355
@@ -97427,7 +97607,7 @@ UP主	UP zhu	1000000000
 出巢	chu chao	2439
 出车	chu che	9445
 出车祸	chu che huo	6525
-除尘	chu chen	38005
+除尘	chu chen	50000
 出尘	chu chen	5565
 除尘器	chu chen qi	21960
 除尘设备	chu chen she bei	4470
@@ -97502,7 +97682,7 @@ UP主	UP zhu	1000000000
 出错处理	chu cuo chu li	2097
 出错率	chu cuo lv	2230
 出错信息	chu cuo xin xi	6140
-触达	chu da	111
+触达	chu da	50000
 出大错	chu da cuo	510
 初代	chu dai	9999
 初代目	chu dai mu	1111
@@ -97530,7 +97710,7 @@ UP主	UP zhu	1000000000
 触底	chu di	4075
 出敌不意	chu di bu yi	520
 触电	chu dian	32495
-厨电	chu dian	9999
+厨电	chu dian	30000
 出点	chu dian	6583
 触点	chu dian	2780
 出典	chu dian	328
@@ -98152,7 +98332,7 @@ UP主	UP zhu	1000000000
 出奶	chu nai	800
 处男	chu nan	21195
 出难题	chu nan ti	1960
-储能	chu neng	7760
+储能	chu neng	50000
 除你	chu ni	9999
 出你	chu ni	111
 除你之外	chu ni zhi wai	9999
@@ -98266,7 +98446,7 @@ UP主	UP zhu	1000000000
 初入	chu ru	8888
 初乳	chu ru	7580
 初入江湖	chu ru jiang hu	10585
-出入境	chu ru jing	62780
+出入境	chu ru jing	1000000
 出入境管理	chu ru jing guan li	3310
 出入境检验	chu ru jing jian yan	13250
 出入境检验检疫局	chu ru jing jian yan jian yi ju	17380
@@ -99070,7 +99250,7 @@ UP主	UP zhu	1000000000
 传福音	chuan fu yin	2900
 传感	chuan gan	19775
 传感技术	chuan gan ji shu	4855
-传感器	chuan gan qi	307125
+传感器	chuan gan qi	1000000
 串岗	chuan gang	1325
 川港	chuan gang	319
 传告	chuan gao	480
@@ -99239,7 +99419,7 @@ UP主	UP zhu	1000000000
 传奇	chuan qi	283920
 喘气	chuan qi	21850
 穿起	chuan qi	8435
-船期	chuan qi	7665
+船期	chuan qi	50000
 串起	chuan qi	6745
 传祺	chuan qi	333
 串气	chuan qi	125
@@ -99674,7 +99854,7 @@ UP主	UP zhu	1000000000
 床底	chuang di	4970
 床底松声万壑哀	chuang di song sheng wan he ai	1180
 床底下	chuang di xia	5770
-床垫	chuang dian	38980
+床垫	chuang dian	50000
 窗洞	chuang dong	1910
 窗扉	chuang fei	760
 窗缝	chuang feng	1545
@@ -99817,7 +99997,7 @@ UP主	UP zhu	1000000000
 创排	chuang pai	5555
 创牌子	chuang pai zi	265
 窗旁	chuang pang	1720
-床品	chuang pin	111
+床品	chuang pin	50000
 床铺	chuang pu	19805
 床铺上	chuang pu shang	1995
 创奇迹	chuang qi ji	1035
@@ -100463,7 +100643,7 @@ UP主	UP zhu	1000000000
 春季学期	chun ji xue qi	2975
 春季招生	chun ji zhao sheng	2900
 春假	chun jia	1375
-纯碱	chun jian	10600
+纯碱	chun jian	50000
 春涧	chun jian	106
 春江	chun jiang	1551
 春江花月夜	chun jiang hua yue ye	5500
@@ -102057,7 +102237,7 @@ UP主	UP zhu	1000000000
 粗布衣服	cu bu yi fu	550
 粗菜	cu cai	9999
 粗糙的	cu cao de	28905
-粗糙度	cu cao du	5155
+粗糙度	cu cao du	1000000
 粗糙度仪	cu cao du yi	2240
 粗茶淡饭	cu cha dan fan	4465
 促产	cu chan	890
@@ -102094,7 +102274,7 @@ UP主	UP zhu	1000000000
 粗肥	cu fei	230
 粗粉	cu fen	1730
 粗浮	cu fu	9999
-粗钢	cu gang	8585
+粗钢	cu gang	50000
 粗工	cu gong	9999
 粗估	cu gu	9999
 醋罐子	cu guan zi	230
@@ -102375,7 +102555,7 @@ UP主	UP zhu	1000000000
 催更	cui geng	5555
 翠宫饭店	cui gong fan dian	905
 脆骨	cui gu	1585
-催化	cui hua	49355
+催化	cui hua	50000
 翠花	cui hua	10110
 脆化	cui hua	4198
 催花	cui hua	3489
@@ -102568,7 +102748,7 @@ UP主	UP zhu	1000000000
 存储位置	cun chu wei zhi	9611
 存储文件	cun chu wen jian	4910
 存储系统	cun chu xi tong	13345
-存储芯片	cun chu xin pian	2130
+存储芯片	cun chu xin pian	1000000
 存储信息	cun chu xin xi	2950
 存储性能	cun chu xing neng	7330
 存储引擎	cun chu yin qing	8629
@@ -102636,7 +102816,7 @@ UP主	UP zhu	1000000000
 存货控制	cun huo kong zhi	965
 存活期	cun huo qi	2160
 存活着	cun huo zhe	975
-存货周转	cun huo zhou zhuan	1900
+存货周转	cun huo zhou zhuan	1000000
 村级	cun ji	98010
 存积	cun ji	1230
 存进	cun jin	9895
@@ -102660,7 +102840,7 @@ UP主	UP zhu	1000000000
 存款余额	cun kuan yu e	12005
 存款账户	cun kuan zhang hu	3925
 存款者	cun kuan zhe	525
-存款准备金	cun kuan zhun bei jin	4365
+存款准备金	cun kuan zhun bei jin	1000000
 存款准备金率	cun kuan zhun bei jin lv	17610
 存栏	cun lan	24010
 存栏数	cun lan shu	1970
@@ -103035,7 +103215,7 @@ UP主	UP zhu	1000000000
 打吧	da ba	5630
 打靶	da ba	5285
 打把	da ba	1300
-大坝	da ba	536
+大坝	da ba	50000
 打靶场	da ba chang	235
 大巴车	da ba che	4955
 大把大把	da ba da ba	8515
@@ -103474,7 +103654,7 @@ UP主	UP zhu	1000000000
 大慈寺	da ci si	382
 大葱	da cong	28165
 打从	da cong	12110
-大促	da cu	1111
+大促	da cu	50000
 大村子	da cun zi	5070
 大错	da cuo	10495
 答错	da cuo	8250
@@ -105191,7 +105371,7 @@ UP主	UP zhu	1000000000
 搭配着	da pei zhe	2890
 大盆	da pen	6315
 打喷嚏	da pen ti	14675
-大棚	da peng	48360
+大棚	da peng	50000
 大鹏	da peng	35295
 搭棚	da peng	3005
 大棚菜	da peng cai	800
@@ -105391,7 +105571,7 @@ UP主	UP zhu	1000000000
 大热天	da re tian	4920
 大人	da ren	340950
 打人	da ren	33095
-达人	da ren	28160
+达人	da ren	50000
 大任	da ren	703
 大人不记小人过	da ren bu ji xiao ren guo	536
 大人大量	da ren da liang	785
@@ -106762,7 +106942,7 @@ UP主	UP zhu	1000000000
 打总儿	da zong er	9999
 大宗货物	da zong huo wu	2130
 大宗批发	da zong pi fa	1195
-大宗商品	da zong shang pin	8645
+大宗商品	da zong shang pin	1000000
 大宗师	da zong shi	3050
 大总统	da zong tong	6865
 大足	da zu	6120
@@ -106996,7 +107176,7 @@ UP主	UP zhu	1000000000
 带给他们	dai gei ta men	3390
 带给我们	dai gei wo men	32405
 代耕	dai geng	1785
-代工	dai gong	26085
+代工	dai gong	50000
 怠工	dai gong	2965
 代工厂	dai gong chang	3805
 代购	dai gou	45715
@@ -107066,7 +107246,7 @@ UP主	UP zhu	1000000000
 待机图片	dai ji tu pian	30265
 待机王	dai ji wang	342
 代价	dai jia	228620
-代驾	dai jia	11800
+代驾	dai jia	50000
 待嫁	dai jia	3385
 傣家	dai jia	738
 待价而沽	dai jia er gu	2830
@@ -107223,7 +107403,7 @@ UP主	UP zhu	1000000000
 代理权限	dai li quan xian	3785
 代理人	dai li ren	179120
 代理人姓名	dai li ren xing ming	755
-代理商	dai li shang	358200
+代理商	dai li shang	1000000
 代理商的	dai li shang de	32225
 代理设计模式	dai li she ji mo shi	574
 代理审判员	dai li shen pan yuan	3215
@@ -107567,7 +107747,7 @@ UP主	UP zhu	1000000000
 呆笑	dai xiao	2250
 待销	dai xiao	1375
 戴孝	dai xiao	960
-代销	dai xiao	555
+代销	dai xiao	50000
 代销点	dai xiao dian	1375
 代销店	dai xiao dian	1130
 代销商	dai xiao shang	2165
@@ -107775,7 +107955,7 @@ UP主	UP zhu	1000000000
 担保书	dan bao shu	5890
 担保条款	dan bao tiao kuan	1055
 担保物	dan bao wu	6465
-担保物权	dan bao wu quan	8535
+担保物权	dan bao wu quan	1000000
 担保物权制度	dan bao wu quan zhi du	445
 担保协议	dan bao xie yi	1125
 担保有限	dan bao you xian	492
@@ -108194,7 +108374,7 @@ UP主	UP zhu	1000000000
 单开	dan kai	3000
 但看	dan kan	41405
 单看	dan kan	7645
-单抗	dan kang	4240
+单抗	dan kang	50000
 单靠	dan kao	25695
 蛋壳	dan ke	17500
 但可	dan ke	8287
@@ -112479,7 +112659,7 @@ UP主	UP zhu	1000000000
 地理图	di li tu	1605
 低利息	di li xi	5555
 地理系	di li xi	4450
-地理信息	di li xin xi	26390
+地理信息	di li xin xi	1000000
 地理信息系统	di li xin xi xi tong	23300
 地理学家	di li xue jia	6205
 地理学科	di li xue ke	4150
@@ -112663,7 +112843,7 @@ UP主	UP zhu	1000000000
 低耦合	di ou he	5466
 底牌	di pai	9815
 嫡派	di pai	460
-底盘	di pan	10083
+底盘	di pan	50000
 底盘隔音	di pan ge yin	255
 地盘上	di pan shang	491
 低配	di pei	9999
@@ -113760,7 +113940,7 @@ UP主	UP zhu	1000000000
 低压槽	di ya cao	340
 抵押贷款	di ya dai kuan	31260
 抵押担保	di ya dan bao	7265
-抵押登记	di ya deng ji	20345
+抵押登记	di ya deng ji	1000000
 低压电	di ya dian	1400
 低压电器	di ya dian qi	14535
 低压电线	di ya dian xian	381
@@ -114475,7 +114655,7 @@ UP主	UP zhu	1000000000
 点附近	dian fu jin	858
 颠覆性	dian fu xing	3440
 颠覆者	dian fu zhe	1075
-电感	dian gan	36020
+电感	dian gan	50000
 电杆	dian gan	7475
 电感耦合	dian gan ou he	945
 电感器	dian gan qi	4450
@@ -114623,7 +114803,7 @@ UP主	UP zhu	1000000000
 电话粥	dian hua zhou	1030
 电话总机	dian hua zong ji	5650
 电荒	dian huang	3370
-电汇	dian hui	19200
+电汇	dian hui	50000
 电汇单	dian hui dan	1190
 点火	dian huo	62835
 点货	dian huo	1720
@@ -114719,17 +114899,17 @@ UP主	UP zhu	1000000000
 电教室	dian jiao shi	6855
 垫脚石	dian jiao shi	2735
 电解	dian jie	38535
-电解槽	dian jie cao	4325
+电解槽	dian jie cao	1000000
 电解池	dian jie chi	705
 点接触	dian jie chu	965
 电解电容	dian jie dian rong	7935
 电解电容器	dian jie dian rong qi	2700
 电解法	dian jie fa	1780
-电解铝	dian jie lv	28470
+电解铝	dian jie lv	1000000
 电解水	dian jie shui	2100
 电介体	dian jie ti	315
 电解铜	dian jie tong	4770
-电解液	dian jie ye	13180
+电解液	dian jie ye	1000000
 电解质	dian jie zhi	24305
 电介质	dian jie zhi	3465
 电解质溶液	dian jie zhi rong ye	1580
@@ -114740,7 +114920,7 @@ UP主	UP zhu	1000000000
 掂斤簸两	dian jin bo liang	9999
 点金石	dian jin shi	540
 点金术	dian jin shu	1050
-电竞	dian jing	9999
+电竞	dian jing	50000
 点睛	dian jing	9915
 电镜	dian jing	438
 电警棍	dian jing gun	1115
@@ -114884,7 +115064,7 @@ UP主	UP zhu	1000000000
 电流消耗	dian liu xiao hao	1115
 电龙	dian long	111
 电路	dian lu	325395
-电炉	dian lu	24765
+电炉	dian lu	50000
 电路板	dian lu ban	66650
 电路参数	dian lu can shu	380
 电炉厂	dian lu chang	1295
@@ -115359,7 +115539,7 @@ UP主	UP zhu	1000000000
 点斜式	dian xie shi	410
 电信	dian xin	500301
 点心	dian xin	345920
-电芯	dian xin	8185
+电芯	dian xin	50000
 电信安全	dian xin an quan	596
 电信版	dian xin ban	1180
 电信部门	dian xin bu men	11605
@@ -115583,7 +115763,7 @@ UP主	UP zhu	1000000000
 电源供电	dian yuan gong dian	6100
 电源功率	dian yuan gong lv	3485
 电源供应	dian yuan gong ying	8405
-电源管理	dian yuan guan li	23895
+电源管理	dian yuan guan li	1000000
 电源回路	dian yuan hui lu	1740
 电源接口	dian yuan jie kou	10230
 电源开关	dian yuan kai guan	21090
@@ -115815,7 +115995,7 @@ UP主	UP zhu	1000000000
 电子有限公司	dian zi you xian gong si	104875
 电子邮箱	dian zi you xiang	200475
 电子元件	dian zi yuan jian	23240
-电子元器件	dian zi yuan qi jian	35280
+电子元器件	dian zi yuan qi jian	1000000
 电子乐	dian zi yue	3315
 电子乐器	dian zi yue qi	1850
 电子云	dian zi yun	1285
@@ -115991,7 +116171,7 @@ UP主	UP zhu	1000000000
 调赴	diao fu	290
 钓竿	diao gan	15725
 吊杆	diao gan	4300
-调岗	diao gang	4444
+调岗	diao gang	50000
 吊杠	diao gang	210
 吊钢丝	diao gang si	1035
 掉个	diao ge	1035
@@ -116108,7 +116288,7 @@ UP主	UP zhu	1000000000
 刁民	diao min	4395
 吊民伐罪	diao min fa zui	445
 刁难	diao nan	20730
-吊牌	diao pai	26325
+吊牌	diao pai	50000
 调派到	diao pai dao	295
 叼盘	diao pan	9999
 吊盘	diao pan	255
@@ -116674,7 +116854,7 @@ UP主	UP zhu	1000000000
 定界符	ding jie fu	1814
 定结县	ding jie xian	420
 订金	ding jin	38055
-定金	ding jin	28980
+定金	ding jin	50000
 盯紧	ding jin	3630
 顶进	ding jin	111
 钉紧	ding jin	100
@@ -116959,7 +117139,7 @@ UP主	UP zhu	1000000000
 定向选择	ding xiang xuan ze	365
 丁香园	ding xiang yuan	350
 定向运动	ding xiang yun dong	4595
-定向增发	ding xiang zeng fa	11745
+定向增发	ding xiang zeng fa	1000000
 定向招生	ding xiang zhao sheng	3145
 定销	ding xiao	1520
 丁晓兵	ding xiao bing	427
@@ -117104,7 +117284,7 @@ UP主	UP zhu	1000000000
 订座	ding zuo	11400
 定做了	ding zuo le	241
 订座系统	ding zuo xi tong	705
-丢包	diu bao	6015
+丢包	diu bao	50000
 丢不了	diu bu liao	790
 丢不起	diu bu qi	1940
 丢丑	diu chou	865
@@ -117275,7 +117455,7 @@ UP主	UP zhu	1000000000
 懂车	dong che	3333
 洞彻	dong che	1355
 东扯西拉	dong che xi la	450
-动车组	dong che zu	4520
+动车组	dong che zu	1000000
 东城	dong cheng	48805
 冻成	dong cheng	4505
 东城渐觉风光好	dong cheng jian jue feng guang hao	1180
@@ -118164,7 +118344,7 @@ UP主	UP zhu	1000000000
 动效	dong xiao	1901
 洞箫	dong xiao	1342
 洞晓	dong xiao	510
-动销	dong xiao	258
+动销	dong xiao	50000
 东小口	dong xiao kou	357
 冬小麦	dong xiao mai	10630
 东校区	dong xiao qu	765
@@ -119138,7 +119318,7 @@ UP主	UP zhu	1000000000
 渡槽	du cao	2970
 镀层	du ceng	18900
 督察	du cha	162515
-督查	du cha	16251
+督查	du cha	50000
 督查工作	du cha gong zuo	7747
 督察员	du cha yuan	3710
 都察院	du cha yuan	3470
@@ -120117,7 +120297,7 @@ UP主	UP zhu	1000000000
 短剑	duan jian	15830
 断剑	duan jian	6120
 断箭	duan jian	3060
-锻件	duan jian	1963
+锻件	duan jian	50000
 短见	duan jian	1450
 锻剑	duan jian	899
 断见	duan jian	715
@@ -120135,7 +120315,7 @@ UP主	UP zhu	1000000000
 断井颓垣	duan jing tui yuan	305
 端酒	duan jiu	1340
 短句	duan ju	10440
-短剧	duan ju	9765
+短剧	duan ju	50000
 断句	duan ju	4190
 短距	duan ju	2440
 短距离	duan ju li	11810
@@ -120444,7 +120624,7 @@ UP主	UP zhu	1000000000
 断音	duan yin	805
 段映射	duan ying she	322
 段永基	duan yong ji	2730
-端游	duan you	9999
+端游	duan you	50000
 端由	duan you	1065
 短语	duan yu	63050
 断语	duan yu	2765
@@ -120568,7 +120748,7 @@ UP主	UP zhu	1000000000
 堆成	dui cheng	7585
 对程序	dui cheng xu	363
 对冲	dui chong	118653
-对冲基金	dui chong ji jin	11645
+对冲基金	dui chong ji jin	1000000
 对出	dui chu	13370
 对初学者	dui chu xue zhe	4285
 对此	dui ci	500454
@@ -120855,7 +121035,7 @@ UP主	UP zhu	1000000000
 堆排序	dui pai xu	8733
 对拼	dui pin	1175
 对其	dui qi	500291
-对齐	dui qi	43310
+对齐	dui qi	50000
 堆砌	dui qi	21965
 堆起	dui qi	5825
 队旗	dui qi	4250
@@ -120997,7 +121177,7 @@ UP主	UP zhu	1000000000
 对象池	dui xiang chi	3254
 对象初始化	dui xiang chu shi hua	5930
 对象创建	dui xiang chuang jian	16331
-对象存储	dui xiang cun chu	7030
+对象存储	dui xiang cun chu	1000000
 对象方法	dui xiang fang fa	8789
 对象服务	dui xiang fu wu	935
 对象复制	dui xiang fu zhi	3653
@@ -121088,7 +121268,7 @@ UP主	UP zhu	1000000000
 对战平台	dui zhan ping tai	4160
 堆栈式	dui zhan shi	3010
 对仗	dui zhang	12095
-对账	dui zhang	9055
+对账	dui zhang	50000
 对账表	dui zhang biao	1157
 对账单	dui zhang dan	6950
 对照	dui zhao	225020
@@ -122093,7 +122273,7 @@ UP主	UP zhu	1000000000
 多时辰	duo shi chen	2005
 多视角	duo shi jiao	3250
 多实例	duo shi li	2397
-多式联运	duo shi lian yun	10250
+多式联运	duo shi lian yun	1000000
 多式联运单据	duo shi lian yun dan ju	2540
 多式联运合同	duo shi lian yun he tong	2070
 多式联运经营人	duo shi lian yun jing ying ren	1767
@@ -123106,7 +123286,7 @@ UP主	UP zhu	1000000000
 二次腾飞	er ci teng fei	9999
 二次污染	er ci wu ran	15865
 二次污染物	er ci wu ran wu	275
-二次元	er ci yuan	1165
+二次元	er ci yuan	1000000
 而从	er cong	77550
 耳聪	er cong	555
 耳聪目明	er cong mu ming	2260
@@ -123315,7 +123495,7 @@ UP主	UP zhu	1000000000
 二级联动	er ji lian dong	200
 二级谋杀罪	er ji mou sha zui	357
 二级企业	er ji qi ye	3150
-二级市场	er ji shi chang	35315
+二级市场	er ji shi chang	1000000
 而计算机	er ji suan ji	2410
 二级索引	er ji suo yin	1444
 二极体	er ji ti	1190
@@ -123645,7 +123825,7 @@ UP主	UP zhu	1000000000
 而设	er she	36880
 而谁	er shei	3020
 二婶	er shen	3220
-二审	er shen	305
+二审	er shen	50000
 二审案件	er shen an jian	3650
 二审程序	er shen cheng xu	2100
 二审法院	er shen fa yuan	13739
@@ -123844,7 +124024,7 @@ UP主	UP zhu	1000000000
 二手车市	er shou che shi	2320
 二手车网	er shou che wang	4475
 二手电脑	er shou dian nao	21585
-二手房	er shou fang	200815
+二手房	er shou fang	1000000
 二手房出售	er shou fang chu shou	2500
 二手货	er shou huo	7340
 二手机	er shou ji	4375
@@ -124894,7 +125074,7 @@ UP主	UP zhu	1000000000
 法律根据	fa lv gen ju	2755
 法律工作	fa lv gong zuo	8145
 法律工作者	fa lv gong zuo zhe	8675
-法律顾问	fa lv gu wen	100870
+法律顾问	fa lv gu wen	1000000
 法律顾问团	fa lv gu wen tuan	725
 法律关系	fa lv guan xi	43975
 法律关系客体	fa lv guan xi ke ti	495
@@ -125005,7 +125185,7 @@ UP主	UP zhu	1000000000
 法律要求	fa lv yao qiu	6235
 法律议案	fa lv yi an	656
 法律意见	fa lv yi jian	8660
-法律意见书	fa lv yi jian shu	10820
+法律意见书	fa lv yi jian shu	1000000
 法律依据	fa lv yi ju	99045
 法律意识	fa lv yi shi	33575
 法律义务	fa lv yi wu	4825
@@ -126318,7 +126498,7 @@ UP主	UP zhu	1000000000
 梵净山	fan jing shan	6595
 翻旧账	fan jiu zhang	530
 饭局	fan ju	17505
-番剧	fan ju	111
+番剧	fan ju	50000
 翻卷	fan juan	5760
 翻卷着	fan juan zhe	740
 反觉	fan jue	1730
@@ -126757,7 +126937,7 @@ UP主	UP zhu	1000000000
 反洗	fan xi	1095
 繁细	fan xi	111
 反西方	fan xi fang	625
-反洗钱	fan xi qian	31055
+反洗钱	fan xi qian	1000000
 反洗钱法	fan xi qian fa	6267
 犯下	fan xia	24720
 翻下	fan xia	5265
@@ -126807,7 +126987,7 @@ UP主	UP zhu	1000000000
 泛型类型	fan xing lei xing	3576
 泛型类型参数	fan xing lei xing can shu	337
 泛型算法	fan xing suan fa	603
-返修	fan xiu	15985
+返修	fan xiu	50000
 翻修	fan xiu	9665
 返修率	fan xiu lv	3980
 凡需	fan xu	6320
@@ -127093,7 +127273,7 @@ UP主	UP zhu	1000000000
 方案比较	fang an bi jiao	2640
 方案策划	fang an ce hua	2520
 方案金额	fang an jin e	325
-方案设计	fang an she ji	28000
+方案设计	fang an she ji	1000000
 方案实施	fang an shi shi	14155
 方案制定	fang an zhi ding	3525
 放吧	fang ba	3333
@@ -127734,7 +127914,7 @@ UP主	UP zhu	1000000000
 方脸	fang lian	2410
 房梁	fang liang	3965
 放凉	fang liang	111
-放疗	fang liao	34205
+放疗	fang liao	50000
 方料	fang liao	675
 枋寮	fang liao	270
 防裂	fang lie	3565
@@ -128016,7 +128196,7 @@ UP主	UP zhu	1000000000
 防水剂	fang shui ji	7815
 防水结构	fang shui jie gou	535
 防水接头	fang shui jie tou	370
-防水卷材	fang shui juan cai	15920
+防水卷材	fang shui juan cai	1000000
 防水漆	fang shui qi	680
 防水砂浆	fang shui sha jiang	1590
 防水套	fang shui tao	555
@@ -128063,7 +128243,7 @@ UP主	UP zhu	1000000000
 防特	fang te	170
 方天画戟	fang tian hua ji	1865
 房贴	fang tie	735
-芳烃	fang ting	7770
+芳烃	fang ting	50000
 方头	fang tou	3315
 放图片	fang tu pian	340
 防脱	fang tuo	9999
@@ -128470,7 +128650,7 @@ UP主	UP zhu	1000000000
 纺织系统	fang zhi xi tong	475
 纺织纤维	fang zhi xian wei	3220
 防治效果	fang zhi xiao guo	6545
-仿制药	fang zhi yao	4140
+仿制药	fang zhi yao	1000000
 纺织业	fang zhi ye	29840
 纺织印染	fang zhi yin ran	8965
 防治员	fang zhi yuan	415
@@ -129123,7 +129303,7 @@ UP主	UP zhu	1000000000
 飞康达	fei kang da	1126
 非科学	fei ke xue	2305
 肺科医院	fei ke yi yuan	371
-飞控	fei kong	346
+飞控	fei kong	50000
 非控制	fei kong zhi	560
 费口舌	fei kou she	1315
 飞跨	fei kua	515
@@ -129927,7 +130107,7 @@ UP主	UP zhu	1000000000
 分不清楚	fen bu qing chu	5950
 分布区	fen bu qu	6340
 分布曲线	fen bu qu xian	810
-分布式	fen bu shi	65490
+分布式	fen bu shi	1000000
 分布式查询	fen bu shi cha xun	325
 分布式处理	fen bu shi chu li	2242
 分布式存储	fen bu shi cun chu	4467
@@ -130251,7 +130431,7 @@ UP主	UP zhu	1000000000
 分进	fen jin	2810
 分金	fen jin	2760
 分进合击	fen jin he ji	695
-分镜	fen jing	9999
+分镜	fen jing	50000
 粉颈	fen jing	1350
 分镜头	fen jing tou	2470
 分镜头剧本	fen jing tou ju ben	639
@@ -130780,7 +130960,7 @@ UP主	UP zhu	1000000000
 分析算法	fen xi suan fa	760
 分析题	fen xi ti	17265
 分析天平	fen xi tian ping	4035
-分系统	fen xi tong	6275
+分系统	fen xi tong	1000000
 分析透彻	fen xi tou che	2060
 分析问题	fen xi wen ti	46155
 分析物	fen xi wu	455
@@ -130892,7 +131072,7 @@ UP主	UP zhu	1000000000
 奋战	fen zhan	36610
 分占	fen zhan	6720
 奋战到底	fen zhan dao di	720
-分账	fen zhang	4565
+分账	fen zhang	50000
 分章	fen zhang	3400
 分着	fen zhe	3333
 分诊	fen zhen	9999
@@ -131027,7 +131207,7 @@ UP主	UP zhu	1000000000
 封藏	feng cang	5555
 封仓	feng cang	2500
 丰草	feng cao	545
-封测	feng ce	11005
+封测	feng ce	50000
 奉茶	feng cha	2850
 凤钗	feng chai	830
 丰产	feng chan	29465
@@ -131115,7 +131295,7 @@ UP主	UP zhu	1000000000
 逢低	feng di	1318
 逢低买进	feng di mai jin	975
 疯癫	feng dian	12895
-风电	feng dian	2305
+风电	feng dian	50000
 风电场	feng dian chang	6415
 疯掉	feng diao	8755
 封掉	feng diao	655
@@ -131124,7 +131304,7 @@ UP主	UP zhu	1000000000
 蜂蝶	feng die	2120
 封顶	feng ding	37625
 峰顶	feng ding	25775
-封顶线	feng ding xian	2155
+封顶线	feng ding xian	1000000
 风洞	feng dong	11300
 风动	feng dong	8495
 封冻	feng dong	4885
@@ -131206,7 +131386,7 @@ UP主	UP zhu	1000000000
 丰功伟业	feng gong wei ye	2250
 疯狗	feng gou	9100
 风骨	feng gu	12365
-峰谷	feng gu	5910
+峰谷	feng gu	50000
 封固	feng gu	2265
 风刮的	feng gua de	315
 风管	feng guan	20110
@@ -132487,7 +132667,7 @@ UP主	UP zhu	1000000000
 服法	fu fa	4205
 浮法	fu fa	3125
 伏法	fu fa	2635
-浮法玻璃	fu fa bo li	8765
+浮法玻璃	fu fa bo li	1000000
 复发率	fu fa lv	7765
 负法律责任	fu fa lv ze ren	26805
 复发性	fu fa xing	4740
@@ -132580,7 +132760,7 @@ UP主	UP zhu	1000000000
 复工	fu gong	7160
 福贡县	fu gong xian	615
 复购	fu gou	5555
-复购率	fu gou lv	5555
+复购率	fu gou lv	1000000
 扶沟县	fu gou xian	1210
 复古	fu gu	49560
 富贾	fu gu	1305
@@ -132672,7 +132852,7 @@ UP主	UP zhu	1000000000
 符号组	fu hao zu	250
 符合	fu he	50076
 复合	fu he	3145
-负荷	fu he	1577
+负荷	fu he	50000
 附和	fu he	1312
 复核	fu he	945
 复合氨基酸	fu he an ji suan	1593
@@ -133207,7 +133387,7 @@ UP主	UP zhu	1000000000
 伏明霞	fu ming xia	2300
 抚摸	fu mo	67395
 附魔	fu mo	55555
-覆膜	fu mo	15530
+覆膜	fu mo	50000
 腹膜	fu mo	15415
 伏魔	fu mo	5175
 浮沫	fu mo	4815
@@ -133557,7 +133737,7 @@ UP主	UP zhu	1000000000
 浮尸	fu shi	23985
 俯视	fu shi	23845
 服食	fu shi	16440
-辅食	fu shi	14100
+辅食	fu shi	50000
 复试	fu shi	12710
 赋诗	fu shi	12401
 副使	fu shi	8450
@@ -133822,7 +134002,7 @@ UP主	UP zhu	1000000000
 服务点	fu wu dian	11045
 服务电话	fu wu dian hua	71565
 服务调用	fu wu diao yong	2062
-服务端	fu wu duan	66774
+服务端	fu wu duan	1000000
 服务端编程	fu wu duan bian cheng	456
 服务端架构	fu wu duan jia gou	421
 服务端开发	fu wu duan kai fa	825
@@ -133924,7 +134104,7 @@ UP主	UP zhu	1000000000
 服务器主板	fu wu qi zhu ban	3845
 服务请求	fu wu qing qiu	3885
 负无穷	fu wu qiong	1111
-服务区	fu wu qu	37300
+服务区	fu wu qu	1000000
 服务犬	fu wu quan	3333
 服务群	fu wu qun	1090
 服务热线	fu wu re xian	220630
@@ -134362,7 +134542,7 @@ UP主	UP zhu	1000000000
 负载电压	fu zai dian ya	680
 负载电阻	fu zai dian zu	1925
 负载分担	fu zai fen dan	865
-负载均衡	fu zai jun heng	23382
+负载均衡	fu zai jun heng	1000000
 负载均衡技术	fu zai jun heng ji shu	1335
 负载量	fu zai liang	1080
 负载率	fu zai lv	695
@@ -134427,7 +134607,7 @@ UP主	UP zhu	1000000000
 覆着	fu zhe	1435
 付着	fu zhe	1401
 敷着	fu zhe	725
-复诊	fu zhen	8480
+复诊	fu zhen	50000
 副镇长	fu zhen zhang	11040
 扶正	fu zheng	17375
 辅政	fu zheng	4415
@@ -136558,7 +136738,7 @@ UP主	UP zhu	1000000000
 钢结构工程	gang jie gou gong cheng	6230
 刚结婚	gang jie hun	5920
 刚进	gang jin	30730
-钢筋	gang jin	8104
+钢筋	gang jin	50000
 钢筋工	gang jin gong	1400
 钢筋混凝土	gang jin hun ning tu	26210
 钢筋混凝土结构	gang jin hun ning tu jie gou	5405
@@ -136925,7 +137105,7 @@ UP主	UP zhu	1000000000
 告别仪式	gao bie yi shi	3560
 糕饼	gao bing	9506
 告病	gao bing	745
-高并发	gao bing fa	14305
+高并发	gao bing fa	1000000
 高拨子	gao bo zi	9999
 搞不	gao bu	5555
 高不	gao bu	111
@@ -137049,7 +137229,7 @@ UP主	UP zhu	1000000000
 高等法院	gao deng fa yuan	8685
 高等级	gao deng ji	17965
 高等级公路	gao deng ji gong lu	12465
-高等教育	gao deng jiao yu	290445
+高等教育	gao deng jiao yu	1000000
 高等教育出版社	gao deng jiao yu chu ban she	54925
 高等教育法	gao deng jiao yu fa	5440
 高等教育自学考试	gao deng jiao yu zi xue kao shi	58650
@@ -137522,7 +137702,7 @@ UP主	UP zhu	1000000000
 高楼大厦	gao lou da sha	18225
 高楼林立	gao lou lin li	5335
 高楼目尽欲黄昏	gao lou mu jin yu huang hun	1180
-高炉	gao lu	25365
+高炉	gao lu	50000
 高露洁	gao lu jie	10505
 高卢人	gao lu ren	1175
 搞乱	gao luan	9800
@@ -137771,7 +137951,7 @@ UP主	UP zhu	1000000000
 高速堵	gao su du	9999
 高速发展	gao su fa zhan	71470
 高速钢	gao su gang	6160
-高速公路	gao su gong lu	302440
+高速公路	gao su gong lu	1000000
 高速公路建设	gao su gong lu jian she	7660
 高速公路通行费	gao su gong lu tong xing fei	1048
 告诉过你	gao su guo ni	340
@@ -138842,7 +139022,7 @@ UP主	UP zhu	1000000000
 革命者的	ge ming zhe de	2245
 革命政权	ge ming zheng quan	1575
 革命志士	ge ming zhi shi	1515
-隔膜	ge mo	22965
+隔膜	ge mo	50000
 膈膜	ge mo	470
 隔膜泵	ge mo beng	5200
 隔膜的	ge mo de	1340
@@ -139008,7 +139188,7 @@ UP主	UP zhu	1000000000
 个人思想	ge ren si xiang	3060
 个人素质	ge ren su zhi	13270
 个人所得	ge ren suo de	9685
-个人所得税	ge ren suo de shui	100205
+个人所得税	ge ren suo de shui	1000000
 个人所得税法	ge ren suo de shui fa	14045
 个人所得税税率	ge ren suo de shui shui lv	915
 个人特长	ge ren te chang	7155
@@ -139934,7 +140114,7 @@ UP主	UP zhu	1000000000
 根治术	gen zhi shu	5745
 跟住	gen zhu	3695
 跟注	gen zhu	1111
-跟妆	gen zhuang	6070
+跟妆	gen zhuang	50000
 根状茎	gen zhuang jing	1460
 根子	gen zi	8720
 跟自己	gen zi ji	28640
@@ -140993,7 +141173,7 @@ UP主	UP zhu	1000000000
 工发组织	gong fa zu zhi	680
 共犯	gong fan	5505
 共犯论处	gong fan lun chu	1740
-攻防	gong fang	25580
+攻防	gong fang	50000
 功放	gong fang	8240
 供房	gong fang	7987
 工坊	gong fang	7777
@@ -141125,7 +141305,7 @@ UP主	UP zhu	1000000000
 公共图书馆	gong gong tu shu guan	13130
 公共网关接口	gong gong wang guan jie kou	339
 公共网络	gong gong wang luo	3335
-公共卫生	gong gong wei sheng	116465
+公共卫生	gong gong wei sheng	1000000
 公共卫生设施	gong gong wei sheng she shi	1115
 公共卫生体系	gong gong wei sheng ti xi	3405
 公共物品	gong gong wu pin	8745
@@ -141255,7 +141435,7 @@ UP主	UP zhu	1000000000
 供给过剩	gong ji guo sheng	1740
 共济会	gong ji hui	825
 攻击机	gong ji ji	7125
-公积金	gong ji jin	85030
+公积金	gong ji jin	1000000
 公积金贷款	gong ji jin dai kuan	24365
 公积金贷款利率	gong ji jin dai kuan li lv	1995
 公积金中心	gong ji jin zhong xin	2375
@@ -141858,7 +142038,7 @@ UP主	UP zhu	1000000000
 工伤赔偿	gong shang pei chang	2920
 工商企业	gong shang qi ye	40665
 攻上去	gong shang qu	235
-工伤认定	gong shang ren ding	24735
+工伤认定	gong shang ren ding	1000000
 工商时报	gong shang shi bao	1205
 工伤事故	gong shang shi gu	10190
 工商税	gong shang shui	1745
@@ -141895,7 +142075,7 @@ UP主	UP zhu	1000000000
 公式	gong shi	206515
 共识	gong shi	161800
 攻势	gong shi	71715
-工时	gong shi	31370
+工时	gong shi	50000
 共事	gong shi	27190
 公事	gong shi	19280
 工事	gong shi	17645
@@ -142504,7 +142684,7 @@ UP主	UP zhu	1000000000
 公益劳动	gong yi lao dong	3345
 工艺礼品	gong yi li pin	22110
 工艺流程	gong yi liu cheng	37715
-工艺路线	gong yi lu xian	4135
+工艺路线	gong yi lu xian	1000000
 工艺美术	gong yi mei shu	44675
 工艺美术品	gong yi mei shu pin	6785
 工艺品	gong yi pin	188835
@@ -142559,7 +142739,7 @@ UP主	UP zhu	1000000000
 供应紧张	gong ying jin zhang	6715
 供应科	gong ying ke	1040
 供应链	gong ying lian	160830
-供应链管理	gong ying lian guan li	483
+供应链管理	gong ying lian guan li	1000000
 供应量	gong ying liang	45160
 供应品	gong ying pin	2405
 供应汽车	gong ying qi che	1135
@@ -142600,7 +142780,7 @@ UP主	UP zhu	1000000000
 共有权	gong you quan	1910
 共有人	gong you ren	13460
 共有物	gong you wu	965
-公有云	gong you yun	1601
+公有云	gong you yun	1000000
 公有制	gong you zhi	38560
 共有制	gong you zhi	660
 公有制经济	gong you zhi jing ji	11310
@@ -142755,7 +142935,7 @@ UP主	UP zhu	1000000000
 公诸于众	gong zhu yu zhong	2440
 公转	gong zhuan	10395
 共赚	gong zhuan	640
-工装	gong zhuang	20615
+工装	gong zhuang	50000
 宫装	gong zhuang	1730
 供状	gong zhuang	920
 拱状	gong zhuang	270
@@ -143226,7 +143406,7 @@ UP主	UP zhu	1000000000
 狗脸	gou lian	5555
 勾脸	gou lian	300
 狗链儿	gou lian er	6666
-狗粮	gou liang	9810
+狗粮	gou liang	50000
 购粮	gou liang	2245
 购领	gou ling	3665
 勾留	gou liu	840
@@ -143760,7 +143940,7 @@ UP主	UP zhu	1000000000
 固定支出	gu ding zhi chu	880
 固定装置	gu ding zhuang zhi	4735
 固定资本	gu ding zi ben	3370
-固定资产	gu ding zi chan	326845
+固定资产	gu ding zi chan	1000000
 固定资产核算	gu ding zi chan he suan	930
 固定资产清理	gu ding zi chan qing li	7440
 固定资产投资	gu ding zi chan tou zi	107245
@@ -143876,7 +144056,7 @@ UP主	UP zhu	1000000000
 骨干教师	gu gan jiao shi	55780
 骨干力量	gu gan li liang	11925
 骨干企业	gu gan qi ye	50380
-骨干网	gu gan wang	16745
+骨干网	gu gan wang	1000000
 古港	gu gang	379
 古钢琴	gu gang qin	795
 孤高	gu gao	3060
@@ -145848,7 +146028,7 @@ UP主	UP zhu	1000000000
 管理中心	guan li zhong xin	152005
 管理主义	guan li zhu yi	1080
 管理状况	guan li zhuang kuang	3030
-管理咨询	guan li zi xun	75440
+管理咨询	guan li zi xun	1000000
 关联	guan lian	203640
 贯连	guan lian	365
 关联查询	guan lian cha xun	2044
@@ -146092,7 +146272,7 @@ UP主	UP zhu	1000000000
 官网	guan wang	69371
 观望	guan wang	9496
 冠王	guan wang	1675
-管网	guan wang	718
+管网	guan wang	50000
 观望态度	guan wang tai du	8180
 官网文档	guan wang wen dang	1821
 观望着	guan wang zhe	2470
@@ -146659,7 +146839,7 @@ UP主	UP zhu	1000000000
 光风霁月	guang feng ji yue	565
 广丰县	guang feng xian	3150
 广佛高速	guang fo gao su	935
-光伏	guang fu	3333
+光伏	guang fu	50000
 光复	guang fu	2840
 广府	guang fu	245
 广福行	guang fu hang	342
@@ -146904,11 +147084,11 @@ UP主	UP zhu	1000000000
 光看	guang kan	17785
 光看着	guang kan zhe	690
 光靠	guang kao	21150
-光刻	guang ke	3715
+光刻	guang ke	50000
 光刻机	guang ke ji	380
 光刻技术	guang ke ji shu	695
 光可鉴人	guang ke jian ren	1655
-光刻胶	guang ke jiao	755
+光刻胶	guang ke jiao	1000000
 光控	guang kong	3590
 广空	guang kong	485
 广口	guang kou	1590
@@ -146994,7 +147174,7 @@ UP主	UP zhu	1000000000
 光明正大	guang ming zheng da	14290
 光明之路	guang ming zhi lu	700
 广漠	guang mo	2315
-光模块	guang mo kuai	910
+光模块	guang mo kuai	1000000
 光幕	guang mu	4700
 广纳	guang na	9665
 广南县	guang nan xian	1235
@@ -147655,7 +147835,7 @@ UP主	UP zhu	1000000000
 归结到	gui jie dao	7110
 归结为	gui jie wei	30875
 归结于	gui jie yu	7510
-贵金属	gui jin shu	29465
+贵金属	gui jin shu	1000000
 鬼精	gui jing	1835
 归经	gui jing	565
 硅晶	gui jing	369
@@ -147768,7 +147948,7 @@ UP主	UP zhu	1000000000
 龟派气功波儿	gui pai qi gong bo er	9999
 桂皮	gui pi	9990
 归脾丸	gui pi wan	800
-硅片	gui pian	7720
+硅片	gui pian	50000
 鬼片	gui pian	4345
 桂平市	gui ping shi	3330
 桂平西山	gui ping xi shan	405
@@ -148303,7 +148483,7 @@ UP主	UP zhu	1000000000
 果丹皮	guo dan pi	1215
 过当	guo dang	10200
 过道	guo dao	24335
-国道	guo dao	14375
+国道	guo dao	50000
 过到	guo dao	5755
 国道旁	guo dao pang	4595
 过道上	guo dao shang	2990
@@ -153645,7 +153825,7 @@ UP主	UP zhu	1000000000
 合抱	he bao	5805
 核爆	he bao	3325
 核报	he bao	2330
-核保	he bao	1642
+核保	he bao	50000
 和包	he bao	100
 荷包蛋	he bao dan	5330
 核爆炸	he bao zha	4785
@@ -153705,7 +153885,7 @@ UP主	UP zhu	1000000000
 河滨路	he bin lu	201
 合并	he bing	436750
 何冰	he bing	111
-合并报表	he bing bao biao	9140
+合并报表	he bing bao biao	1000000
 合并成	he bing cheng	7650
 合并单元格	he bing dan yuan ge	532
 合并复制	he bing fu zhi	450
@@ -154856,7 +155036,7 @@ UP主	UP zhu	1000000000
 核心软件	he xin ruan jian	1720
 核心算法	he xin suan fa	670
 核心提示	he xin ti shi	14715
-核心网	he xin wang	5975
+核心网	he xin wang	1000000
 核心文化	he xin wen hua	1245
 核心问题	he xin wen ti	19670
 核心系统	he xin xi tong	2465
@@ -155110,7 +155290,7 @@ UP主	UP zhu	1000000000
 合作人	he zuo ren	3170
 合作商	he zuo shang	7015
 合作商店	he zuo shang dian	395
-合作社	he zuo she	96640
+合作社	he zuo she	1000000
 合作社法	he zuo she fa	4089
 合作社章程	he zuo she zhang cheng	506
 合作生产	he zuo sheng chan	8165
@@ -156675,7 +156855,7 @@ UP主	UP zhu	1000000000
 红包	hong bao	144047
 红宝石	hong bao shi	24565
 红宝书	hong bao shu	3200
-烘焙	hong bei	17990
+烘焙	hong bei	50000
 红本本	hong ben ben	820
 红笔	hong bi	4810
 红鼻子	hong bi zi	1525
@@ -157575,7 +157755,7 @@ UP主	UP zhu	1000000000
 后段	hou duan	14035
 后端服务	hou duan fu wu	1372
 后端盖	hou duan gai	228
-后端开发	hou duan kai fa	971
+后端开发	hou duan kai fa	1000000
 后盾	hou dun	39135
 厚墩墩	hou dun dun	9999
 厚恩	hou en	1540
@@ -158326,7 +158506,7 @@ UP主	UP zhu	1000000000
 壶腹	hu fu	257
 护肤护发品	hu fu hu fa pin	1246
 胡夫金字塔	hu fu jin zi ta	1295
-护肤品	hu fu pin	72605
+护肤品	hu fu pin	1000000
 胡服骑射	hu fu qi she	1135
 护肤霜	hu fu shuang	4250
 虎父无犬子	hu fu wu quan zi	500
@@ -158342,7 +158522,7 @@ UP主	UP zhu	1000000000
 胡歌	hu ge	10855
 虎哥	hu ge	4325
 呼格	hu ge	111
-护工	hu gong	5520
+护工	hu gong	50000
 互攻	hu gong	111
 虎骨	hu gu	2870
 虎骨酒	hu gu jiu	630
@@ -158752,7 +158932,7 @@ UP主	UP zhu	1000000000
 护坡草	hu po cao	311
 琥珀色	hu po se	7540
 琥珀酸	hu po suan	2770
-虎扑	hu pu	5555
+虎扑	hu pu	1000000
 呼气	hu qi	29290
 忽起	hu qi	1770
 护旗	hu qi	1215
@@ -160623,7 +160803,7 @@ UP主	UP zhu	1000000000
 化妆间	hua zhuang jian	3375
 化妆镜	hua zhuang jing	8065
 化妆棉	hua zhuang mian	10310
-化妆品	hua zhuang pin	400000
+化妆品	hua zhuang pin	1000000
 化妆品标志	hua zhuang pin biao zhi	460
 化妆品厂	hua zhuang pin chang	2075
 化妆品类	hua zhuang pin lei	2175
@@ -161005,7 +161185,7 @@ UP主	UP zhu	1000000000
 换底	huan di	370
 换地方	huan di fang	2720
 换点	huan dian	3965
-换电	huan dian	111
+换电	huan dian	50000
 换掉	huan diao	20785
 还掉	huan diao	368
 换碟	huan die	2335
@@ -161191,7 +161371,7 @@ UP主	UP zhu	1000000000
 环境规划	huan jing gui hua	5520
 环境化学	huan jing hua xue	3745
 环境激素	huan jing ji su	9999
-环境监测	huan jing jian ce	43650
+环境监测	huan jing jian ce	1000000
 环境教育	huan jing jiao yu	18250
 环境经济	huan jing jing ji	2340
 环境经济学	huan jing jing ji xue	1215
@@ -161360,7 +161540,7 @@ UP主	UP zhu	1000000000
 换皮	huan pi	9999
 换票	huan piao	2415
 换屏	huan ping	3333
-环评	huan ping	307
+环评	huan ping	50000
 缓坡	huan po	6335
 唤起	huan qi	58060
 换气	huan qi	29920
@@ -162502,7 +162682,7 @@ UP主	UP zhu	1000000000
 回潮率	hui chao lv	2140
 回车	hui che	66280
 会车	hui che	7720
-回撤	hui che	5530
+回撤	hui che	50000
 回车符	hui che fu	6722
 回车换行	hui che huan hang	4641
 回车键	hui che jian	20725
@@ -162826,7 +163006,7 @@ UP主	UP zhu	1000000000
 回贵州	hui gui zhou	775
 回归自然	hui gui zi ran	13950
 回归祖国	hui gui zu guo	3500
-回滚	hui gun	21163
+回滚	hui gun	50000
 回滚事务	hui gun shi wu	3143
 回国	hui guo	124995
 回过	hui guo	13765
@@ -163054,7 +163234,7 @@ UP主	UP zhu	1000000000
 会哭	hui ku	2222
 会苦	hui ku	111
 汇款	hui kuan	422335
-回款	hui kuan	16585
+回款	hui kuan	50000
 贿款	hui kuan	1700
 汇款单	hui kuan dan	23095
 汇款地址	hui kuan di zhi	13740
@@ -163160,7 +163340,7 @@ UP主	UP zhu	1000000000
 灰绿	hui lv	123
 汇率变动	hui lv bian dong	6410
 汇率变化	hui lv bian hua	3230
-汇率风险	hui lv feng xian	5950
+汇率风险	hui lv feng xian	1000000
 汇率改革	hui lv gai ge	5140
 灰绿色	hui lv se	3620
 汇率调整	hui lv tiao zheng	2465
@@ -163408,7 +163588,7 @@ UP主	UP zhu	1000000000
 回宿舍	hui su she	9995
 回溯算法	hui su suan fa	842
 汇算	hui suan	865
-汇算清缴	hui suan qing jiao	11220
+汇算清缴	hui suan qing jiao	1000000
 会随	hui sui	24915
 会碎	hui sui	1385
 会随着	hui sui zhe	22565
@@ -163757,7 +163937,7 @@ UP主	UP zhu	1000000000
 挥着	hui zhe	18940
 会者不难	hui zhe bu nan	1180
 回浙江	hui zhe jiang	775
-会诊	hui zhen	35365
+会诊	hui zhen	50000
 回正	hui zheng	3333
 毁证	hui zheng	1111
 绘制	hui zhi	159000
@@ -163941,7 +164121,7 @@ UP主	UP zhu	1000000000
 混合应用	hun he ying yong	604
 混合泳	hun he yong	2095
 混合泳接力	hun he yong jie li	995
-混合云	hun he yun	676
+混合云	hun he yun	1000000
 浑河站	hun he zhan	314
 混合着	hun he zhe	6225
 混合制	hun he zhi	1035
@@ -164025,7 +164205,7 @@ UP主	UP zhu	1000000000
 婚内	hun nei	5755
 混凝	hun ning	1111
 混凝剂	hun ning ji	2280
-混凝土	hun ning tu	195730
+混凝土	hun ning tu	1000000
 混凝土坝	hun ning tu ba	745
 混凝土泵	hun ning tu beng	1420
 混凝土结构	hun ning tu jie gou	10285
@@ -164270,7 +164450,7 @@ UP主	UP zhu	1000000000
 货币回笼	huo bi hui long	560
 货币汇率	huo bi hui lv	2120
 货比货	huo bi huo	1180
-货币基金	huo bi ji jin	7320
+货币基金	huo bi ji jin	1000000
 货币基金组织	huo bi ji jin zu zhi	1265
 货币紧缩	huo bi jin suo	1135
 货币经济	huo bi jing ji	1150
@@ -164381,7 +164561,7 @@ UP主	UP zhu	1000000000
 火大	huo da	7245
 豁达大度	huo da da du	1665
 或大或小	huo da huo xiao	6110
-货代	huo dai	29015
+货代	huo dai	50000
 货单	huo dan	4885
 货单号	huo dan hao	6075
 或到	huo dao	27125
@@ -165561,7 +165741,7 @@ UP主	UP zhu	1000000000
 记不住	ji bu zhu	16535
 基材	ji cai	3001
 计财	ji cai	2880
-集采	ji cai	1595
+集采	ji cai	50000
 蕺菜	ji cai	425
 计财部	ji cai bu	1195
 计财处	ji cai chu	4490
@@ -165862,7 +166042,7 @@ UP主	UP zhu	1000000000
 几代	ji dai	32695
 亟待	ji dai	32405
 急待	ji dai	32404
-基带	ji dai	10560
+基带	ji dai	50000
 几袋	ji dai	10345
 系带	ji dai	1111
 亟待解决	ji dai jie jue	21435
@@ -165958,7 +166138,7 @@ UP主	UP zhu	1000000000
 基点	ji dian	3429
 急电	ji dian	3020
 计点	ji dian	1363
-机电	ji dian	164
+机电	ji dian	50000
 机电部	ji dian bu	1510
 机电产品	ji dian chan pin	55265
 几点吃啊	ji dian chi a	5775
@@ -166399,7 +166579,7 @@ UP主	UP zhu	1000000000
 激光机	ji guang ji	2620
 激光技术	ji guang ji shu	7665
 激光加工	ji guang jia gong	4825
-激光雷达	ji guang lei da	1605
+激光雷达	ji guang lei da	1000000
 激光疗法	ji guang liao fa	810
 激光美容	ji guang mei rong	2345
 激光炮	ji guang pao	1390
@@ -166424,7 +166604,7 @@ UP主	UP zhu	1000000000
 激光照排机	ji guang zhao pai ji	1630
 激光制导	ji guang zhi dao	2745
 激光治疗	ji guang zhi liao	7280
-机柜	ji gui	30330
+机柜	ji gui	50000
 极贵	ji gui	775
 记过	ji guo	24090
 寄过	ji guo	2840
@@ -166516,7 +166696,7 @@ UP主	UP zhu	1000000000
 几乎	ji hu	500451
 几户	ji hu	8415
 疾呼	ji hu	4090
-极狐	ji hu	333
+极狐	ji hu	1000000
 几乎把	ji hu ba	9070
 几乎不	ji hu bu	42505
 几乎不能	ji hu bu neng	4020
@@ -166987,7 +167167,7 @@ UP主	UP zhu	1000000000
 几颗	ji ke	20585
 几棵	ji ke	9740
 几克	ji ke	1180
-极氪	ji ke	118
+极氪	ji ke	1000000
 吉克	ji ke	100
 即可到达	ji ke dao da	9230
 极可能	ji ke neng	10750
@@ -166996,7 +167176,7 @@ UP主	UP zhu	1000000000
 既可以	ji ke yi	81840
 即可以	ji ke yi	32140
 饥渴症	ji ke zheng	755
-基坑	ji keng	9725
+基坑	ji keng	50000
 疾控	ji kong	34615
 集控	ji kong	4435
 祭孔	ji kong	3845
@@ -167114,7 +167294,7 @@ UP主	UP zhu	1000000000
 级联删除	ji lian shan chu	1639
 忌廉汤	ji lian tang	794
 剂量	ji liang	124770
-计量	ji liang	25641
+计量	ji liang	50000
 脊梁	ji liang	20845
 几辆	ji liang	13240
 几两	ji liang	4960
@@ -167495,7 +167675,7 @@ UP主	UP zhu	1000000000
 鸡排	ji pai	9999
 记牌	ji pai	1111
 急派	ji pai	380
-给排水	ji pai shui	38230
+给排水	ji pai shui	1000000
 几盘	ji pan	1111
 冀盼	ji pan	315
 疾跑	ji pao	9999
@@ -168756,7 +168936,7 @@ UP主	UP zhu	1000000000
 绩效考评	ji xiao kao ping	15845
 纪晓岚	ji xiao lan	8445
 绩效评估	ji xiao ping gu	25960
-绩效评价	ji xiao ping jia	18735
+绩效评价	ji xiao ping jia	1000000
 技校生	ji xiao sheng	1455
 几小时	ji xiao shi	15905
 几小时后	ji xiao shi hou	2700
@@ -169099,7 +169279,7 @@ UP主	UP zhu	1000000000
 基因序列	ji yin xu lie	2770
 基因学	ji yin xue	1000
 基因诊断	ji yin zhen duan	361
-基因治疗	ji yin zhi liao	7450
+基因治疗	ji yin zhi liao	1000000
 基因组	ji yin zu	20570
 基因组学	ji yin zu xue	3900
 基因座	ji yin zuo	605
@@ -169235,7 +169415,7 @@ UP主	UP zhu	1000000000
 挤榨	ji zha	205
 极窄	ji zhai	835
 激战	ji zhan	72730
-基站	ji zhan	46865
+基站	ji zhan	50000
 挤占	ji zhan	23225
 几盏	ji zhan	2950
 几站	ji zhan	2175
@@ -169293,7 +169473,7 @@ UP主	UP zhu	1000000000
 记者注	ji zhe zhu	1095
 记者专访	ji zhe zhuan fang	7930
 记者组	ji zhe zu	895
-急诊	ji zhen	39535
+急诊	ji zhen	50000
 鸡胗	ji zhen	2330
 几针	ji zhen	2080
 技侦	ji zhen	1475
@@ -169425,7 +169605,7 @@ UP主	UP zhu	1000000000
 挤撞	ji zhuang	315
 集装袋	ji zhuang dai	1505
 几幢楼	ji zhuang lou	1180
-集装箱	ji zhuang xiang	143090
+集装箱	ji zhuang xiang	1000000
 集装箱车	ji zhuang xiang che	1200
 集装箱船	ji zhuang xiang chuan	5090
 集装箱化	ji zhuang xiang hua	730
@@ -169727,7 +169907,7 @@ UP主	UP zhu	1000000000
 加饭酒	jia fan jiu	1010
 甲方	jia fang	433660
 家访	jia fang	27235
-家纺	jia fang	491
+家纺	jia fang	50000
 甲方乙方	jia fang yi fang	2435
 加菲	jia fei	15825
 钾肥	jia fei	6209
@@ -169889,7 +170069,7 @@ UP主	UP zhu	1000000000
 加工机械	jia gong ji xie	12465
 加工件	jia gong jian	2345
 加工精度	jia gong jing du	7680
-加工贸易	jia gong mao yi	76768
+加工贸易	jia gong mao yi	1000000
 加工能力	jia gong neng li	17885
 加工品	jia gong pin	7960
 加工企业	jia gong qi ye	75785
@@ -170072,7 +170252,7 @@ UP主	UP zhu	1000000000
 家具	jia ju	500352
 加剧	jia ju	155140
 家居	jia ju	28998
-夹具	jia ju	25510
+夹具	jia ju	50000
 佳句	jia ju	9490
 家居布置	jia ju bu zhi	2380
 家具材料	jia ju cai liao	1650
@@ -170764,7 +170944,7 @@ UP主	UP zhu	1000000000
 家庭幸福	jia ting xing fu	9110
 家庭学校	jia ting xue xiao	855
 家庭医疗	jia ting yi liao	1855
-家庭医生	jia ting yi sheng	6930
+家庭医生	jia ting yi sheng	1000000
 家庭医生报	jia ting yi sheng bao	202
 家庭影院	jia ting ying yuan	27450
 家庭用车	jia ting yong che	3880
@@ -171004,7 +171184,7 @@ UP主	UP zhu	1000000000
 加油卡	jia you ka	8430
 加油哦	jia you o	15835
 加油添醋	jia you tian cu	1155
-加油站	jia you zhan	231838
+加油站	jia you zhan	1000000
 加油助威	jia you zhu wei	2750
 驾驭	jia yu	73695
 甲鱼	jia yu	25435
@@ -171310,8 +171490,8 @@ UP主	UP zhu	1000000000
 建材业	jian cai ye	4865
 剪彩仪式	jian cai yi shi	3900
 简餐	jian can	3255
-建仓	jian cang	24250
-减仓	jian cang	12465
+建仓	jian cang	50000
+减仓	jian cang	50000
 剪藏	jian cang	1111
 键槽	jian cao	1840
 剪草	jian cao	1165
@@ -171540,7 +171720,7 @@ UP主	UP zhu	1000000000
 剪出	jian chu	2452
 煎出	jian chu	1520
 检出率	jian chu lv	6690
-舰船	jian chuan	21825
+舰船	jian chuan	50000
 剑川	jian chuan	3470
 坚船利炮	jian chuan li pao	1505
 剑川县	jian chuan xian	980
@@ -171928,7 +172108,7 @@ UP主	UP zhu	1000000000
 监规	jian gui	999
 见鬼了	jian gui le	5140
 见过	jian guo	264655
-坚果	jian guo	21165
+坚果	jian guo	50000
 建国	jian guo	15855
 剪过	jian guo	1225
 煎锅	jian guo	1180
@@ -172000,7 +172180,7 @@ UP主	UP zhu	1000000000
 间或	jian huo	4025
 检获	jian huo	585
 拣货	jian huo	450
-剪辑	jian ji	45410
+剪辑	jian ji	50000
 剑姬	jian ji	9999
 奸计	jian ji	7618
 碱基	jian ji	6590
@@ -172189,7 +172369,7 @@ UP主	UP zhu	1000000000
 健康体检	jian kang ti jian	11075
 健康网	jian kang wang	24720
 健康问题	jian kang wen ti	19750
-健康险	jian kang xian	14040
+健康险	jian kang xian	1000000
 健康心理	jian kang xin li	2850
 健康信息	jian kang xin xi	2745
 健康行为	jian kang xing wei	439
@@ -172292,7 +172472,7 @@ UP主	UP zhu	1000000000
 建立	jian li	501593
 简历	jian li	500276
 尖利	jian li	11470
-监理	jian li	9645
+监理	jian li	50000
 尖厉	jian li	4446
 健力	jian li	888
 见礼	jian li	350
@@ -173471,7 +173651,7 @@ UP主	UP zhu	1000000000
 建筑商	jian zhu shang	7745
 建筑上	jian zhu shang	5750
 建筑设备	jian zhu she bei	8270
-建筑设计	jian zhu she ji	97450
+建筑设计	jian zhu she ji	1000000
 建筑设计师	jian zhu she ji shi	6290
 建筑设计院	jian zhu she ji yuan	1147
 建筑设施	jian zhu she shi	4270
@@ -173793,7 +173973,7 @@ UP主	UP zhu	1000000000
 讲话者	jiang hua zhe	3333
 讲话者的头部剪影	jiang hua zhe de tou bu jian ying	3333
 讲话中	jiang hua zhong	26390
-江淮	jiang huai	33635
+江淮	jiang huai	1000000
 江淮晨报	jiang huai chen bao	2450
 江淮动力	jiang huai dong li	12500
 姜黄	jiang huang	8784
@@ -173815,7 +173995,7 @@ UP主	UP zhu	1000000000
 将获	jiang huo	67470
 降火	jiang huo	7970
 将获得	jiang huo de	339
-降级	jiang ji	47960
+降级	jiang ji	50000
 酱鸡	jiang ji	1141
 奖级	jiang ji	111
 降级处分	jiang ji chu fen	2860
@@ -173942,7 +174122,7 @@ UP主	UP zhu	1000000000
 降临于	jiang lin yu	630
 将领	jiang ling	61050
 将令	jiang ling	879
-江铃	jiang ling	222
+江铃	jiang ling	1000000
 江铃福特	jiang ling fu te	206
 江铃集团	jiang ling ji tuan	1528
 江铃陆风	jiang ling lu feng	1943
@@ -174464,7 +174644,7 @@ UP主	UP zhu	1000000000
 胶版印刷	jiao ban yin shua	800
 搅拌站	jiao ban zhan	4895
 搅拌着	jiao ban zhe	1080
-胶版纸	jiao ban zhi	8010
+胶版纸	jiao ban zhi	1000000
 搅拌装置	jiao ban zhuang zhi	1035
 交棒	jiao bang	9999
 搅棒	jiao bang	225
@@ -174884,7 +175064,7 @@ UP主	UP zhu	1000000000
 交互活动	jiao hu huo dong	725
 交互技术	jiao hu ji shu	282
 交互控制	jiao hu kong zhi	540
-交互设计	jiao hu she ji	2438
+交互设计	jiao hu she ji	1000000
 交互设计师	jiao hu she ji shi	699
 交互式	jiao hu shi	47450
 交互式登录	jiao hu shi deng lu	755
@@ -174916,7 +175096,7 @@ UP主	UP zhu	1000000000
 交换场地	jiao huan chang di	690
 焦焕成	jiao huan cheng	290
 交换方式	jiao huan fang shi	3610
-交换机	jiao huan ji	203055
+交换机	jiao huan ji	1000000
 交换技术	jiao huan ji shu	7455
 交换集线器	jiao huan ji xian qi	230
 交换价值	jiao huan jia zhi	4425
@@ -174976,7 +175156,7 @@ UP主	UP zhu	1000000000
 交货方式	jiao huo fang shi	3625
 交货付款	jiao huo fu kuan	295
 交货价	jiao huo jia	3400
-交货期	jiao huo qi	22865
+交货期	jiao huo qi	1000000
 交货期限	jiao huo qi xian	2325
 交货日期	jiao huo ri qi	5555
 交货条件	jiao huo tiao jian	805
@@ -175434,7 +175614,7 @@ UP主	UP zhu	1000000000
 教授表示	jiao shou biao shi	8565
 教授会	jiao shou hui	1945
 教授级	jiao shou ji	11170
-脚手架	jiao shou jia	20725
+脚手架	jiao shou jia	1000000
 教授家	jiao shou jia	1135
 教授建议	jiao shou jian yi	2015
 教授率	jiao shou lv	545
@@ -175487,7 +175667,7 @@ UP主	UP zhu	1000000000
 脚踏着	jiao ta zhe	665
 娇态	jiao tai	1485
 交谈	jiao tan	193235
-焦炭	jiao tan	32235
+焦炭	jiao tan	50000
 教坛	jiao tan	8115
 交谈内容	jiao tan nei rong	615
 交谈式	jiao tan shi	325
@@ -175774,7 +175954,7 @@ UP主	UP zhu	1000000000
 教学策略	jiao xue ce lve	11785
 教学成果	jiao xue cheng guo	23595
 教学程序	jiao xue cheng xu	3830
-教学大纲	jiao xue da gang	49255
+教学大纲	jiao xue da gang	1000000
 教学大楼	jiao xue da lou	5470
 教学点	jiao xue dian	29305
 教学法	jiao xue fa	43045
@@ -175975,7 +176155,7 @@ UP主	UP zhu	1000000000
 交易制度	jiao yi zhi du	4520
 交易中心	jiao yi zhong xin	59565
 脚印	jiao yin	55970
-胶印	jiao yin	18900
+胶印	jiao yin	50000
 娇吟	jiao yin	2055
 交银	jiao yin	707
 胶印机	jiao yin ji	11715
@@ -176455,7 +176635,7 @@ UP主	UP zhu	1000000000
 解除管制	jie chu guan zhi	720
 接触过	jie chu guo	32045
 结出果实	jie chu guo shi	590
-解除合同	jie chu he tong	58220
+解除合同	jie chu he tong	1000000
 解除合约	jie chu he yue	615
 解除婚姻关系	jie chu hun yin guan xi	1505
 解除婚约	jie chu hun yue	2230
@@ -176795,7 +176975,7 @@ UP主	UP zhu	1000000000
 结构配置	jie gou pei zhi	710
 结构强度	jie gou qiang du	2640
 结构上	jie gou shang	30310
-结构设计	jie gou she ji	45890
+结构设计	jie gou she ji	1000000
 结构式	jie gou shi	8420
 结构失调	jie gou shi tiao	843
 结构树	jie gou shu	850
@@ -176931,7 +177111,7 @@ UP主	UP zhu	1000000000
 结欢	jie huan	135
 接回	jie hui	12200
 皆会	jie hui	2540
-结汇	jie hui	1609
+结汇	jie hui	50000
 截回	jie hui	155
 接回来	jie hui lai	2330
 接回去	jie hui qu	730
@@ -177168,7 +177348,7 @@ UP主	UP zhu	1000000000
 捷克共和国	jie ke gong he guo	2510
 捷克人	jie ke ren	1675
 杰克森	jie ke sen	1885
-借壳上市	jie ke shang shi	7740
+借壳上市	jie ke shang shi	1000000
 捷克式	jie ke shi	245
 杰克·史派罗	jie ke shi pai luo	9999
 捷克斯洛伐克	jie ke si luo fa ke	8545
@@ -177202,7 +177382,7 @@ UP主	UP zhu	1000000000
 接口设计	jie kou she ji	2547
 接口实现	jie kou shi xian	12450
 接口数据	jie kou shu ju	655
-接口文档	jie kou wen dang	1616
+接口文档	jie kou wen dang	1000000
 接口信号	jie kou xin hao	625
 解扣子	jie kou zi	440
 接口总线	jie kou zong xian	405
@@ -177418,7 +177598,7 @@ UP主	UP zhu	1000000000
 接哦	jie o	750
 解耦	jie ou	16350
 解耦合	jie ou he	368
-节拍	jie pai	34810
+节拍	jie pai	50000
 揭牌	jie pai	15730
 界牌	jie pai	2585
 街拍	jie pai	1195
@@ -177519,8 +177699,8 @@ UP主	UP zhu	1000000000
 接入号	jie ru hao	2825
 接入控制	jie ru kong zhi	1665
 借入款	jie ru kuan	385
-接入网	jie ru wang	15040
-介入治疗	jie ru zhi liao	14035
+接入网	jie ru wang	1000000
+介入治疗	jie ru zhi liao	1000000
 借入资金	jie ru zi jin	1490
 杰瑞	jie rui	12845
 解散	jie san	99430
@@ -177932,7 +178112,7 @@ UP主	UP zhu	1000000000
 捷讯	jie xun	2995
 捷迅	jie xun	1420
 解压	jie ya	248260
-洁牙	jie ya	3495
+洁牙	jie ya	50000
 接呀	jie ya	710
 解押	jie ya	610
 解压版	jie ya ban	489
@@ -177956,7 +178136,7 @@ UP主	UP zhu	1000000000
 结业典礼	jie ye dian li	3035
 结业式	jie ye shi	1145
 结业证	jie ye zheng	5770
-结业证书	jie ye zheng shu	27890
+结业证书	jie ye zheng shu	1000000
 介意	jie yi	41785
 借以	jie yi	23830
 皆以	jie yi	22235
@@ -178139,7 +178319,7 @@ UP主	UP zhu	1000000000
 借助外力	jie zhu wai li	3615
 借助于	jie zhu yu	42015
 借助着	jie zhu zhe	775
-结转	jie zhuan	39330
+结转	jie zhuan	50000
 接转	jie zhuan	7455
 结转到	jie zhuan dao	267
 界桩	jie zhuang	4455
@@ -178370,7 +178550,7 @@ UP主	UP zhu	1000000000
 进出境	jin chu jing	28785
 进出京	jin chu jing	11211
 进出境动植物检疫	jin chu jing dong zhi wu jian yi	4415
-进出口	jin chu kou	305315
+进出口	jin chu kou	1000000
 进出口部	jin chu kou bu	1275
 进出口额	jin chu kou e	5830
 进出口公司	jin chu kou gong si	33125
@@ -178818,7 +178998,7 @@ UP主	UP zhu	1000000000
 紧急修复磁盘	jin ji xiu fu ci pan	515
 紧急需要	jin ji xu yao	1265
 紧急召开	jin ji zhao kai	1255
-禁忌症	jin ji zheng	10425
+禁忌症	jin ji zheng	1000000
 紧急制动	jin ji zhi dong	6090
 近几周来	jin ji zhou lai	220
 紧急状况	jin ji zhuang kuang	2635
@@ -179353,7 +179533,7 @@ UP主	UP zhu	1000000000
 今日事	jin ri shi	1090
 今日谈	jin ri tan	1245
 今日天气	jin ri tian qi	1435
-今日头条	jin ri tou tiao	796
+今日头条	jin ri tou tiao	1000000000
 今日推荐	jin ri tui jian	7475
 今日要闻	jin ri yao wen	1995
 今日早报	jin ri zao bao	3195
@@ -179566,7 +179746,7 @@ UP主	UP zhu	1000000000
 紧身衣裤	jin shen yi ku	580
 进身之阶	jin shen zhi jie	695
 今生	jin sheng	91680
-晋升	jin sheng	32184
+晋升	jin sheng	50000
 仅剩	jin sheng	22690
 噤声	jin sheng	2795
 今生不再	jin sheng bu zai	685
@@ -181678,7 +181858,7 @@ UP主	UP zhu	1000000000
 精品导购	jing pin dao gou	515
 精品店	jing pin dian	12865
 精品房	jing pin fang	505
-竞品分析	jing pin fen xi	436
+竞品分析	jing pin fen xi	1000000
 精品工程	jing pin gong cheng	10515
 精品化	jing pin hua	3515
 精品集	jing pin ji	2790
@@ -182013,7 +182193,7 @@ UP主	UP zhu	1000000000
 劲松桥	jing song qiao	605
 竞速	jing su	12860
 静肃	jing su	695
-精算	jing suan	9999
+精算	jing suan	50000
 精算师	jing suan shi	454
 精髓	jing sui	101240
 净损失	jing sun shi	7555
@@ -182214,7 +182394,7 @@ UP主	UP zhu	1000000000
 敬悉	jing xi	305
 精细胞	jing xi bao	1860
 精细的	jing xi de	25020
-精细化工	jing xi hua gong	40685
+精细化工	jing xi hua gong	1000000
 精细化管理	jing xi hua guan li	12775
 精细化学品	jing xi hua xue pin	4530
 净洗剂	jing xi ji	1380
@@ -182277,7 +182457,7 @@ UP主	UP zhu	1000000000
 经销合同	jing xiao he tong	670
 经销企业	jing xiao qi ye	8745
 经销权	jing xiao quan	2965
-经销商	jing xiao shang	500336
+经销商	jing xiao shang	1000000
 经销商报价	jing xiao shang bao jia	10325
 经销商会	jing xiao shang hui	1335
 经销网	jing xiao wang	395
@@ -182558,7 +182738,7 @@ UP主	UP zhu	1000000000
 景遇	jing yu	245
 靖宇县	jing yu xian	1985
 警员	jing yuan	20815
-晶圆	jing yuan	8105
+晶圆	jing yuan	50000
 经院	jing yuan	6365
 精元	jing yuan	1365
 晶圆厂	jing yuan chang	2600
@@ -184870,7 +185050,7 @@ UP主	UP zhu	1000000000
 举火	ju huo	2200
 距火车站	ju huo che zhan	12125
 聚集	ju ji	187670
-剧集	ju ji	22222
+剧集	ju ji	50000
 局级	ju ji	10720
 聚积	ju ji	5975
 巨集	ju ji	1075
@@ -185642,7 +185822,7 @@ UP主	UP zhu	1000000000
 居住在	ju zhu zai	63605
 居住者	ju zhu zhe	11460
 居住着	ju zhu zhe	9625
-居住证	ju zhu zheng	15575
+居住证	ju zhu zheng	1000000
 句子	ju zi	202385
 橘子	ju zi	46745
 巨资	ju zi	45570
@@ -188153,7 +188333,7 @@ UP主	UP zhu	1000000000
 看吧	kan ba	54755
 看罢	kan ba	5205
 砍半	kan ban	8911
-看板	kan ban	6610
+看板	kan ban	50000
 砍半儿	kan ban er	1111
 看报	kan bao	13770
 看报纸	kan bao zhi	10440
@@ -189952,7 +190132,7 @@ UP主	UP zhu	1000000000
 客户	ke hu	501510
 客户部	ke hu bu	5980
 客户程序	ke hu cheng xu	8040
-客户端	ke hu duan	328335
+客户端	ke hu duan	1000000
 客户端测试	ke hu duan ce shi	2288
 客户端程序	ke hu duan cheng xu	11300
 客户端服务器	ke hu duan fu wu qi	1712
@@ -190288,7 +190468,7 @@ UP主	UP zhu	1000000000
 可靠人士	ke kao ren shi	1065
 可靠消息	ke kao xiao xi	2425
 可靠信息	ke kao xin xi	1145
-可靠性	ke kao xing	210615
+可靠性	ke kao xing	1000000
 可靠性分析	ke kao xing fen xi	1575
 可靠性设计	ke kao xing she ji	1820
 可靠运行	ke kao yun xing	2970
@@ -191496,7 +191676,7 @@ UP主	UP zhu	1000000000
 科源	ke yuan	3555
 可园	ke yuan	2525
 可愿	ke yuan	1390
-客源地	ke yuan di	2335
+客源地	ke yuan di	1000000
 客源国	ke yuan guo	2020
 可远了	ke yuan le	3333
 可圆了	ke yuan le	1111
@@ -191613,7 +191793,7 @@ UP主	UP zhu	1000000000
 可转让	ke zhuan rang	5895
 可转让信用证	ke zhuan rang xin yong zheng	1815
 可转移	ke zhuan yi	1365
-可转债	ke zhuan zhai	12460
+可转债	ke zhuan zhai	1000000
 可装	ke zhuang	1111
 可追求	ke zhui qiu	345
 可追溯	ke zhui su	9285
@@ -193257,7 +193437,7 @@ UP主	UP zhu	1000000000
 跨进去	kua jin qu	385
 跨境	kua jing	12685
 跨径	kua jing	4445
-跨境电商	kua jing dian shang	227
+跨境电商	kua jing dian shang	1000000
 跨境破产	kua jing po chan	208
 跨距	kua ju	1750
 夸克	kua ke	10120
@@ -193408,7 +193588,7 @@ UP主	UP zhu	1000000000
 快撑	kuai cheng	910
 快成了	kuai cheng le	1275
 快吃	kuai chi	4160
-快充	kuai chong	5555
+快充	kuai chong	50000
 快冲	kuai chong	4550
 快出	kuai chu	12065
 快出来	kuai chu lai	2830
@@ -194815,7 +194995,7 @@ UP主	UP zhu	1000000000
 垃圾堆	la ji dui	10880
 垃圾发电	la ji fa dian	1990
 垃圾分类	la ji fen lei	6330
-垃圾焚烧	la ji fen shao	7415
+垃圾焚烧	la ji fen shao	1000000
 拉吉夫	la ji fu	355
 垃圾股	la ji gu	2945
 垃圾广告	la ji guang gao	6880
@@ -195067,7 +195247,7 @@ UP主	UP zhu	1000000000
 拉向	la xiang	4165
 蜡像馆	la xiang guan	4015
 拉小提琴	la xiao ti qin	2850
-拉新	la xin	111
+拉新	la xin	50000
 拉选票	la xuan piao	1760
 拉雅	la ya	3333
 腊鸭	la ya	1370
@@ -196465,7 +196645,7 @@ UP主	UP zhu	1000000000
 劳动果实	lao dong guo shi	1400
 劳动和社会保障	lao dong he she hui bao zhang	111645
 劳动和社会保障部	lao dong he she hui bao zhang bu	63600
-劳动合同	lao dong he tong	247860
+劳动合同	lao dong he tong	1000000
 劳动合同法	lao dong he tong fa	7500
 劳动合同法草案	lao dong he tong fa cao an	2525
 劳动合同违约	lao dong he tong wei yue	288
@@ -196534,7 +196714,7 @@ UP主	UP zhu	1000000000
 劳动争议调解仲裁法	lao dong zheng yi tiao jie zhong cai fa	3870
 劳动争议仲裁	lao dong zheng yi zhong cai	6650
 劳动致富	lao dong zhi fu	1175
-劳动仲裁	lao dong zhong cai	13135
+劳动仲裁	lao dong zhong cai	1000000
 劳动资料	lao dong zi liao	2155
 劳动组合	lao dong zu he	1085
 劳动组织	lao dong zu zhi	5840
@@ -197952,7 +198132,7 @@ UP主	UP zhu	1000000000
 冷冷道	leng leng dao	16895
 冷冷清清	leng leng qing qing	10385
 冷厉	leng li	1280
-冷链	leng lian	6605
+冷链	leng lian	50000
 冷脸	leng lian	1725
 冷链系统	leng lian xi tong	235
 冷脸子	leng lian zi	9999
@@ -198538,7 +198718,7 @@ UP主	UP zhu	1000000000
 立好	li hao	1285
 藜蒿	li hao	111
 利好消息	li hao xiao xi	10850
-礼盒	li he	32135
+礼盒	li he	50000
 离合	li he	20635
 厉喝	li he	2455
 离合悲欢	li he bei huan	705
@@ -198779,7 +198959,7 @@ UP主	UP zhu	1000000000
 立枯病	li ku bing	2035
 利库德	li ku de	6570
 利库德集团	li ku de ji tuan	1180
-锂矿	li kuang	521
+锂矿	li kuang	50000
 理亏	li kui	4415
 李逵	li kui	141
 里拉	li la	11520
@@ -198832,11 +199012,11 @@ UP主	UP zhu	1000000000
 力量型	li liang xing	3625
 力量雄厚	li liang xiong hou	5670
 力量悬殊	li liang xuan shu	1520
-力量训练	li liang xun lian	4315
+力量训练	li liang xun lian	1000000
 力量源泉	li liang yuan quan	5755
 力量之	li liang zhi	271
 力量之源	li liang zhi yuan	4930
-理疗	li liao	29645
+理疗	li liao	50000
 里料	li liao	8540
 理疗器	li liao qi	680
 理疗仪	li liao yi	1880
@@ -198986,7 +199166,7 @@ UP主	UP zhu	1000000000
 利尿药	li niao yao	3325
 利尿作用	li niao zuo yong	3545
 离您	li nin	3880
-李宁	li ning	34335
+李宁	li ning	1000000
 李宁公司	li ning gong si	7110
 犁牛	li niu	930
 狸奴	li nu	209
@@ -199097,7 +199277,7 @@ UP主	UP zhu	1000000000
 李瑞环	li rui huan	5510
 李瑞英	li rui ying	378
 利润	li run	500444
-利润表	li run biao	15030
+利润表	li run biao	1000000
 利润额	li run e	7085
 利润分成	li run fen cheng	2990
 利润分配	li run fen pei	35090
@@ -200203,7 +200383,7 @@ UP主	UP zhu	1000000000
 莲湖路	lian hu lu	253
 莲湖区	lian hu qu	4190
 莲花	lian hua	131895
-炼化	lian hua	16760
+炼化	lian hua	50000
 莲花白	lian hua bai	388
 莲花北	lian hua bei	284
 莲花宾馆	lian hua bin guan	217
@@ -200874,7 +201054,7 @@ UP主	UP zhu	1000000000
 连用	lian yong	27060
 联用	lian yong	9055
 鲢鳙	lian yong	100
-炼油	lian you	42190
+炼油	lian you	50000
 炼油厂	lian you chang	115663
 炼油工业	lian you gong ye	840
 炼油能力	lian you neng li	1730
@@ -201491,7 +201671,7 @@ UP主	UP zhu	1000000000
 两路口	liang lu kou	1400
 两轮	liang lun	31215
 梁洛施	liang luo shi	4095
-良率	liang lv	3333
+良率	liang lv	50000
 亮绿	liang lv	1560
 两码	liang ma	6220
 良马	liang ma	4635
@@ -201583,7 +201763,7 @@ UP主	UP zhu	1000000000
 粮票	liang piao	10110
 两票	liang piao	4190
 良品	liang pin	5380
-良品率	liang pin lv	1760
+良品率	liang pin lv	1000000
 两瓶	liang ping	18920
 亮屏	liang ping	3333
 量瓶	liang ping	192
@@ -201709,7 +201889,7 @@ UP主	UP zhu	1000000000
 粮食部	liang shi bu	1065
 粮食不足	liang shi bu zu	505
 粮食产量	liang shi chan liang	13640
-粮食储备	liang shi chu bei	4120
+粮食储备	liang shi chu bei	1000000
 粮食风险基金	liang shi feng xian ji jin	3690
 粮食供求	liang shi gong qiu	4190
 粮食供应	liang shi gong ying	4370
@@ -202638,7 +202818,7 @@ UP主	UP zhu	1000000000
 临床经验	lin chuang jing yan	27000
 临床疗效	lin chuang liao xiao	9065
 临床实践	lin chuang shi jian	12845
-临床试验	lin chuang shi yan	48945
+临床试验	lin chuang shi yan	1000000
 临床实验	lin chuang shi yan	7960
 临床死亡	lin chuang si wang	608
 临床效果	lin chuang xiao guo	3315
@@ -203111,7 +203291,7 @@ UP主	UP zhu	1000000000
 灵不	ling bu	222
 领不	ling bu	111
 领不到	ling bu dao	1650
-零部件	ling bu jian	360012
+零部件	ling bu jian	1000000
 零部件企业	ling bu jian qi ye	6725
 灵不灵	ling bu ling	222
 令不少	ling bu shao	4390
@@ -204661,7 +204841,7 @@ UP主	UP zhu	1000000000
 六盆儿	liu pen er	3333
 六篇	liu pian	3265
 六片	liu pian	1670
-流片	liu pian	604
+流片	liu pian	50000
 六偏磷酸钠	liu pian lin suan na	817
 六品	liu pin	666
 留聘	liu pin	111
@@ -205306,7 +205486,7 @@ UP主	UP zhu	1000000000
 龙宫	long gong	18600
 拢共	long gong	2450
 垄沟	long gou	920
-龙骨	long gu	37705
+龙骨	long gu	50000
 龙棺古墓	long guan gu mu	200
 龙龟	long gui	9999
 陇海	long hai	104
@@ -206384,7 +206564,7 @@ UP主	UP zhu	1000000000
 芦芽	lu ya	945
 炉鸭	lu ya	274
 卤鸭翅	lu ya chi	395
-路演	lu yan	16785
+路演	lu yan	50000
 卢彦	lu yan	2215
 陆岩	lu yan	1059
 卢燕	lu yan	151
@@ -206957,7 +207137,7 @@ UP主	UP zhu	1000000000
 轮子	lun zi	33695
 论资排辈	lun zi pai bei	5730
 论罪	lun zui	1670
-轮作	lun zuo	8665
+轮作	lun zuo	50000
 伦佐	lun zuo	1955
 落案	luo an	505
 罗安达	luo an da	930
@@ -207934,7 +208114,7 @@ UP主	UP zhu	1000000000
 绿色森林	lv se sen lin	540
 绿色沙拉	lv se sha la	3333
 绿色生态	lv se sheng tai	12010
-绿色食品	lv se shi pin	115140
+绿色食品	lv se shi pin	1000000
 绿色食品认证	lv se shi pin ren zheng	3849
 绿色书本	lv se shu ben	3333
 绿色蔬菜	lv se shu cai	9750
@@ -207963,11 +208143,11 @@ UP主	UP zhu	1000000000
 律师服务收费管理办法	lv shi fu wu shou fei guan li ban fa	402
 律师公会	lv shi gong hui	585
 律师工作	lv shi gong zuo	9705
-律师函	lv shi han	5670
+律师函	lv shi han	1000000
 律师界	lv shi jie	3215
 绿视率	lv shi lv	9999
 律师袍	lv shi pao	300
-律师事务所	lv shi shi wu suo	284985
+律师事务所	lv shi shi wu suo	1000000
 律师收费	lv shi shou fei	2950
 律师所	lv shi suo	6670
 律师文摘	lv shi wen zhai	222
@@ -208224,7 +208404,7 @@ UP主	UP zhu	1000000000
 绿园	lv yuan	4990
 绿苑	lv yuan	2980
 绿园区	lv yuan qu	3840
-履约	lv yue	32660
+履约	lv yue	50000
 履约保函	lv yue bao han	1515
 履约保证	lv yue bao zheng	3830
 履约保证金	lv yue bao zheng jin	9405
@@ -208645,7 +208825,7 @@ UP主	UP zhu	1000000000
 马拉硫磷	ma la liu lin	1885
 麻辣牛肉	ma la niu rou	2997
 麻辣牛肉干	ma la niu rou gan	2210
-马拉松	ma la song	21925
+马拉松	ma la song	1000000
 马拉松赛	ma la song sai	4320
 马拉松赛跑	ma la song sai pao	485
 马拉松式	ma la song shi	2460
@@ -209213,7 +209393,7 @@ UP主	UP zhu	1000000000
 麦迪逊	mai di xun	6290
 卖点	mai dian	107505
 买点	mai dian	29600
-埋点	mai dian	1111
+埋点	mai dian	50000
 埋点儿土	mai dian er tu	1111
 买电脑	mai dian nao	7375
 埋点土	mai dian tu	1111
@@ -209694,7 +209874,7 @@ UP主	UP zhu	1000000000
 漫才	man cai	9999
 满仓	man cang	10860
 蔓草难除	man cao nan chu	9999
-慢查询	man cha xun	2231
+慢查询	man cha xun	1000000
 瞒产	man chan	9999
 蛮缠	man chan	265
 满场	man chang	6275
@@ -209710,7 +209890,7 @@ UP主	UP zhu	1000000000
 满城风雨	man cheng feng yu	4285
 满城县	man cheng xian	1320
 螨虫	man chong	9170
-慢充	man chong	3333
+慢充	man chong	50000
 满处	man chu	935
 漫出	man chu	885
 满出	man chu	445
@@ -209817,7 +209997,7 @@ UP主	UP zhu	1000000000
 慢火	man huo	7850
 满级	man ji	3290
 漫记	man ji	1795
-满减	man jian	9999
+满减	man jian	50000
 蛮贱	man jian	1111
 慢件	man jian	420
 满江	man jiang	4560
@@ -210515,7 +210695,7 @@ UP主	UP zhu	1000000000
 毛里塔尼亚伊斯兰共和国	mao li ta ni ya yi si lan gong he guo	9999
 猫脸	mao lian	9999
 锚链	mao lian	1111
-猫粮	mao liang	6765
+猫粮	mao liang	50000
 毛料	mao liao	7525
 茂林	mao lin	11210
 茂林修竹	mao lin xiu zhu	2175
@@ -210580,7 +210760,7 @@ UP主	UP zhu	1000000000
 锚喷支护	mao pen zhi hu	315
 茅棚	mao peng	1175
 毛皮	mao pi	30530
-毛坯	mao pi	29010
+毛坯	mao pi	50000
 猫皮	mao pi	840
 毛坯房	mao pi fang	12545
 毛片	mao pian	19765
@@ -210774,7 +210954,7 @@ UP主	UP zhu	1000000000
 茅以升	mao yi sheng	428
 贸易市场	mao yi shi chang	4650
 贸易收支	mao yi shou zhi	2015
-贸易术语	mao yi shu yu	4885
+贸易术语	mao yi shu yu	1000000
 贸易顺差	mao yi shun cha	31865
 贸易司	mao yi si	1300
 贸易谈判	mao yi tan pan	3340
@@ -214707,7 +214887,7 @@ UP主	UP zhu	1000000000
 面霜	mian shuang	23055
 免税	mian shui	94200
 免税待遇	mian shui dai yu	1490
-免税店	mian shui dian	5830
+免税店	mian shui dian	1000000
 免税货物	mian shui huo wu	1150
 免税进口	mian shui jin kou	3460
 免税品	mian shui pin	2045
@@ -214862,7 +215042,7 @@ UP主	UP zhu	1000000000
 免疫增强	mian yi zeng qiang	685
 免疫增强剂	mian yi zeng qiang ji	1180
 免疫诊断	mian yi zhen duan	600
-免疫治疗	mian yi zhi liao	4115
+免疫治疗	mian yi zhi liao	1000000
 免疫状态	mian yi zhuang tai	915
 免疫组化	mian yi zu hua	2775
 免疫组织化学	mian yi zu zhi hua xue	1360
@@ -215469,7 +215649,7 @@ UP主	UP zhu	1000000000
 民水	min shui	111
 敏思博客	min si bo ke	895
 民俗	min su	120180
-民宿	min su	9999
+民宿	min su	50000
 民诉	min su	5000
 民俗村	min su cun	6855
 民诉法	min su fa	4300
@@ -215978,7 +216158,7 @@ UP主	UP zhu	1000000000
 名句	ming ju	19960
 名剧	ming ju	4205
 命局	ming ju	111
-名爵	ming jue	3265
+名爵	ming jue	1000000
 名角儿	ming jue er	560
 明君	ming jun	11690
 明军	ming jun	1421
@@ -216378,7 +216558,7 @@ UP主	UP zhu	1000000000
 明细科目	ming xi ke mu	9750
 明溪肉脯干	ming xi rou fu gan	210
 明溪县	ming xi xian	2095
-明细账	ming xi zhang	13080
+明细账	ming xi zhang	1000000
 名下	ming xia	35010
 明夏	ming xia	789
 明显	ming xian	500594
@@ -217183,7 +217363,7 @@ UP主	UP zhu	1000000000
 摸起来	mo qi lai	5240
 墨麒麟	mo qi lin	200
 抹墙	mo qiang	9999
-模切	mo qie	7875
+模切	mo qie	50000
 摸清	mo qing	45775
 摸清楚	mo qing chu	2675
 磨去	mo qu	4005
@@ -217558,7 +217738,7 @@ UP主	UP zhu	1000000000
 磨子	mo zi	182
 磨子桥	mo zi qiao	1680
 魔宗	mo zong	111
-模组	mo zu	29470
+模组	mo zu	50000
 魔族	mo zu	1675
 模组化	mo zu hua	830
 膜组件	mo zu jian	1010
@@ -217825,7 +218005,7 @@ UP主	UP zhu	1000000000
 牧草地	mu cao di	1475
 目测	mu ce	15700
 木柴	mu chai	7330
-亩产	mu chan	37680
+亩产	mu chan	50000
 亩产量	mu chan liang	3515
 亩产值	mu chan zhi	2375
 牧场	mu chang	54900
@@ -218339,7 +218519,7 @@ UP主	UP zhu	1000000000
 母仪天下	mu yi tian xia	1370
 母以子贵	mu yi zi gui	310
 母音	mu yin	1260
-母婴	mu ying	43225
+母婴	mu ying	50000
 墓茔	mu ying	130
 母婴保健	mu ying bao jian	8122
 母婴保健法	mu ying bao jian fa	2913
@@ -221357,7 +221537,7 @@ UP主	UP zhu	1000000000
 内聚	nei ju	3450
 内聚力	nei ju li	2195
 内聚性	nei ju xing	1253
-内卷	nei juan	1705
+内卷	nei juan	1000000
 内眷	nei juan	685
 内刊	nei kan	6160
 内科	nei ke	80265
@@ -221366,7 +221546,7 @@ UP主	UP zhu	1000000000
 内科医生	nei ke yi sheng	3690
 内科医师	nei ke yi shi	1275
 内科主任	nei ke zhu ren	2965
-内控	nei kong	21585
+内控	nei kong	50000
 内孔	nei kong	1995
 内控制度	nei kong zhi du	8200
 内扣	nei kou	2080
@@ -221498,7 +221678,7 @@ UP主	UP zhu	1000000000
 内设	nei she	58205
 内射	nei she	666
 内设机构	nei she ji gou	30215
-内审	nei shen	18875
+内审	nei shen	50000
 内审员	nei shen yuan	8895
 内生	nei sheng	19445
 内圣	nei sheng	2435
@@ -221529,7 +221709,7 @@ UP主	UP zhu	1000000000
 内庭	nei ting	1800
 内厅	nei ting	1515
 内涂层	nei tu ceng	1080
-内推	nei tui	10111
+内推	nei tui	50000
 内退	nei tui	9740
 内推出	nei tui chu	248
 内托	nei tuo	1355
@@ -222160,7 +222340,7 @@ UP主	UP zhu	1000000000
 逆变电源	ni bian dian yuan	4090
 逆变换	ni bian huan	579
 你变了	ni bian le	2605
-逆变器	ni bian qi	9985
+逆变器	ni bian qi	1000000
 你别	ni bie	90410
 你别逼我	ni bie bi wo	3333
 你别猜	ni bie cai	510
@@ -223547,7 +223727,7 @@ UP主	UP zhu	1000000000
 黏结	nian jie	111
 黏结剂	nian jie ji	8795
 年仅	nian jin	56790
-年金	nian jin	30285
+年金	nian jin	50000
 年近	nian jin	19455
 年近半百	nian jin ban bai	1080
 年金保险	nian jin bao xian	3150
@@ -224704,7 +224884,7 @@ UP主	UP zhu	1000000000
 农产品加工	nong chan pin jia gong	27700
 农产品加工业	nong chan pin jia gong ye	16370
 农产品经纪人	nong chan pin jing ji ren	1350
-农产品批发	nong chan pin pi fa	1705
+农产品批发	nong chan pin pi fa	1000000
 农产品批发市场	nong chan pin pi fa shi chang	13140
 农产品生产	nong chan pin sheng chan	14850
 农产品市场	nong chan pin shi chang	15890
@@ -225446,7 +225626,7 @@ UP主	UP zhu	1000000000
 暖水瓶	nuan shui ping	1525
 暖胎	nuan tai	368
 暖胎圈	nuan tai quan	408
-暖通	nuan tong	21320
+暖通	nuan tong	50000
 暖通空调	nuan tong kong tiao	9570
 暖通设计	nuan tong she ji	400
 暖胃	nuan wei	111
@@ -226137,7 +226317,7 @@ UP主	UP zhu	1000000000
 偶可以	ou ke yi	1845
 欧空局	ou kong ju	1175
 藕块	ou kuai	123
-欧拉	ou la	5050
+欧拉	ou la	1000000
 欧拉公式	ou la gong shi	578
 欧拉回路	ou la hui lu	1716
 欧拉路径	ou la lu jing	431
@@ -226788,7 +226968,7 @@ UP主	UP zhu	1000000000
 拍烂	pai lan	6789
 牌烂	pai lan	889
 拍烂戏	pai lan xi	1111
-排涝	pai lao	11985
+排涝	pai lao	50000
 排涝站	pai lao zhan	800
 拍了	pai le	84395
 派了	pai le	21930
@@ -226897,7 +227077,7 @@ UP主	UP zhu	1000000000
 排炮	pai pao	495
 拍屁股走人	pai pi gu zou ren	820
 拍片	pai pian	20325
-排片	pai pian	111
+排片	pai pian	50000
 拍片儿	pai pian er	1111
 拍片子	pai pian zi	1350
 牌品	pai pin	9999
@@ -228028,7 +228208,7 @@ UP主	UP zhu	1000000000
 配得上	pei de shang	6205
 佩蒂	pei di	3525
 佩迪	pei di	345
-配电	pei dian	35290
+配电	pei dian	50000
 赔点	pei dian	7777
 配点	pei dian	6260
 配殿	pei dian	4950
@@ -228036,7 +228216,7 @@ UP主	UP zhu	1000000000
 配电房	pei dian fang	2165
 配电柜	pei dian gui	4060
 配电盘	pei dian pan	1995
-配电室	pei dian shi	4230
+配电室	pei dian shi	1000000
 配电网	pei dian wang	3775
 配电系统	pei dian xi tong	4505
 配电线路	pei dian xian lu	2885
@@ -228236,7 +228416,7 @@ UP主	UP zhu	1000000000
 配送费用	pei song fei yong	22625
 配送价格	pei song jia ge	3250
 配送中心	pei song zhong xin	42660
-配速	pei su	369
+配速	pei su	50000
 陪宿	pei su	120
 赔损	pei sun	670
 配锁	pei suo	265
@@ -228510,7 +228690,7 @@ UP主	UP zhu	1000000000
 喷喷	pen pen	5555
 盆盆罐罐	pen pen guan guan	350
 喷喷香	pen pen xiang	9999
-喷漆	pen qi	26520
+喷漆	pen qi	50000
 喷气	pen qi	14345
 喷气发动机	pen qi fa dong ji	2165
 喷气机	pen qi ji	2030
@@ -230266,7 +230446,7 @@ UP主	UP zhu	1000000000
 频频告急	pin pin gao ji	770
 频频亮相	pin pin liang xiang	2085
 品评	pin ping	17295
-频谱	pin pu	25245
+频谱	pin pu	50000
 频谱分析	pin pu fen xi	2515
 频谱分析仪	pin pu fen xi yi	5665
 频谱仪	pin pu yi	2250
@@ -230327,7 +230507,7 @@ UP主	UP zhu	1000000000
 贫下中农	pin xia zhong nong	5235
 品相	pin xiang	23480
 频响	pin xiang	10020
-拼箱	pin xiang	6165
+拼箱	pin xiang	50000
 贫相	pin xiang	110
 拼箱货	pin xiang huo	1445
 拼写	pin xie	28795
@@ -230480,7 +230660,7 @@ UP主	UP zhu	1000000000
 平步	ping bu	189
 评不评	ping bu ping	200
 平步青云	ping bu qing yun	4985
-平仓	ping cang	30050
+平仓	ping cang	50000
 平仓价	ping cang jia	4889
 评测	ping ce	137090
 评测标识	ping ce biao shi	263
@@ -231853,7 +232033,7 @@ UP主	UP zhu	1000000000
 蒲汇塘	pu hui tang	2330
 普惠制	pu hui zhi	5575
 普惠制待遇	pu hui zhi dai yu	532
-铺货	pu huo	16180
+铺货	pu huo	50000
 扑火	pu huo	4343
 普货	pu huo	1618
 铺货率	pu huo lv	2235
@@ -232058,7 +232238,7 @@ UP主	UP zhu	1000000000
 葡萄灰	pu tao hui	999
 葡萄架	pu tao jia	2540
 葡萄架下	pu tao jia xia	1305
-葡萄酒	pu tao jiu	298849
+葡萄酒	pu tao jiu	1000000
 葡萄酒杯	pu tao jiu bei	615
 葡萄酒瓶	pu tao jiu ping	650
 葡萄酒商	pu tao jiu shang	500
@@ -232332,7 +232512,7 @@ UP主	UP zhu	1000000000
 起搏	qi bo	4030
 汽博会	qi bo hui	3015
 起波澜	qi bo lan	1040
-起搏器	qi bo qi	4150
+起搏器	qi bo qi	1000000
 起步	qi bu	11402
 岂不	qi bu	7337
 七部	qi bu	7260
@@ -233473,7 +233653,7 @@ UP主	UP zhu	1000000000
 期末存货	qi mo cun huo	2841
 期末复习	qi mo fu xi	6545
 汽摩及配件	qi mo ji pei jian	2455
-期末考试	qi mo kao shi	34910
+期末考试	qi mo kao shi	1000000
 汽摩配	qi mo pei	4585
 汽摩配件	qi mo pei jian	5235
 期末试卷	qi mo shi juan	2660
@@ -234051,7 +234231,7 @@ UP主	UP zhu	1000000000
 奇特	qi te	133320
 奇特性	qi te xing	335
 气体	qi ti	280805
-砌体	qi ti	10995
+砌体	qi ti	50000
 七题	qi ti	895
 泣涕	qi ti	825
 气体动力	qi ti dong li	205
@@ -234482,7 +234662,7 @@ UP主	UP zhu	1000000000
 企业收购	qi ye shou gou	4375
 七叶树	qi ye shu	2330
 企业司	qi ye si	733
-企业所得税	qi ye suo de shui	126410
+企业所得税	qi ye suo de shui	1000000
 企业投资	qi ye tou zi	35530
 企业投资自主权	qi ye tou zi zi zhu quan	356
 企业网	qi ye wang	417
@@ -234649,7 +234829,7 @@ UP主	UP zhu	1000000000
 气运	qi yun	4530
 启运	qi yun	718
 起运地	qi yun di	1790
-起运港	qi yun gang	1345
+起运港	qi yun gang	1000000
 气晕过去	qi yun guo qu	555
 齐云山	qi yun shan	4190
 骑在	qi zai	17595
@@ -235121,7 +235301,7 @@ UP主	UP zhu	1000000000
 前端构建	qian duan gou jian	267
 前短后长	qian duan hou chang	230
 前端架构	qian duan jia gou	403
-前端开发	qian duan kai fa	7166
+前端开发	qian duan kai fa	1000000
 前端开发工具	qian duan kai fa gong ju	303
 前端框架	qian duan kuang jia	2195
 前端设计	qian duan she ji	390
@@ -236481,7 +236661,7 @@ UP主	UP zhu	1000000000
 抢地盘	qiang di pan	1265
 强敌压境	qiang di ya jing	280
 墙地砖	qiang di zhuan	9310
-强电	qiang dian	8960
+强电	qiang dian	50000
 抢点	qiang dian	4315
 强点	qiang dian	2430
 强电解质	qiang dian jie zhi	580
@@ -238765,7 +238945,7 @@ UP主	UP zhu	1000000000
 青瓜	qing gua	5060
 清怪	qing guai	111
 清官	qing guan	10700
-清关	qing guan	810
+清关	qing guan	50000
 倾灌	qing guan	256
 请关闭	qing guan bi	335
 清官难断家务事	qing guan nan duan jia wu shi	855
@@ -240880,7 +241060,7 @@ UP主	UP zhu	1000000000
 去吃饭了	qu chi fan le	1070
 去吃鱼	qu chi yu	375
 去重	qu chong	9999
-驱虫	qu chong	7777
+驱虫	qu chong	50000
 蛆虫	qu chong	3675
 取宠	qu chong	935
 驱虫剂	qu chong ji	1215
@@ -241223,7 +241403,7 @@ UP主	UP zhu	1000000000
 去哭	qu ku	1111
 区块	qu kuai	25940
 区块儿	qu kuai er	25940
-区块链	qu kuai lian	6670
+区块链	qu kuai lian	1000000
 区块链技术	qu kuai lian ji shu	483
 取款	qu kuan	27765
 取款单	qu kuan dan	1555
@@ -246264,12 +246444,12 @@ UP主	UP zhu	1000000000
 日韩女歌手	ri han nv ge shou	980
 日韩音乐	ri han yin yue	440
 日后	ri hou	238410
-日化	ri hua	42520
+日化	ri hua	50000
 日华	ri hua	4875
 日环食	ri huan shi	415
 日晖港	ri hui gang	1180
 日货	ri huo	9999
-日活	ri huo	8888
+日活	ri huo	50000
 日记	ri ji	245370
 日籍	ri ji	4245
 日记本	ri ji ben	17910
@@ -246592,7 +246772,7 @@ UP主	UP zhu	1000000000
 融掉	rong diao	475
 溶洞	rong dong	33685
 融冻	rong dong	235
-熔断	rong duan	7825
+熔断	rong duan	50000
 熔断器	rong duan qi	11615
 蓉儿	rong er	10170
 冗繁	rong fan	645
@@ -246760,7 +246940,7 @@ UP主	UP zhu	1000000000
 融通	rong tong	22600
 荣退	rong tui	100
 融为	rong wei	4450
-荣威	rong wei	113
+荣威	rong wei	1000000
 融为一体	rong wei yi ti	60315
 容我	rong wo	111
 容我三思	rong wo san si	3333
@@ -246837,7 +247017,7 @@ UP主	UP zhu	1000000000
 蝾螈	rong yuan	2495
 冗杂	rong za	1195
 融在	rong zai	5555
-容灾	rong zai	4444
+容灾	rong zai	50000
 熔渣	rong zha	1235
 容斋随笔	rong zhai sui bi	470
 溶胀	rong zhang	111
@@ -246863,7 +247043,7 @@ UP主	UP zhu	1000000000
 融资问题	rong zi wen ti	2805
 融资性	rong zi xing	224
 融资业务	rong zi ye wu	3615
-融资租赁	rong zi zu lin	22115
+融资租赁	rong zi zu lin	1000000
 融资租赁合同	rong zi zu lin he tong	5085
 荣总	rong zong	1520
 容祖儿	rong zu er	20970
@@ -247098,7 +247278,7 @@ UP主	UP zhu	1000000000
 肉眼观察	rou yan guan cha	2310
 肉羊	rou yang	10940
 揉一揉	rou yi rou	1470
-柔印	rou yin	6700
+柔印	rou yin	50000
 肉用鸡	rou yong ji	305
 肉用牛	rou yong niu	345
 肉用鸭	rou yong ya	9999
@@ -247821,7 +248001,7 @@ UP主	UP zhu	1000000000
 入药	ru yao	13965
 汝窑	ru yao	2590
 乳液	ru ye	74345
-乳业	ru ye	42790
+乳业	ru ye	50000
 入夜	ru ye	12800
 入夜的	ru ye de	1090
 入夜后	ru ye hou	2480
@@ -247894,7 +248074,7 @@ UP主	UP zhu	1000000000
 乳罩	ru zhao	9355
 儒者	ru zhe	8590
 如真	ru zhen	5625
-入职	ru zhi	22195
+入职	ru zhi	50000
 乳汁	ru zhi	8190
 如织	ru zhi	7005
 如纸	ru zhi	6485
@@ -247917,7 +248097,7 @@ UP主	UP zhu	1000000000
 入主	ru zhu	24825
 乳猪	ru zhu	18458
 入珠	ru zhu	111
-入住率	ru zhu lv	8325
+入住率	ru zhu lv	1000000
 乳状	ru zhuang	2485
 乳状液	ru zhuang ye	1575
 入赘	ru zhui	2575
@@ -248257,7 +248437,7 @@ UP主	UP zhu	1000000000
 软脂酸	ruan zhi suan	565
 软中断	ruan zhong duan	3583
 软中断信号	ruan zhong duan xin hao	280
-软装	ruan zhuang	2375
+软装	ruan zhuang	50000
 软着陆	ruan zhuo lu	21597
 软资源	ruan zi yuan	595
 阮宗泽	ruan zong ze	928
@@ -248456,7 +248636,7 @@ UP主	UP zhu	1000000000
 弱得	ruo de	1111
 弱得像	ruo de xiang	250
 弱点	ruo dian	104650
-弱电	ruo dian	16275
+弱电	ruo dian	50000
 弱电工程	ruo dian gong cheng	2315
 弱电间	ruo dian jian	1484
 弱电系统	ruo dian xi tong	4665
@@ -250719,7 +250899,7 @@ UP主	UP zhu	1000000000
 色拉寺	se la si	4130
 色拉油	se la you	15520
 色狼	se lang	56550
-色牢度	se lao du	8540
+色牢度	se lao du	1000000
 色楞格河	se leng ge he	250
 色厉内荏	se li nei ren	1330
 色料	se liao	5695
@@ -251386,7 +251566,7 @@ UP主	UP zhu	1000000000
 杀下	sha xia	222
 莎夏	sha xia	111
 杀下去	sha xia qu	345
-纱线	sha xian	39745
+纱线	sha xian	50000
 沙县	sha xian	12690
 沙箱	sha xiang	1665
 杀向	sha xiang	222
@@ -251982,7 +252162,7 @@ UP主	UP zhu	1000000000
 山姆	shan mu	16710
 山木	shan mu	3555
 山姆大叔	shan mu da shu	1830
-山姆会员店	shan mu hui yuan dian	322
+山姆会员店	shan mu hui yuan dian	1000000000
 山那边	shan na bian	3150
 山那边的	shan na bian de	990
 山柰	shan nai	368
@@ -252426,7 +252606,7 @@ UP主	UP zhu	1000000000
 商标异议	shang biao yi yi	4510
 商标印刷机	shang biao yin shua ji	950
 商标争议	shang biao zheng yi	2245
-商标注册	shang biao zhu ce	89105
+商标注册	shang biao zhu ce	1000000
 商标注册人	shang biao zhu ce ren	13715
 商标注册申请书	shang biao zhu ce shen qing shu	1865
 商标注册证	shang biao zhu ce zheng	10940
@@ -252937,7 +253117,7 @@ UP主	UP zhu	1000000000
 上家	shang jia	9930
 上甲板	shang jia ban	785
 赏鉴	shang jian	7580
-商检	shang jian	2035
+商检	shang jian	50000
 熵减	shang jian	111
 上睑	shang jian	106
 商检部门	shang jian bu men	2315
@@ -253807,7 +253987,7 @@ UP主	UP zhu	1000000000
 商业零售	shang ye ling shou	11530
 商业伦理	shang ye lun li	2225
 商业贸易	shang ye mao yi	21230
-商业秘密	shang ye mi mi	78015
+商业秘密	shang ye mi mi	1000000
 商业秘密保护	shang ye mi mi bao hu	2230
 商业秘密权	shang ye mi mi quan	955
 商业模式	shang ye mo shi	61210
@@ -254193,7 +254373,7 @@ UP主	UP zhu	1000000000
 稍加	shao jia	33060
 少加	shao jia	3405
 少见	shao jian	97750
-烧碱	shao jian	15090
+烧碱	shao jian	50000
 稍减	shao jian	2990
 少间	shao jian	1125
 少见多怪	shao jian duo guai	2070
@@ -255228,7 +255408,7 @@ UP主	UP zhu	1000000000
 奢摩他	she mo ta	2160
 射你	she ni	9999
 蛇年	she nian	2105
-社牛	she niu	234
+社牛	she niu	1000000
 麝牛	she niu	111
 涉农	she nong	35940
 蛇女	she nv	1111
@@ -255535,7 +255715,7 @@ UP主	UP zhu	1000000000
 赊账	she zhang	2065
 设障	she zhang	1111
 蛇杖	she zhang	555
-社招	she zhao	3333
+社招	she zhao	50000
 涉政	she zheng	5555
 摄政	she zheng	4845
 摄政王	she zheng wang	5810
@@ -256102,7 +256282,7 @@ UP主	UP zhu	1000000000
 审计案例	shen ji an li	858
 审计案例分析	shen ji an li fen xi	226
 审计报表	shen ji bao biao	260
-审计报告	shen ji bao gao	54050
+审计报告	shen ji bao gao	1000000
 审计标准	shen ji biao zhun	845
 审计部	shen ji bu	9730
 审计部门	shen ji bu men	14265
@@ -256160,7 +256340,7 @@ UP主	UP zhu	1000000000
 身价百倍	shen jia bai bei	2415
 身价倍增	shen jia bei zeng	3195
 沈家本	shen jia ben	1756
-深加工	shen jia gong	89965
+深加工	shen jia gong	1000000
 沈家门	shen jia men	4845
 身家清白	shen jia qing bai	260
 身家性命	shen jia xing ming	3255
@@ -256983,7 +257163,7 @@ UP主	UP zhu	1000000000
 伸头	shen tou	3355
 神头	shen tou	2185
 深透	shen tou	2080
-渗透测试	shen tou ce shi	1052
+渗透测试	shen tou ce shi	1000000
 渗透到	shen tou dao	39685
 渗透的	shen tou de	11505
 渗透法	shen tou fa	525
@@ -257498,7 +257678,7 @@ UP主	UP zhu	1000000000
 生产物	sheng chan wu	550
 生产污水	sheng chan wu shui	760
 生产系统	sheng chan xi tong	13525
-生产线	sheng chan xian	261895
+生产线	sheng chan xian	1000000
 生产项目	sheng chan xiang mu	12385
 生产消费	sheng chan xiao fei	1685
 生产销售	sheng chan xiao shou	50860
@@ -257654,7 +257834,7 @@ UP主	UP zhu	1000000000
 生当作人杰	sheng dang zuo ren jie	765
 声道	sheng dao	111610
 升到	sheng dao	44120
-省道	sheng dao	40730
+省道	sheng dao	50000
 圣道	sheng dao	8420
 声导	sheng dao	350
 升到了	sheng dao le	7795
@@ -258127,7 +258307,7 @@ UP主	UP zhu	1000000000
 胜利者	sheng li zhe	19295
 胜利者的	sheng li zhe de	4045
 生理周期	sheng li zhou qi	3675
-声量	sheng liang	1505
+声量	sheng liang	50000
 声量大	sheng liang da	906
 生料	sheng liao	6290
 省料	sheng liao	1925
@@ -259364,7 +259544,7 @@ UP主	UP zhu	1000000000
 市场走势	shi chang zou shi	11065
 市场组	shi chang zu	560
 诗抄	shi chao	1800
-试车	shi che	35130
+试车	shi che	50000
 试车场	shi che chang	885
 市车管所	shi che guan suo	722
 矢车菊	shi che ju	2240
@@ -259459,7 +259639,7 @@ UP主	UP zhu	1000000000
 适从	shi cong	2095
 使从事	shi cong shi	985
 侍从室	shi cong shi	890
-食醋	shi cu	21800
+食醋	shi cu	50000
 是脆弱	shi cui ruo	7000
 是脆弱的	shi cui ruo de	7000
 实存	shi cun	5465
@@ -260200,7 +260380,7 @@ UP主	UP zhu	1000000000
 市工商局	shi gong shang ju	30845
 施工设计	shi gong she ji	3290
 使公司	shi gong si	37405
-施工图	shi gong tu	57620
+施工图	shi gong tu	1000000
 施工图纸	shi gong tu zhi	8680
 施工现场	shi gong xian chang	53985
 施工项目	shi gong xiang mu	15275
@@ -261164,7 +261344,7 @@ UP主	UP zhu	1000000000
 是可	shi ke	68515
 食客	shi ke	46215
 石刻	shi ke	45315
-蚀刻	shi ke	11050
+蚀刻	shi ke	50000
 史克	shi ke	7800
 十克	shi ke	5925
 十颗	shi ke	3950
@@ -261599,7 +261779,7 @@ UP主	UP zhu	1000000000
 拭目	shi mu	580
 弑母	shi mu	485
 实木复合地板	shi mu fu he di ban	11905
-实木家具	shi mu jia ju	8965
+实木家具	shi mu jia ju	1000000
 实木门	shi mu men	5955
 是目前	shi mu qian	208915
 使目前	shi mu qian	1745
@@ -261860,7 +262040,7 @@ UP主	UP zhu	1000000000
 视频输出	shi pin shu chu	16245
 视频数据	shi pin shu ju	4035
 视频缩略图	shi pin suo lve tu	438
-食品添加剂	shi pin tian jia ji	42740
+食品添加剂	shi pin tian jia ji	1000000
 视频通道	shi pin tong dao	500
 视频通话	shi pin tong hua	757
 视频通信	shi pin tong xin	3380
@@ -262404,7 +262584,7 @@ UP主	UP zhu	1000000000
 史诗级	shi shi ji	9999
 史诗级更新	shi shi ji geng xin	3333
 实施计划	shi shi ji hua	21195
-实时计算	shi shi ji suan	2649
+实时计算	shi shi ji suan	1000000
 实时监控	shi shi jian kong	32685
 实施监控	shi shi jian kong	2165
 实施阶段	shi shi jie duan	12390
@@ -263143,7 +263323,7 @@ UP主	UP zhu	1000000000
 实销	shi xiao	570
 实小	shi xiao	276
 适销对路	shi xiao dui lu	8670
-失效分析	shi xiao fen xi	2345
+失效分析	shi xiao fen xi	1000000
 施小姐	shi xiao jie	915
 失效节点	shi xiao jie dian	230
 失效率	shi xiao lv	905
@@ -263242,7 +263422,7 @@ UP主	UP zhu	1000000000
 师训	shi xun	382
 实训场	shi xun chang	1165
 视讯会议	shi xun hui yi	2680
-实训基地	shi xun ji di	25335
+实训基地	shi xun ji di	1000000
 是呀	shi ya	51570
 施压	shi ya	15965
 石崖	shi ya	728
@@ -263257,7 +263437,7 @@ UP主	UP zhu	1000000000
 食言	shi yan	5690
 嗜烟	shi yan	2490
 试演	shi yan	2175
-时延	shi yan	111
+时延	shi yan	50000
 时谚	shi yan	110
 石砚	shi yan	110
 实验班	shi yan ban	19005
@@ -263325,7 +263505,7 @@ UP主	UP zhu	1000000000
 实验设备	shi yan she bei	11540
 实验设计	shi yan she ji	6680
 试验设计	shi yan she ji	2970
-实验室	shi yan shi	500256
+实验室	shi yan shi	1000000
 十堰市	shi yan shi	23020
 试验室	shi yan shi	20110
 实验室家具	shi yan shi jia ju	1190
@@ -263659,7 +263839,7 @@ UP主	UP zhu	1000000000
 试营业	shi ying ye	9430
 适应于	shi ying yu	17245
 适应者	shi ying zhe	675
-适应症	shi ying zheng	35990
+适应症	shi ying zheng	1000000
 适应证	shi ying zheng	276
 适应中	shi ying zhong	4444
 石英钟	shi ying zhong	3670
@@ -263762,7 +263942,7 @@ UP主	UP zhu	1000000000
 试用品	shi yong pin	3225
 实用品	shi yong pin	1265
 使用频率	shi yong pin lv	16410
-试用期	shi yong qi	90955
+试用期	shi yong qi	1000000
 使用期	shi yong qi	12395
 试用期间	shi yong qi jian	7975
 试用期满	shi yong qi man	7890
@@ -264556,7 +264736,7 @@ UP主	UP zhu	1000000000
 手冲	shou chong	1111
 受宠若惊	shou chong ruo jing	12180
 售出	shou chu	73965
-收储	shou chu	13410
+收储	shou chu	50000
 收出	shou chu	5495
 受处分	shou chu fen	9255
 收出阳线	shou chu yang xian	295
@@ -264799,7 +264979,7 @@ UP主	UP zhu	1000000000
 收费依据	shou fei yi ju	18495
 收费邮箱	shou fei you xiang	3185
 收费员	shou fei yuan	5745
-收费站	shou fei zhan	47315
+收费站	shou fei zhan	1000000
 收费者	shou fei zhe	280
 收费政策	shou fei zheng ce	7715
 收费制度	shou fei zhi du	8595
@@ -264815,7 +264995,7 @@ UP主	UP zhu	1000000000
 手风琴	shou feng qin	9425
 收服	shou fu	9855
 收复	shou fu	8888
-首付	shou fu	7777
+首付	shou fu	50000
 首富	shou fu	6666
 首府	shou fu	5555
 收腹	shou fu	4444
@@ -265355,7 +265535,7 @@ UP主	UP zhu	1000000000
 受凉	shou liang	11675
 售粮	shou liang	3500
 手疗	shou liao	1111
-熟料	shou liao	122
+熟料	shou liao	50000
 狩猎	shou lie	52040
 首列	shou lie	1500
 狩猎场	shou lie chang	4055
@@ -265942,7 +266122,7 @@ UP主	UP zhu	1000000000
 手下无情	shou xia wu qing	470
 首先	shou xian	500928
 受限	shou xian	31745
-寿险	shou xian	17536
+寿险	shou xian	50000
 收线	shou xian	4500
 授衔	shou xian	3570
 寿限	shou xian	540
@@ -265986,7 +266166,7 @@ UP主	UP zhu	1000000000
 手信	shou xin	1111
 守心	shou xin	835
 兽心	shou xin	270
-授信额度	shou xin e du	8255
+授信额度	shou xin e du	1000000
 手心儿	shou xin er	9999
 授信合同	shou xin he tong	810
 收信机	shou xin ji	810
@@ -266120,7 +266300,7 @@ UP主	UP zhu	1000000000
 收银台	shou yin tai	15170
 收银员	shou yin yuan	23645
 收银纸	shou yin zhi	745
-首映	shou ying	29925
+首映	shou ying	50000
 首映典礼	shou ying dian li	630
 首映礼	shou ying li	3715
 首映式	shou ying shi	6705
@@ -266131,7 +266311,7 @@ UP主	UP zhu	1000000000
 收用	shou yong	905
 受用不尽	shou yong bu jin	1285
 受用无穷	shou yong wu qiong	1075
-手游	shou you	2711
+手游	shou you	50000
 收油	shou you	2650
 收邮件	shou you jian	2905
 手游开发	shou you kai fa	302
@@ -266532,7 +266712,7 @@ UP主	UP zhu	1000000000
 树底下	shu di xia	1855
 属地原则	shu di yuan ze	6340
 书店	shu dian	191035
-输电	shu dian	18565
+输电	shu dian	50000
 数点	shu dian	3615
 书典	shu dian	390
 书店价	shu dian jia	2280
@@ -266797,7 +266977,7 @@ UP主	UP zhu	1000000000
 数据采集系统	shu ju cai ji xi tong	252
 数据采样	shu ju cai yang	725
 数据参考	shu ju can kao	870
-数据仓库	shu ju cang ku	22610
+数据仓库	shu ju cang ku	1000000
 数据操纵	shu ju cao zong	653
 数据操纵语言	shu ju cao zong yu yan	694
 数据操作	shu ju cao zuo	14331
@@ -266898,7 +267078,7 @@ UP主	UP zhu	1000000000
 数据科学家	shu ju ke xue jia	1163
 数据空间	shu ju kong jian	4462
 数据控制语言	shu ju kong zhi yu yan	844
-数据库	shu ju ku	500574
+数据库	shu ju ku	1000000
 数据库安全	shu ju ku an quan	559
 数据库安装	shu ju ku an zhuang	1417
 数据库备份	shu ju ku bei fen	3176
@@ -266990,7 +267170,7 @@ UP主	UP zhu	1000000000
 数据清单	shu ju qing dan	950
 数据清理	shu ju qing li	950
 数据请求	shu ju qing qiu	4889
-数据清洗	shu ju qing xi	996
+数据清洗	shu ju qing xi	1000000
 数据倾斜	shu ju qing xie	800
 数据区	shu ju qu	9688
 数据驱动	shu ju qu dong	3031
@@ -267188,7 +267368,7 @@ UP主	UP zhu	1000000000
 数量质量	shu liang zhi liang	840
 数量最多	shu liang zui duo	14595
 孰料	shu liao	4215
-熟料	shu liao	122
+熟料	shu liao	50000
 数列	shu lie	22480
 竖列	shu lie	450
 数列的极限	shu lie de ji xian	230
@@ -267943,7 +268123,7 @@ UP主	UP zhu	1000000000
 树脂	shu zhi	65675
 树枝	shu zhi	63145
 竖直	shu zhi	31420
-述职	shu zhi	21930
+述职	shu zhi	50000
 数只	shu zhi	7640
 叔侄	shu zhi	3985
 孰知	shu zhi	2795
@@ -268660,7 +268840,7 @@ UP主	UP zhu	1000000000
 双颊	shuang jia	12835
 双肩	shuang jian	24865
 双剑	shuang jian	13190
-双减	shuang jian	9999
+双减	shuang jian	50000
 双键	shuang jian	4270
 双建	shuang jian	2380
 双箭	shuang jian	1635
@@ -269487,7 +269667,7 @@ UP主	UP zhu	1000000000
 水冷却器	shui leng que qi	205
 水冷式	shui leng shi	2320
 水里	shui li	62035
-水利	shui li	26515
+水利	shui li	50000
 水力	shui li	22725
 税利	shui li	6985
 税吏	shui li	645
@@ -269850,7 +270030,7 @@ UP主	UP zhu	1000000000
 税收违法行为	shui shou wei fa xing wei	2145
 税收问题	shui shou wen ti	3905
 税收协定	shui shou xie ding	3340
-税收优惠	shui shou you hui	28495
+税收优惠	shui shou you hui	1000000
 税收优惠政策	shui shou you hui zheng ce	34090
 水手长	shui shou zhang	3320
 税收政策	shui shou zheng ce	53410
@@ -269936,7 +270116,7 @@ UP主	UP zhu	1000000000
 水舞	shui wu	1155
 税务部门	shui wu bu men	43170
 水无常形	shui wu chang xing	1180
-税务筹划	shui wu chou hua	9120
+税务筹划	shui wu chou hua	1000000
 税务代理	shui wu dai li	23885
 税务当局	shui wu dang ju	1195
 税务登记	shui wu deng ji	69970
@@ -269967,7 +270147,7 @@ UP主	UP zhu	1000000000
 税务行政	shui wu xing zheng	14775
 税务员	shui wu yuan	375
 税务总局	shui wu zong ju	23895
-水洗	shui xi	41830
+水洗	shui xi	50000
 水系	shui xi	4355
 水洗布	shui xi bu	435
 水系的	shui xi de	5600
@@ -270088,7 +270268,7 @@ UP主	UP zhu	1000000000
 水月洞天	shui yue dong tian	985
 水月观音	shui yue guan yin	530
 水月镜花	shui yue jing hua	970
-水运	shui yun	48635
+水运	shui yun	50000
 水云	shui yun	8625
 水云间	shui yun jian	3315
 水运企业	shui yun qi ye	1005
@@ -271735,7 +271915,7 @@ UP主	UP zhu	1000000000
 私募	si mu	18930
 思慕	si mu	3570
 四幕	si mu	1010
-私募基金	si mu ji jin	14705
+私募基金	si mu ji jin	1000000
 四拇指	si mu zhi	9999
 私拿	si na	820
 司南	si nan	8810
@@ -271902,7 +272082,7 @@ UP主	UP zhu	1000000000
 死人一般	si ren yi ban	490
 私人医生	si ren yi sheng	2540
 四人一组	si ren yi zu	1165
-私人银行	si ren yin hang	4235
+私人银行	si ren yin hang	1000000
 私人用车	si ren yong che	1180
 四人游	si ren you	332
 私人账户	si ren zhang hu	460
@@ -272404,7 +272584,7 @@ UP主	UP zhu	1000000000
 四叶草	si ye cao	8590
 四叶苜蓿	si ye mu xu	565
 肆意	si yi	36290
-司仪	si yi	22155
+司仪	si yi	30000
 似已	si yi	14925
 四亿	si yi	5890
 四溢	si yi	5320
@@ -272464,7 +272644,7 @@ UP主	UP zhu	1000000000
 私有属性	si you shu xing	4697
 似有似无	si you si wu	3620
 死有余辜	si you yu gu	1780
-私有云	si you yun	1664
+私有云	si you yun	1000000
 私有制	si you zhi	16585
 私有制度	si you zhi du	370
 死于	si yu	75315
@@ -273259,7 +273439,7 @@ UP主	UP zhu	1000000000
 速冻	su dong	20880
 速动比	su dong bi	460
 苏东坡	su dong po	31280
-速冻食品	su dong shi pin	9200
+速冻食品	su dong shi pin	1000000
 速动资产	su dong zi chan	780
 速度	su du	500754
 速读	su du	111
@@ -273635,7 +273815,7 @@ UP主	UP zhu	1000000000
 诉讼权力	su song quan li	10390
 诉讼人	su song ren	305
 诉讼事项	su song shi xiang	1520
-诉讼时效	su song shi xiao	31945
+诉讼时效	su song shi xiao	1000000
 诉讼时效中断	su song shi xiao zhong duan	2015
 诉讼时效中止	su song shi xiao zhong zhi	841
 诉讼调解	su song tiao jie	1980
@@ -273784,7 +273964,7 @@ UP主	UP zhu	1000000000
 素志	su zhi	480
 素质不高	su zhi bu gao	8265
 素质测评	su zhi ce ping	5715
-素质教育	su zhi jiao yu	226445
+素质教育	su zhi jiao yu	1000000
 素质拓展	su zhi tuo zhan	9325
 素质要求	su zhi yao qiu	11300
 苏中	su zhong	12490
@@ -273937,7 +274117,7 @@ UP主	UP zhu	1000000000
 算嘞	suan lei	1111
 酸类	suan lei	763
 酸类物质	suan lei wu zhi	585
-算力	suan li	9999
+算力	suan li	50000
 酸溜溜	suan liu liu	5670
 酸萝卜	suan luo bo	1255
 算吗	suan ma	7777
@@ -274157,7 +274337,7 @@ UP主	UP zhu	1000000000
 虽多	sui duo	13775
 穗儿	sui er	940
 碎发	sui fa	1111
-随访	sui fang	34920
+随访	sui fang	50000
 虽非	sui fei	8795
 绥芬	sui fen	260
 绥芬河	sui fen he	5831
@@ -275014,7 +275194,7 @@ UP主	UP zhu	1000000000
 缩水	suo shui	53700
 锁水	suo shui	1111
 缩水了	suo shui le	1875
-缩水率	suo shui lv	2150
+缩水率	suo shui lv	1000000
 嗍吮	suo shun	1111
 所说	suo shuo	439310
 锁死	suo si	5555
@@ -275207,7 +275387,7 @@ UP主	UP zhu	1000000000
 所有站	suo you zhan	710
 所有者	suo you zhe	79010
 所有者的	suo you zhe de	12200
-所有者权益	suo you zhe quan yi	33445
+所有者权益	suo you zhe quan yi	1000000
 所有这些	suo you zhe xie	75975
 所有制	suo you zhi	72095
 所有制关系	suo you zhi guan xi	1145
@@ -278103,7 +278283,7 @@ UP主	UP zhu	1000000000
 太窄了	tai zhai le	930
 太窄了吧	tai zhai le ba	930
 太占地方	tai zhan di fang	518
-台账	tai zhang	33910
+台账	tai zhang	50000
 太张扬了	tai zhang yang le	315
 太着急了	tai zhao ji le	995
 太招摇了	tai zhao yao le	400
@@ -279017,7 +279197,7 @@ UP主	UP zhu	1000000000
 堂姐	tang jie	3850
 堂姐妹	tang jie mei	9999
 躺进	tang jin	1535
-烫金	tang jin	152
+烫金	tang jin	50000
 烫金机	tang jin ji	3775
 烫金纸	tang jin zhi	1200
 糖精	tang jing	11950
@@ -279516,7 +279696,7 @@ UP主	UP zhu	1000000000
 掏了掏	tao le tao	874
 陶乐县	tao le xian	425
 逃离	tao li	64290
-套利	tao li	30525
+套利	tao li	50000
 桃李	tao li	15830
 陶粒	tao li	7440
 桃李杯	tao li bei	1365
@@ -279587,7 +279767,7 @@ UP主	UP zhu	1000000000
 淘气	tao qi	45880
 陶器	tao qi	29215
 淘气包	tao qi bao	1760
-套期保值	tao qi bao zhi	16700
+套期保值	tao qi bao zhi	1000000
 淘气的	tao qi de	234
 淘气鬼	tao qi gui	1335
 掏钱	tao qian	35985
@@ -279936,7 +280116,7 @@ UP主	UP zhu	1000000000
 特告	te gao	460
 特稿部	te gao bu	280
 特高兴	te gao xing	1115
-特高压	te gao ya	14500
+特高压	te gao ya	1000000
 特工	te gong	38210
 特供	te gong	9345
 特攻	te gong	111
@@ -280166,7 +280346,7 @@ UP主	UP zhu	1000000000
 特帅	te shuai	350
 特爽	te shuang	940
 特斯	te si	18630
-特斯拉	te si la	1205
+特斯拉	te si la	1000000
 特烫	te tang	3333
 特体	te ti	730
 特调	te tiao	5555
@@ -281180,7 +281360,7 @@ UP主	UP zhu	1000000000
 体式	ti shi	2299
 提示操作	ti shi cao zuo	5910
 提示窗口	ti shi chuang kou	1583
-提示词	ti shi ci	9999
+提示词	ti shi ci	1000000
 提示答案	ti shi da an	4365
 提示符	ti shi fu	30885
 提示公告	ti shi gong gao	2135
@@ -281820,7 +282000,7 @@ UP主	UP zhu	1000000000
 添加程序	tian jia cheng xu	1280
 添加的	tian jia de	35355
 添加歌词	tian jia ge ci	600
-添加剂	tian jia ji	102285
+添加剂	tian jia ji	1000000
 添加剂厂	tian jia ji chang	1035
 添加节点	tian jia jie dian	2492
 添加数据	tian jia shu ju	13743
@@ -282028,7 +282208,7 @@ UP主	UP zhu	1000000000
 添马舰	tian ma jian	275
 天马唯	tian ma wei	6666
 天马英雄	tian ma ying xiong	729
-填埋	tian mai	16605
+填埋	tian mai	50000
 填埋场	tian mai chang	11765
 填满	tian man	24925
 添满	tian man	2195
@@ -282180,7 +282360,7 @@ UP主	UP zhu	1000000000
 天然林	tian ran lin	17340
 天然免疫	tian ran mian yi	590
 天然屏障	tian ran ping zhang	5225
-天然气	tian ran qi	219720
+天然气	tian ran qi	1000000
 天然气化工	tian ran qi hua gong	2660
 天然气井	tian ran qi jing	340
 天然气资源	tian ran qi zi yuan	1955
@@ -282790,7 +282970,7 @@ UP主	UP zhu	1000000000
 挑肥拣瘦	tiao fei jian shou	1385
 条分缕析	tiao fen lv xi	2445
 条缝	tiao feng	222
-调峰	tiao feng	111
+调峰	tiao feng	50000
 条幅	tiao fu	31180
 挑夫	tiao fu	3335
 调伏	tiao fu	987
@@ -283565,7 +283745,7 @@ UP主	UP zhu	1000000000
 贴牌货	tie pai huo	987
 铁炮	tie pao	6720
 铁皮	tie pi	23555
-贴片	tie pian	29725
+贴片	tie pian	50000
 铁片	tie pian	5330
 贴片电容	tie pian dian rong	2250
 贴片电阻	tie pian dian zu	1385
@@ -283665,7 +283845,7 @@ UP主	UP zhu	1000000000
 铁西区	tie xi qu	13800
 萜烯树脂	tie xi shu zhi	345
 贴下	tie xia	1880
-贴现	tie xian	22840
+贴现	tie xian	50000
 铁线	tie xian	5650
 铁锨	tie xian	2845
 铁线蕨	tie xian jue	900
@@ -283958,7 +284138,7 @@ UP主	UP zhu	1000000000
 停火	ting huo	8995
 挺火	ting huo	1085
 停火协议	ting huo xie yi	1595
-停机	ting ji	44215
+停机	ting ji	50000
 挺急	ting ji	4601
 厅级	ting ji	1829
 烃基	ting ji	1040
@@ -284493,7 +284673,7 @@ UP主	UP zhu	1000000000
 通禀	tong bing	510
 痛并快乐着	tong bing kuai le zhe	6565
 同病相怜	tong bing xiang lian	6490
-铜箔	tong bo	10810
+铜箔	tong bo	50000
 通播	tong bo	860
 同步	tong bu	498870
 同步操作	tong bu cao zuo	4591
@@ -285701,7 +285881,7 @@ UP主	UP zhu	1000000000
 同业	tong ye	53495
 铜业	tong ye	8935
 通夜	tong ye	610
-同业拆借	tong ye chai jie	7465
+同业拆借	tong ye chai jie	1000000
 同业公会	tong ye gong hui	10295
 同业竞争关系	tong ye jing zheng guan xi	798
 通野未帆	tong ye wei fan	6666
@@ -286093,7 +286273,7 @@ UP主	UP zhu	1000000000
 头出头没	tou chu tou mei	275
 偷穿	tou chuan	3333
 透穿	tou chuan	2222
-头寸	tou cun	28315
+头寸	tou cun	50000
 头大	tou da	18260
 头戴	tou dai	30940
 头带	tou dai	7930
@@ -286624,7 +286804,7 @@ UP主	UP zhu	1000000000
 偷我	tou wo	8888
 投我	tou wo	738
 偷袭	tou xi	50240
-透析	tou xi	26095
+透析	tou xi	50000
 透析袋	tou xi dai	200
 透析机	tou xi ji	1490
 透析膜	tou xi mo	260
@@ -287869,7 +288049,7 @@ UP主	UP zhu	1000000000
 图元文件	tu yuan wen jian	625
 土杂肥	tu za fei	1515
 涂在	tu zai	31075
-屠宰	tu zai	5827
+屠宰	tu zai	50000
 吐在	tu zai	4420
 土栽	tu zai	520
 屠宰场	tu zai chang	11825
@@ -287999,7 +288179,7 @@ UP主	UP zhu	1000000000
 团结友善	tuan jie you shan	4225
 团结在	tuan jie zai	348
 团聚	tuan ju	42675
-团课	tuan ke	4220
+团课	tuan ke	50000
 团控	tuan kong	6666
 团控技能	tuan kong ji neng	1111
 团块	tuan kuai	4250
@@ -288367,7 +288547,7 @@ UP主	UP zhu	1000000000
 推荐使用	tui jian shi yong	248485
 推荐书	tui jian shu	8845
 推荐书籍	tui jian shu ji	851
-推荐算法	tui jian suan fa	1797
+推荐算法	tui jian suan fa	1000000
 推荐网络	tui jian wang luo	1335
 推荐网站	tui jian wang zhan	241
 推荐文章	tui jian wen zhang	55820
@@ -288448,7 +288628,7 @@ UP主	UP zhu	1000000000
 忒冷了吧	tui leng le ba	3333
 推理	tui li	121825
 退离	tui li	21155
-推力	tui li	5630
+推力	tui li	50000
 腿力	tui li	870
 推理方法	tui li fang fa	1060
 推理规则	tui li gui ze	213
@@ -288483,7 +288663,7 @@ UP主	UP zhu	1000000000
 蜕膜	tui mo	1865
 退幕	tui mu	9999
 退牧还草	tui mu huan cao	4200
-推拿	tui na	31840
+推拿	tui na	50000
 推你	tui ni	3333
 推你的	tui ni de	3333
 推你们	tui ni men	3333
@@ -289069,7 +289249,7 @@ UP主	UP zhu	1000000000
 脱离战斗	tuo li zhan dou	740
 脱磷	tuo lin	689
 驼铃	tuo ling	6010
-脱硫	tuo liu	38965
+脱硫	tuo liu	50000
 脱硫除尘	tuo liu chu chen	1885
 脱硫剂	tuo liu ji	2460
 脱笼	tuo long	1111
@@ -289191,7 +289371,7 @@ UP主	UP zhu	1000000000
 妥实	tuo shi	175
 拖时间	tuo shi jian	1275
 脱手	tuo shou	17210
-托收	tuo shou	16115
+托收	tuo shou	50000
 托熟	tuo shou	1210
 脱售	tuo shou	220
 托收承付	tuo shou cheng fu	3470
@@ -289248,7 +289428,7 @@ UP主	UP zhu	1000000000
 脱线	tuo xian	2640
 拖向	tuo xiang	1530
 脱销	tuo xiao	7555
-脱硝	tuo xiao	3350
+脱硝	tuo xiao	50000
 妥协	tuo xie	69335
 拖鞋	tuo xie	56745
 脱鞋	tuo xie	7835
@@ -289462,7 +289642,7 @@ UP主	UP zhu	1000000000
 袜类	wa lei	1335
 瓦雷里	wa lei li	210
 瓦楞	wa leng	9190
-瓦楞纸	wa leng zhi	3795
+瓦楞纸	wa leng zhi	1000000
 瓦楞纸板	wa leng zhi ban	6230
 瓦楞纸箱	wa leng zhi xiang	6200
 瓦砾	wa li	8030
@@ -289611,7 +289791,7 @@ UP主	UP zhu	1000000000
 外部命令	wai bu ming ling	3140
 外部排序	wai bu pai xu	1056
 外部设备	wai bu she bei	10560
-外部审计	wai bu shen ji	3610
+外部审计	wai bu shen ji	1000000
 外部事件	wai bu shi jian	1000
 外部世界	wai bu shi jie	10455
 外部网关协议	wai bu wang guan xie yi	254
@@ -291829,7 +292009,7 @@ UP主	UP zhu	1000000000
 汪伦	wang lun	1625
 网络	wang luo	663485
 网罗	wang luo	19450
-网络安全	wang luo an quan	127030
+网络安全	wang luo an quan	1000000
 网络安全法	wang luo an quan fa	898
 网络版	wang luo ban	58450
 网络版本	wang luo ban ben	1180
@@ -292166,7 +292346,7 @@ UP主	UP zhu	1000000000
 王岐山	wang qi shan	4880
 望其项背	wang qi xiang bei	5710
 往前	wang qian	78260
-网签	wang qian	1111
+网签	wang qian	50000
 往前方	wang qian fang	765
 往前飞	wang qian fei	1555
 往前面	wang qian mian	1735
@@ -292400,7 +292580,7 @@ UP主	UP zhu	1000000000
 王位继承	wang wei ji cheng	945
 王卫平	wang wei ping	1610
 王玮玮	wang wei wei	353
-网文	wang wen	14090
+网文	wang wen	50000
 网纹	wang wen	6800
 网纹辊	wang wen gun	2790
 望文生义	wang wen sheng yi	3475
@@ -292968,7 +293148,7 @@ UP主	UP zhu	1000000000
 微创	wei chuang	24245
 微创技术	wei chuang ji shu	2955
 伟创力	wei chuang li	246
-微创手术	wei chuang shou shu	9999
+微创手术	wei chuang shou shu	1000000
 为创业者	wei chuang ye zhe	3220
 为此	wei ci	500339
 位次	wei ci	14010
@@ -293277,7 +293457,7 @@ UP主	UP zhu	1000000000
 为父母的	wei fu mu de	3070
 卫夫人	wei fu ren	1435
 微服私访	wei fu si fang	2885
-微服务	wei fu wu	1443
+微服务	wei fu wu	1000000
 位服务器	wei fu wu qi	665
 为赋新词强说愁	wei fu xin ci qiang shuo chou	1295
 为该	wei gai	102190
@@ -295054,7 +295234,7 @@ UP主	UP zhu	1000000000
 微型窃听器	wei xing qie ting qi	955
 卫星数据	wei xing shu ju	2170
 卫星天线	wei xing tian xian	4790
-卫星通信	wei xing tong xin	13575
+卫星通信	wei xing tong xin	1000000
 卫星网络	wei xing wang luo	4745
 卫星系统	wei xing xi tong	3440
 微型小说	wei xing xiao shuo	3160
@@ -295093,7 +295273,7 @@ UP主	UP zhu	1000000000
 维修工人	wei xiu gong ren	980
 维修合同	wei xiu he tong	1115
 维修计划	wei xiu ji hua	1510
-维修基金	wei xiu ji jin	24565
+维修基金	wei xiu ji jin	1000000
 维修记录	wei xiu ji lu	4090
 维修技术	wei xiu ji shu	15380
 维修间	wei xiu jian	358
@@ -295293,12 +295473,12 @@ UP主	UP zhu	1000000000
 未阅读	wei yue du	1010
 未阅读的	wei yue du de	990
 违约方	wei yue fang	8930
-违约金	wei yue jin	111092
+违约金	wei yue jin	1000000
 违约赔偿	wei yue pei chang	2690
 违约事件	wei yue shi jian	2350
 违约损害赔偿	wei yue sun hai pei chang	375
 违约行为	wei yue xing wei	16575
-违约责任	wei yue ze ren	57715
+违约责任	wei yue ze ren	1000000
 微云	wei yun	1165
 尾韵	wei yun	490
 位运算	wei yun suan	9941
@@ -296183,7 +296363,7 @@ UP主	UP zhu	1000000000
 文教卫生	wen jiao wei sheng	3010
 文教学	wen jiao xue	1715
 文教用品	wen jiao yong pin	2755
-问界	wen jie	111
+问界	wen jie	1000000
 问津	wen jin	10750
 文金	wen jin	9087
 文进	wen jin	136
@@ -299276,7 +299456,7 @@ UP主	UP zhu	1000000000
 无比	wu bi	297960
 务必	wu bi	181385
 五笔	wu bi	41940
-舞弊	wu bi	33325
+舞弊	wu bi	50000
 无臂	wu bi	640
 舞弊案	wu bi an	1730
 五笔打字	wu bi da zi	2080
@@ -300293,7 +300473,7 @@ UP主	UP zhu	1000000000
 无接头	wu jie tou	1535
 无节制	wu jie zhi	6210
 无尽	wu jin	34175
-五金	wu jin	17903
+五金	wu jin	50000
 捂紧	wu jin	5793
 勿进	wu jin	3333
 勿近	wu jin	2305
@@ -300619,7 +300799,7 @@ UP主	UP zhu	1000000000
 无连接	wu lian jie	8439
 无连接的	wu lian jie de	1720
 五莲山	wu lian shan	670
-物联网	wu lian wang	4827
+物联网	wu lian wang	1000000
 物联网技术	wu lian wang ji shu	259
 五莲县	wu lian xian	2495
 五敛子	wu lian zi	9999
@@ -301135,7 +301315,7 @@ UP主	UP zhu	1000000000
 无人管理	wu ren guan li	3095
 无人过问	wu ren guo wen	2390
 无人荒岛	wu ren huang dao	3333
-无人机	wu ren ji	12610
+无人机	wu ren ji	1000000
 无人迹	wu ren ji	905
 无人继承	wu ren ji cheng	1300
 无人驾驶	wu ren jia shi	5270
@@ -301425,7 +301605,7 @@ UP主	UP zhu	1000000000
 污水泵	wu shui beng	3670
 污水泵站	wu shui beng zhan	720
 污水池	wu shui chi	1055
-污水处理	wu shui chu li	70635
+污水处理	wu shui chu li	1000000
 污水处理厂	wu shui chu li chang	15121
 污水处理率	wu shui chu li lv	2430
 污水管	wu shui guan	2000
@@ -301938,7 +302118,7 @@ UP主	UP zhu	1000000000
 无形之中	wu xing zhi zhong	7865
 无形中	wu xing zhong	38115
 无形资本	wu xing zi ben	1360
-无形资产	wu xing zi chan	115280
+无形资产	wu xing zi chan	1000000
 吾兄	wu xiong	2910
 午休	wu xiu	18405
 无袖	wu xiu	6185
@@ -302059,7 +302239,7 @@ UP主	UP zhu	1000000000
 物业服务企业	wu ye fu wu qi ye	13679
 物业服务收费管理办法	wu ye fu wu shou fei guan li ban fa	749
 物业公司	wu ye gong si	75230
-物业管理	wu ye guan li	327345
+物业管理	wu ye guan li	1000000
 物业管理单位	wu ye guan li dan wei	3736
 物业管理费	wu ye guan li fei	26745
 物业管理服务	wu ye guan li fu wu	15625
@@ -302797,7 +302977,7 @@ UP主	UP zhu	1000000000
 西侧	xi ce	74330
 细查	xi cha	2570
 细察	xi cha	2490
-喜茶	xi cha	2299
+喜茶	xi cha	1000000
 息差	xi cha	2000
 析产	xi chan	2210
 洗肠	xi chang	2445
@@ -302845,7 +303025,7 @@ UP主	UP zhu	1000000000
 西出阳关无故人	xi chu yang guan wu gu ren	1100
 息喘	xi chuan	111
 淅川县	xi chuan xian	2155
-铣床	xi chuang	21135
+铣床	xi chuang	50000
 西窗	xi chuang	3350
 惜春	xi chun	137
 西祠	xi ci	3470
@@ -303182,7 +303362,7 @@ UP主	UP zhu	1000000000
 西红柿汁	xi hong shi zhi	2710
 洗后	xi hou	9840
 西湖	xi hu	136290
-洗护	xi hu	5555
+洗护	xi hu	50000
 稀糊	xi hu	1520
 洗护产品	xi hu chan pin	695
 西湖绸伞	xi hu chou san	255
@@ -304589,7 +304769,7 @@ UP主	UP zhu	1000000000
 西一个	xi yi ge	580
 洗衣歌	xi yi ge	320
 洗衣工	xi yi gong	405
-洗衣机	xi yi ji	132775
+洗衣机	xi yi ji	1000000
 洗衣机厂	xi yi ji chang	615
 洗衣间	xi yi jian	935
 洗衣卡	xi yi ka	2777
@@ -306362,7 +306542,7 @@ UP主	UP zhu	1000000000
 先公后私	xian gong hou si	555
 先公司	xian gong si	230
 县工业园区	xian gong ye yuan qu	321
-限购	xian gou	9915
+限购	xian gou	50000
 现购自运	xian gou zi yun	1155
 仙姑	xian gu	7865
 险固	xian gu	645
@@ -306459,7 +306639,7 @@ UP主	UP zhu	1000000000
 现货价格	xian huo jia ge	13385
 现货交割	xian huo jiao ge	1040
 现货交易	xian huo jiao yi	5690
-现货市场	xian huo shi chang	18445
+现货市场	xian huo shi chang	1000000
 现货月份	xian huo yue fen	330
 先机	xian ji	45485
 献祭	xian ji	17360
@@ -306566,7 +306746,7 @@ UP主	UP zhu	1000000000
 现金流	xian jin liu	45510
 现金流出	xian jin liu chu	7955
 现金流量	xian jin liu liang	53050
-现金流量表	xian jin liu liang biao	20140
+现金流量表	xian jin liu liang biao	1000000
 现金流入	xian jin liu ru	10555
 先进企业	xian jin qi ye	22945
 先进青年	xian jin qing nian	5165
@@ -306731,7 +306911,7 @@ UP主	UP zhu	1000000000
 县领导	xian ling dao	15560
 仙灵脾	xian ling pi	2381
 仙六	xian liu	9999
-限流	xian liu	7455
+限流	xian liu	50000
 腺瘤	xian liu	1575
 限流器	xian liu qi	660
 见龙在田	xian long zai tian	1645
@@ -308543,7 +308723,7 @@ UP主	UP zhu	1000000000
 湘江评论	xiang jiang ping lun	540
 香蕉	xiang jiao	213220
 相交	xiang jiao	46420
-橡胶	xiang jiao	22808
+橡胶	xiang jiao	50000
 相较	xiang jiao	6250
 想叫	xiang jiao	4000
 相角	xiang jiao	1660
@@ -310891,7 +311071,7 @@ UP主	UP zhu	1000000000
 效价	xiao jia	112
 小家碧玉	xiao jia bi yu	6490
 小甲虫	xiao jia chong	895
-小家电	xiao jia dian	34185
+小家电	xiao jia dian	1000000
 肖家河	xiao jia he	451
 小家伙	xiao jia huo	50565
 小家具	xiao jia ju	860
@@ -312459,7 +312639,7 @@ UP主	UP zhu	1000000000
 小渔网	xiao yu wang	2951
 小鱼虾	xiao yu xia	780
 小语种	xiao yu zhong	13325
-小宇宙	xiao yu zhou	9105
+小宇宙	xiao yu zhou	1000000
 小院	xiao yuan	23870
 小圆	xiao yuan	12325
 小元	xiao yuan	2425
@@ -312538,7 +312718,7 @@ UP主	UP zhu	1000000000
 校长室	xiao zhang shi	10965
 小章鱼	xiao zhang yu	705
 校长助理	xiao zhang zhu li	5295
-校招	xiao zhao	9999
+校招	xiao zhao	50000
 小赵	xiao zhao	196
 小照片	xiao zhao pian	885
 笑着	xiao zhe	11012
@@ -314584,7 +314764,7 @@ UP主	UP zhu	1000000000
 新林区	xin lin qu	335
 心灵	xin ling	500259
 心领	xin ling	2565
-信令	xin ling	2138
+信令	xin ling	50000
 心灵感应	xin ling gan ying	4500
 心灵鸡汤	xin ling ji tang	4965
 信陵君	xin ling jun	4600
@@ -314739,7 +314919,7 @@ UP主	UP zhu	1000000000
 芯片处理	xin pian chu li	620
 芯片级	xin pian ji	7220
 芯片技术	xin pian ji shu	4900
-芯片设计	xin pian she ji	8810
+芯片设计	xin pian she ji	1000000
 芯片系统	xin pian xi tong	805
 芯片钥匙	xin pian yao shi	820
 新片预告	xin pian yu gao	615
@@ -315697,7 +315877,7 @@ UP主	UP zhu	1000000000
 信用危机	xin yong wei ji	3010
 信用信息	xin yong xin xi	16465
 信用行为	xin yong xing wei	1240
-信用证	xin yong zheng	106795
+信用证	xin yong zheng	1000000
 信用证条款	xin yong zheng tiao kuan	2805
 信用证统一惯例	xin yong zheng tong yi guan li	250
 信用证诈骗	xin yong zheng zha pian	970
@@ -318335,7 +318515,7 @@ UP主	UP zhu	1000000000
 虚函数	xu han shu	15978
 虚函数表	xu han shu biao	3860
 嘘寒问暖	xu han wen nuan	8220
-续航	xu hang	14070
+续航	xu hang	50000
 续航力	xu hang li	2970
 续航时间	xu hang shi jian	6840
 序号	xu hao	325445
@@ -319051,7 +319231,7 @@ UP主	UP zhu	1000000000
 旋儿	xuan er	9999
 悬而未决	xuan er wei jue	7170
 玄而又玄	xuan er you xuan	885
-宣发	xuan fa	1265
+宣发	xuan fa	50000
 选法	xuan fa	1230
 选发	xuan fa	999
 选房	xuan fang	10445
@@ -319147,7 +319327,7 @@ UP主	UP zhu	1000000000
 旋即	xuan ji	18245
 选辑	xuan ji	333
 选机	xuan ji	111
-悬架	xuan jia	26115
+悬架	xuan jia	50000
 选件	xuan jian	17100
 宣讲	xuan jiang	42335
 宣讲会	xuan jiang hui	6495
@@ -319265,7 +319445,7 @@ UP主	UP zhu	1000000000
 选片	xuan pian	2865
 选票	xuan piao	40165
 选票数	xuan piao shu	555
-选品	xuan pin	560
+选品	xuan pin	50000
 悬起	xuan qi	1350
 玄奇	xuan qi	111
 玄青	xuan qing	1195
@@ -319800,7 +319980,7 @@ UP主	UP zhu	1000000000
 学会珍惜	xue hui zhen xi	4750
 学会做人	xue hui zuo ren	8005
 血火	xue huo	745
-学籍	xue ji	41950
+学籍	xue ji	50000
 血迹	xue ji	40560
 学记	xue ji	3115
 血祭	xue ji	2250
@@ -319966,7 +320146,7 @@ UP主	UP zhu	1000000000
 血铅	xue qian	3985
 学前班	xue qian ban	40725
 学前儿童	xue qian er tong	8555
-学前教育	xue qian jiao yu	44115
+学前教育	xue qian jiao yu	1000000
 学前期	xue qian qi	9999
 雪橇	xue qiao	13845
 雪桥	xue qiao	475
@@ -320585,7 +320765,7 @@ UP主	UP zhu	1000000000
 循环滑动	xun huan hua dong	257
 循环节	xun huan jie	2534
 循环结构	xun huan jie gou	4837
-循环经济	xun huan jing ji	102035
+循环经济	xun huan jing ji	1000000
 循环控制	xun huan kong zhi	1555
 循环冷却	xun huan leng que	2170
 循环利用	xun huan li yong	19550
@@ -320672,7 +320852,7 @@ UP主	UP zhu	1000000000
 寻了	xun le	1111
 训了训	xun le xun	789
 巡了巡	xun le xun	231
-迅雷	xun lei	131125
+迅雷	xun lei	1000000
 迅雷不及掩耳	xun lei bu ji yan er	8475
 迅雷下载	xun lei xia zai	44305
 巡礼	xun li	9030
@@ -320989,7 +321169,7 @@ UP主	UP zhu	1000000000
 压舱物	ya cang wu	345
 牙槽	ya cao	3170
 牙槽骨	ya cao gu	2040
-压测	ya ce	1570
+压测	ya ce	50000
 压差	ya cha	15540
 芽茶	ya cha	2240
 丫杈	ya cha	110
@@ -323147,7 +323327,7 @@ UP主	UP zhu	1000000000
 延续至	yan xu zhi	3440
 严选	yan xuan	1111
 厌学	yan xue	2590
-研学	yan xue	2222
+研学	yan xue	50000
 岩穴	yan xue	191
 烟熏	yan xun	53502
 烟熏火燎	yan xun huo liao	1935
@@ -324475,7 +324655,7 @@ UP主	UP zhu	1000000000
 药残检测	yao can jian ce	1111
 药草	yao cao	12595
 瑶草	yao cao	1160
-遥测	yao ce	9430
+遥测	yao ce	50000
 腰侧	yao ce	489
 遥测技术	yao ce ji shu	370
 遥测系统	yao ce xi tong	830
@@ -324631,7 +324811,7 @@ UP主	UP zhu	1000000000
 要付出	yao fu chu	15070
 要服从	yao fu cong	7100
 要改	yao gai	23515
-遥感	yao gan	41680
+遥感	yao gan	50000
 要干	yao gan	16140
 摇杆	yao gan	13870
 腰杆	yao gan	6450
@@ -324771,7 +324951,7 @@ UP主	UP zhu	1000000000
 要加强	yao jia qiang	264880
 要件	yao jian	62223
 腰间	yao jian	48380
-药监	yao jian	26750
+药监	yao jian	50000
 要见	yao jian	20770
 药检	yao jian	6450
 遥见	yao jian	2665
@@ -326433,7 +326613,7 @@ UP主	UP zhu	1000000000
 也损失	ye sun shi	337
 也太	ye tai	59430
 业态	ye tai	639
-液态奶	ye tai nai	7760
+液态奶	ye tai nai	1000000
 也太频繁	ye tai pin fan	421
 液态氢	ye tai qing	390
 液态水	ye tai shui	1230
@@ -326493,7 +326673,7 @@ UP主	UP zhu	1000000000
 页尾	ye wei	3090
 液位变送器	ye wei bian song qi	2480
 液位低	ye wei di	215
-业委会	ye wei hui	16160
+业委会	ye wei hui	1000000
 液位计	ye wei ji	6885
 液位开关	ye wei kai guan	2450
 液位控制器	ye wei kong zhi qi	1145
@@ -326725,7 +326905,7 @@ UP主	UP zhu	1000000000
 也有	ye you	500849
 也由	ye you	57935
 夜游	ye you	16215
-页游	ye you	2222
+页游	ye you	50000
 椰油	ye you	1195
 也有点	ye you dian	25780
 也有法	ye you fa	200
@@ -327031,7 +327211,7 @@ UP主	UP zhu	1000000000
 一般了	yi ban le	825
 一半了	yi ban le	712
 一般累犯	yi ban lei fan	205
-一般贸易	yi ban mao yi	13965
+一般贸易	yi ban mao yi	1000000
 一班朋友	yi ban peng you	650
 一般侵权	yi ban qin quan	585
 一般侵权行为	yi ban qin quan xing wei	727
@@ -329280,7 +329460,7 @@ UP主	UP zhu	1000000000
 一级企业	yi ji qi ye	3700
 一级上将	yi ji shang jiang	980
 亦即是	yi ji shi	2295
-一级市场	yi ji shi chang	48043
+一级市场	yi ji shi chang	1000000
 以技术	yi ji shu	28940
 以及它们	yi ji ta men	1011
 以及以	yi ji yi	11600
@@ -329298,7 +329478,7 @@ UP主	UP zhu	1000000000
 一级组织	yi ji zu zhi	3840
 一家	yi jia	500574
 一架	yi jia	91010
-议价	yi jia	33385
+议价	yi jia	50000
 意甲	yi jia	31430
 宜家	yi jia	1000000000
 衣架	yi jia	20180
@@ -330153,7 +330333,7 @@ UP主	UP zhu	1000000000
 医疗美容	yi liao mei rong	12070
 医疗期	yi liao qi	4415
 医疗器材	yi liao qi cai	5810
-医疗器械	yi liao qi xie	227135
+医疗器械	yi liao qi xie	1000000
 医疗器械监督管理条例	yi liao qi xie jian du guan li tiao li	1076
 医疗器械注册管理办法	yi liao qi xie zhu ce guan li ban fa	265
 医疗器械注册证	yi liao qi xie zhu ce zheng	2986
@@ -330354,7 +330534,7 @@ UP主	UP zhu	1000000000
 衣帽鞋袜	yi mao xie wa	260
 一枚	yi mei	107540
 衣袂	yi mei	8888
-医美	yi mei	3333
+医美	yi mei	50000
 义妹	yi mei	1545
 溢美	yi mei	1185
 姨妹	yi mei	850
@@ -332272,7 +332452,7 @@ UP主	UP zhu	1000000000
 义务工作	yi wu gong zuo	3085
 贻误工作	yi wu gong zuo	1750
 医务工作者	yi wu gong zuo zhe	13425
-义务教育	yi wu jiao yu	200130
+义务教育	yi wu jiao yu	1000000
 义务教育法	yi wu jiao yu fa	28705
 义务教育阶段	yi wu jiao yu jie duan	26575
 医务界	yi wu jie	1065
@@ -332312,7 +332492,7 @@ UP主	UP zhu	1000000000
 依稀	yi xi	40685
 以西	yi xi	39210
 一袭	yi xi	22370
-乙烯	yi xi	16736
+乙烯	yi xi	30000
 一席	yi xi	14630
 一喜	yi xi	8895
 一吸	yi xi	7820
@@ -332755,7 +332935,7 @@ UP主	UP zhu	1000000000
 医药保健	yi yao bao jian	11680
 医药保健品	yi yao bao jian pin	12470
 医药产业	yi yao chan ye	14305
-医药代表	yi yao dai biao	11955
+医药代表	yi yao dai biao	1000000
 医药代理	yi yao dai li	5690
 医药费	yi yao fei	87232
 医药公司	yi yao gong si	21185
@@ -333482,7 +333662,7 @@ UP主	UP zhu	1000000000
 一周左右	yi zhou zuo you	5480
 遗嘱	yi zhu	48280
 一株	yi zhu	46225
-医嘱	yi zhu	31335
+医嘱	yi zhu	50000
 译注	yi zhu	9585
 一住	yi zhu	6090
 一注	yi zhu	6060
@@ -334435,7 +334615,7 @@ UP主	UP zhu	1000000000
 因缺乏	yin que fa	8660
 银雀山汉墓	yin que shan han mu	350
 引燃	yin ran	9685
-印染	yin ran	5393
+印染	yin ran	50000
 隐然	yin ran	2750
 印染厂	yin ran chang	4560
 印染助剂	yin ran zhu ji	1440
@@ -334677,7 +334857,7 @@ UP主	UP zhu	1000000000
 瘾头	yin tou	765
 银兔	yin tu	325
 银团	yin tuan	1440
-银团贷款	yin tuan dai kuan	2755
+银团贷款	yin tuan dai kuan	1000000
 隐退	yin tui	8155
 引退	yin tui	4925
 阴臀	yin tun	2121
@@ -335366,7 +335546,7 @@ UP主	UP zhu	1000000000
 应付税款	ying fu shui kuan	2250
 应付裕如	ying fu yu ru	585
 应付债券	ying fu zhai quan	4820
-应付账款	ying fu zhang kuan	13590
+应付账款	ying fu zhang kuan	1000000
 应付自如	ying fu zi ru	4870
 应该	ying gai	501106
 应该按照	ying gai an zhao	6950
@@ -335619,7 +335799,7 @@ UP主	UP zhu	1000000000
 应激性	ying ji xing	2620
 应急行动	ying ji xing dong	1350
 应继续	ying ji xu	11720
-应急预案	ying ji yu an	67020
+应急预案	ying ji yu an	1000000
 应急照明	ying ji zhao ming	4685
 应激状态	ying ji zhuang tai	1645
 赢家	ying jia	46730
@@ -336084,7 +336264,7 @@ UP主	UP zhu	1000000000
 应收未收利息	ying shou wei shou li xi	553
 英首相	ying shou xiang	270
 鹰手营子	ying shou ying zi	640
-应收账款	ying shou zhang kuan	55815
+应收账款	ying shou zhang kuan	1000000
 应属	ying shu	21420
 英属	ying shu	7330
 英属维尔京群岛	ying shu wei er jing qun dao	2480
@@ -336099,7 +336279,7 @@ UP主	UP zhu	1000000000
 营私舞弊	ying si wu bi	7135
 迎送	ying song	7350
 应松年	ying song nian	1335
-应诉	ying su	46109
+应诉	ying su	50000
 罂粟	ying su	14175
 罂粟花	ying su hua	2570
 罂粟壳	ying su ke	871
@@ -337063,7 +337243,7 @@ UP主	UP zhu	1000000000
 用户号码	yong hu hao ma	2285
 用户和计算机	yong hu he ji suan ji	201
 用户化	yong hu hua	1580
-用户画像	yong hu hua xiang	637
+用户画像	yong hu hua xiang	1000000
 用户级	yong hu ji	2410
 用户家	yong hu jia	1150
 用户交互	yong hu jiao hu	12583
@@ -337140,7 +337320,7 @@ UP主	UP zhu	1000000000
 咏怀	yong huai	2025
 用坏	yong huai	1730
 用回	yong hui	4455
-永辉超市	yong hui chao shi	1179
+永辉超市	yong hui chao shi	1000000000
 用火	yong huo	24015
 用活	yong huo	7725
 拥挤	yong ji	93935
@@ -337175,7 +337355,7 @@ UP主	UP zhu	1000000000
 永洁	yong jie	630
 永结同心	yong jie tong xin	3025
 用尽	yong jin	43035
-佣金	yong jin	41041
+佣金	yong jin	50000
 涌进	yong jin	12720
 用劲	yong jin	6725
 拥进	yong jin	3870
@@ -339072,7 +339252,7 @@ UP主	UP zhu	1000000000
 有回落	you hui luo	520
 优惠率	you hui lv	2965
 优惠期	you hui qi	3515
-优惠券	you hui quan	21800
+优惠券	you hui quan	1000000
 优惠税	you hui shui	210
 优惠税率	you hui shui lv	3400
 优惠条件	you hui tiao jian	10300
@@ -340110,7 +340290,7 @@ UP主	UP zhu	1000000000
 又起	you qi	15720
 右起	you qi	9454
 有气	you qi	8335
-油气	you qi	7120
+油气	you qi	50000
 有期	you qi	4545
 有其	you qi	4260
 右旗	you qi	193
@@ -340401,7 +340581,7 @@ UP主	UP zhu	1000000000
 忧色	you se	2715
 有色玻璃	you se bo li	1090
 有色差	you se cha	995
-有色金属	you se jin shu	104785
+有色金属	you se jin shu	1000000
 有色金属工业	you se jin shu gong ye	4255
 有色人种	you se ren zhong	2025
 有色眼镜	you se yan jing	4725
@@ -341606,7 +341786,7 @@ UP主	UP zhu	1000000000
 有言在先	you yan zai xian	1950
 有严重	you yan zhong	27415
 悠扬	you yang	38350
-有氧	you yang	23540
+有氧	you yang	50000
 又阳	you yang	3333
 有阳光	you yang guang	7635
 有氧健身	you yang jian shen	1180
@@ -342643,7 +342823,7 @@ UP主	UP zhu	1000000000
 与电子	yu dian zi	32480
 玉雕	yu diao	17145
 雨蝶	yu die	1940
-预订	yu ding	9999
+预订	yu ding	50000
 预定	yu ding	111
 预订单	yu ding dan	3760
 预订电话	yu ding dian hua	26530
@@ -343182,7 +343362,7 @@ UP主	UP zhu	1000000000
 育空河	yu kong he	240
 与空间	yu kong jian	12145
 与控制	yu kong zhi	66945
-域控制器	yu kong zhi qi	8280
+域控制器	yu kong zhi qi	1000000
 峪口	yu kou	3640
 鱼口	yu kou	1235
 预扣	yu kou	945
@@ -343296,7 +343476,7 @@ UP主	UP zhu	1000000000
 雨量计	yu liang ji	605
 雨量筒	yu liang tong	267
 预料	yu liao	62025
-语料	yu liao	2980
+语料	yu liao	50000
 余料	yu liao	2222
 浴疗	yu liao	785
 预料不到	yu liao bu dao	510
@@ -343661,7 +343841,7 @@ UP主	UP zhu	1000000000
 玉琴	yu qin	10075
 欲擒故纵	yu qin gu zong	5520
 雨晴	yu qing	12750
-舆情	yu qing	5830
+舆情	yu qing	50000
 雨情	yu qing	3210
 淤青	yu qing	2225
 吁请	yu qing	1875
@@ -343701,7 +343881,7 @@ UP主	UP zhu	1000000000
 玉泉营	yu quan ying	4170
 玉泉营桥	yu quan ying qiao	226
 余缺	yu que	2860
-语雀	yu que	1111
+语雀	yu que	1000000
 鱼群	yu qun	8470
 语群	yu qun	660
 与群众	yu qun zhong	27855
@@ -343950,7 +344130,7 @@ UP主	UP zhu	1000000000
 预算法	yu suan fa	5620
 预算方案	yu suan fang an	5160
 预算费用	yu suan fei yong	1420
-预算管理	yu suan guan li	31860
+预算管理	yu suan guan li	1000000
 预算级次	yu suan ji ci	967
 预算结余	yu suan jie yu	625
 预算局	yu suan ju	375
@@ -345235,7 +345415,7 @@ UP主	UP zhu	1000000000
 原料消耗	yuan liao xiao hao	565
 原料性	yuan liao xing	485
 原料型	yuan liao xing	340
-原料药	yuan liao yao	38780
+原料药	yuan liao yao	1000000
 园林	yuan lin	217695
 远邻	yuan lin	210
 园林城市	yuan lin cheng shi	14020
@@ -345681,7 +345861,7 @@ UP主	UP zhu	1000000000
 原型模式	yuan xing mo shi	3957
 原型设计	yuan xing she ji	1682
 圆形头像	yuan xing tou xiang	416
-原型图	yuan xing tu	746
+原型图	yuan xing tu	1000000
 原型制作	yuan xing zhi zuo	379
 元凶	yuan xiong	12910
 元修	yuan xiu	1550
@@ -345844,7 +346024,7 @@ UP主	UP zhu	1000000000
 原值	yuan zhi	13121
 远志	yuan zhi	10110
 原汁	yuan zhi	8710
-原纸	yuan zhi	6835
+原纸	yuan zhi	50000
 远支	yuan zhi	6710
 原指	yuan zhi	5455
 原职	yuan zhi	4930
@@ -346287,7 +346467,7 @@ UP主	UP zhu	1000000000
 越会	yue hui	4950
 月辉	yue hui	1565
 约会地点	yue hui di dian	2385
-月活	yue huo	9999
+月活	yue huo	50000
 月活动	yue huo dong	1929
 越活越年轻	yue huo yue nian qing	1100
 月季	yue ji	26965
@@ -346711,7 +346891,7 @@ UP主	UP zhu	1000000000
 跃入	yue ru	10410
 月如	yue ru	7490
 月如钩	yue ru gou	2270
-月嫂	yue sao	9999
+月嫂	yue sao	50000
 月色	yue se	34325
 约瑟	yue se	8750
 约瑟芬	yue se fen	2220
@@ -347099,7 +347279,7 @@ UP主	UP zhu	1000000000
 韵达	yun da	1422
 云大科技	yun da ke ji	12500
 恽代英	yun dai ying	367
-运单	yun dan	18375
+运单	yun dan	50000
 云淡	yun dan	3775
 云淡风轻	yun dan feng qing	6790
 云淡风轻近午天	yun dan feng qing jin wu tian	1180
@@ -347713,7 +347893,7 @@ UP主	UP zhu	1000000000
 运杂费	yun za fei	7190
 运载	yun zai	19230
 运载工具	yun zai gong ju	5505
-运载火箭	yun zai huo jian	15420
+运载火箭	yun zai huo jian	1000000
 运载量	yun zai liang	495
 运载能力	yun zai neng li	1840
 运载器	yun zai qi	1525
@@ -348074,7 +348254,7 @@ UP主	UP zhu	1000000000
 在包括	zai bao kuo	5750
 在保留	zai bao liu	8080
 在报名	zai bao ming	13150
-再保险	zai bao xian	17515
+再保险	zai bao xian	1000000
 再保险分出人	zai bao xian fen chu ren	360
 再保险公司	zai bao xian gong si	6292
 再保险接受人	zai bao xian jie shou ren	1025
@@ -349789,7 +349969,7 @@ UP主	UP zhu	1000000000
 再设立	zai she li	1180
 在谁	zai shei	8985
 在身	zai shen	29820
-再审	zai shen	27335
+再审	zai shen	50000
 在审	zai shen	4380
 再深	zai shen	360
 再审案件	zai shen an jian	2575
@@ -349841,7 +350021,7 @@ UP主	UP zhu	1000000000
 在生长	zai sheng zhang	1180
 再生长	zai sheng zhang	500
 再生纸	zai sheng zhi	3495
-再生资源	zai sheng zi yuan	24075
+再生资源	zai sheng zi yuan	1000000
 在世	zai shi	40125
 再试	zai shi	23785
 再使	zai shi	5990
@@ -350261,7 +350441,7 @@ UP主	UP zhu	1000000000
 在线观看	zai xian guan kan	48100
 在线回复	zai xian hui fu	1460
 在线技术	zai xian ji shu	6695
-在线监测	zai xian jian ce	7735
+在线监测	zai xian jian ce	1000000
 在线检测	zai xian jian ce	5390
 在线交流	zai xian jiao liu	14675
 在现阶段	zai xian jie duan	13175
@@ -352328,7 +352508,7 @@ UP主	UP zhu	1000000000
 曾志豪	zeng zhi hao	1111
 增值率	zeng zhi lv	9860
 增值收益	zeng zhi shou yi	6185
-增值税	zeng zhi shui	311083
+增值税	zeng zhi shui	1000000
 增值税发票	zeng zhi shui fa piao	14278
 增值税纳税人	zeng zhi shui na shui ren	816
 增值税税率	zeng zhi shui shui lv	4655
@@ -352741,7 +352921,7 @@ UP主	UP zhu	1000000000
 债主	zhai zhu	12560
 寨主	zhai zhu	10875
 斋主	zhai zhu	10250
-债转股	zhai zhuan gu	9180
+债转股	zhai zhuan gu	1000000
 摘自	zhai zi	155730
 寨子	zhai zi	14375
 摘走	zhai zou	2030
@@ -354899,7 +355079,7 @@ UP主	UP zhu	1000000000
 沼泽地带	zhao ze di dai	995
 沼泽化	zhao ze hua	745
 找渣男	zhao zha nan	222
-招展	zhao zhan	18630
+招展	zhao zhan	50000
 照章	zhao zhang	4830
 昭彰	zhao zhang	1190
 照章办事	zhao zhang ban shi	2385
@@ -356080,7 +356260,7 @@ UP主	UP zhu	1000000000
 这要看	zhe yao kan	6440
 这也	zhe ye	319640
 者也	zhe ye	111380
-折页	zhe ye	8580
+折页	zhe ye	50000
 这夜	zhe ye	4055
 这也倒是	zhe ye dao shi	1185
 这也倒是啊	zhe ye dao shi a	980
@@ -356750,7 +356930,7 @@ UP主	UP zhu	1000000000
 震惊中外	zhen jing zhong wai	3545
 镇静自若	zhen jing zi ruo	590
 真就	zhen jiu	9999
-针灸	zhen jiu	5555
+针灸	zhen jiu	50000
 斟酒	zhen jiu	1111
 针灸大成	zhen jiu da cheng	400
 针灸甲乙经	zhen jiu jia yi jing	535
@@ -357814,7 +357994,7 @@ UP主	UP zhu	1000000000
 政府表示	zheng fu biao shi	1425
 政府部门	zheng fu bu men	173510
 政府补贴	zheng fu bu tie	10190
-政府采购	zheng fu cai gou	227610
+政府采购	zheng fu cai gou	1000000
 政府采购法	zheng fu cai gou fa	16735
 政府采购中心	zheng fu cai gou zhong xin	38070
 政府财政	zheng fu cai zheng	18190
@@ -357959,7 +358139,7 @@ UP主	UP zhu	1000000000
 正光	zheng guang	3250
 正规	zheng gui	306210
 正轨	zheng gui	10860
-整柜	zheng gui	1035
+整柜	zheng gui	50000
 蒸柜	zheng gui	400
 正规部队	zheng gui bu dui	1360
 正规方程	zheng gui fang cheng	256
@@ -358036,7 +358216,7 @@ UP主	UP zhu	1000000000
 政绩	zheng ji	73865
 整季	zheng ji	15000
 正极	zheng ji	10840
-正畸	zheng ji	10300
+正畸	zheng ji	50000
 政纪	zheng ji	7725
 整纪	zheng ji	1999
 征稽	zheng ji	1480
@@ -359412,7 +359592,7 @@ UP主	UP zhu	1000000000
 掷标枪	zhi biao qiang	220
 制表人	zhi biao ren	3472
 只表示	zhi biao shi	4015
-指标体系	zhi biao ti xi	41510
+指标体系	zhi biao ti xi	1000000
 指标为	zhi biao wei	1180
 置标语言	zhi biao yu yan	700
 之别	zhi bie	2055
@@ -359516,7 +359696,7 @@ UP主	UP zhu	1000000000
 支撑	zhi cheng	477435
 职称	zhi cheng	291500
 制成	zhi cheng	181815
-制程	zhi cheng	28620
+制程	zhi cheng	50000
 织成	zhi cheng	13330
 支承	zhi cheng	13025
 指称	zhi cheng	11025
@@ -360186,7 +360366,7 @@ UP主	UP zhu	1000000000
 炙甘草	zhi gan cao	4335
 治感冒	zhi gan mao	2705
 至刚	zhi gang	2905
-滞港	zhi gang	2244
+滞港	zhi gang	50000
 制钢	zhi gang	2230
 直港大道	zhi gang da dao	956
 之高	zhi gao	42280
@@ -360549,7 +360729,7 @@ UP主	UP zhu	1000000000
 只讲	zhi jiang	17055
 直降	zhi jiang	4500
 直讲	zhi jiang	1680
-纸浆	zhi jiang	727
+纸浆	zhi jiang	50000
 纸浆厂	zhi jiang chang	970
 只讲到	zhi jiang dao	230
 芷江侗族自治县	zhi jiang dong zu zi zhi xian	620
@@ -361324,7 +361504,7 @@ UP主	UP zhu	1000000000
 之念	zhi nian	103
 至年底	zhi nian di	2490
 鸷鸟	zhi niao	1025
-纸尿裤	zhi niao ku	7025
+纸尿裤	zhi niao ku	1000000
 纸尿片	zhi niao pian	845
 执拗	zhi niu	11255
 吱扭	zhi niu	9999
@@ -361668,7 +361848,7 @@ UP主	UP zhu	1000000000
 指示标志	zhi shi biao zhi	5085
 制式不对	zhi shi bu dui	975
 知识产品	zhi shi chan pin	3525
-知识产权	zhi shi chan quan	409500
+知识产权	zhi shi chan quan	1000000
 知识产权案件	zhi shi chan quan an jian	4155
 知识产权保护	zhi shi chan quan bao hu	59620
 知识产权产品	zhi shi chan quan chan pin	565
@@ -361727,7 +361907,7 @@ UP主	UP zhu	1000000000
 知识竞赛	zhi shi jing sai	36150
 指示精神	zhi shi jing shen	21880
 知识就是力量	zhi shi jiu shi li liang	4100
-知识库	zhi shi ku	29050
+知识库	zhi shi ku	1000000
 知识扩展	zhi shi kuo zhan	223
 知识类	zhi shi lei	1695
 知识领域	zhi shi ling yu	5510
@@ -361828,7 +362008,7 @@ UP主	UP zhu	1000000000
 直属机构	zhi shu ji gou	32100
 直属机关	zhi shu ji guan	15970
 直抒己见	zhi shu ji jian	390
-指数基金	zhi shu ji jin	10250
+指数基金	zhi shu ji jin	1000000
 植树节	zhi shu jie	4575
 直属局	zhi shu ju	1365
 直属库	zhi shu ku	956
@@ -361958,7 +362138,7 @@ UP主	UP zhu	1000000000
 纸桶	zhi tong	1285
 制桶	zhi tong	1095
 稚童	zhi tong	805
-直通车	zhi tong che	30985
+直通车	zhi tong che	1000000
 志同道合	zhi tong dao he	30220
 志同道合者	zhi tong dao he zhe	3940
 指通过	zhi tong guo	575
@@ -362154,7 +362334,7 @@ UP主	UP zhu	1000000000
 至下午	zhi xia wu	9910
 直线	zhi xian	197325
 只限	zhi xian	37625
-支线	zhi xian	33415
+支线	zhi xian	50000
 制宪	zhi xian	6140
 之嫌	zhi xian	3785
 职衔	zhi xian	3740
@@ -362185,7 +362365,7 @@ UP主	UP zhu	1000000000
 直线轴承	zhi xian zhou cheng	1505
 只想	zhi xiang	307905
 指向	zhi xiang	201345
-纸箱	zhi xiang	46260
+纸箱	zhi xiang	50000
 志向	zhi xiang	41225
 只向	zhi xiang	11180
 之想	zhi xiang	6440
@@ -362210,7 +362390,7 @@ UP主	UP zhu	1000000000
 直销	zhi xiao	283340
 知晓	zhi xiao	69020
 之效	zhi xiao	23530
-滞销	zhi xiao	14520
+滞销	zhi xiao	50000
 治校	zhi xiao	9985
 之小	zhi xiao	8190
 只消	zhi xiao	7975
@@ -362514,7 +362694,7 @@ UP主	UP zhu	1000000000
 职业技术教育	zhi ye ji shu jiao yu	19560
 职业技术学院	zhi ye ji shu xue yuan	152185
 职业健康与安全	zhi ye jian kang yu an quan	731
-职业教育	zhi ye jiao yu	270340
+职业教育	zhi ye jiao yu	1000000
 职业教育法	zhi ye jiao yu fa	4525
 职业介绍	zhi ye jie shao	56880
 职业介绍所	zhi ye jie shao suo	8435
@@ -362718,7 +362898,7 @@ UP主	UP zhu	1000000000
 志愿书	zhi yuan shu	2025
 祗园寺	zhi yuan si	430
 支原体	zhi yuan ti	21810
-志愿填报	zhi yuan tian bao	10195
+志愿填报	zhi yuan tian bao	1000000
 支援下	zhi yuan xia	3565
 只愿意	zhi yuan yi	3085
 支援灾区	zhi yuan zai qu	995
@@ -362748,7 +362928,7 @@ UP主	UP zhu	1000000000
 志在千里	zhi zai qian li	2335
 志在四方	zhi zai si fang	1950
 制造	zhi zao	500579
-织造	zhi zao	2916
+织造	zhi zao	50000
 制造部门	zhi zao bu men	1960
 制造产业	zhi zao chan ye	3335
 制造厂	zhi zao chang	43995
@@ -362874,7 +363054,7 @@ UP主	UP zhu	1000000000
 指针移动	zhi zhen yi dong	1871
 执政	zhi zheng	171015
 指正	zhi zheng	48820
-质证	zhi zheng	34565
+质证	zhi zheng	50000
 指证	zhi zheng	6500
 至正	zhi zheng	1273
 之争	zhi zheng	753
@@ -363106,7 +363286,7 @@ UP主	UP zhu	1000000000
 终边	zhong bian	255
 中编辑	zhong bian ji	531
 钟表	zhong biao	57735
-中标	zhong biao	24426
+中标	zhong biao	50000
 中表	zhong biao	871
 钟表厂	zhong biao chang	605
 中标单位	zhong biao dan wei	12695
@@ -363411,7 +363591,7 @@ UP主	UP zhu	1000000000
 钟点服务	zhong dian fu wu	1240
 重点高校	zhong dian gao xiao	8575
 重点高中	zhong dian gao zhong	14515
-钟点工	zhong dian gong	18200
+钟点工	zhong dian gong	1000000
 重点关注	zhong dian guan zhu	37665
 重点行业	zhong dian hang ye	23365
 重点建设项目	zhong dian jian she xiang mu	19500
@@ -364414,7 +364594,7 @@ UP主	UP zhu	1000000000
 中间环节	zhong jian huan jie	21070
 中间几步	zhong jian ji bu	833
 中间价	zhong jian jia	16580
-中间件	zhong jian jian	34510
+中间件	zhong jian jian	1000000
 中间建筑	zhong jian jian zhu	432
 中间结点	zhong jian jie dian	1057
 中间结果	zhong jian jie guo	945
@@ -364434,13 +364614,13 @@ UP主	UP zhu	1000000000
 中间设备	zhong jian she bei	380
 中间神经元	zhong jian shen jing yuan	345
 中间态度	zhong jian tai du	4960
-中间体	zhong jian ti	20585
+中间体	zhong jian ti	1000000
 中间位置	zhong jian wei zhi	5510
 中间文件	zhong jian wen jian	595
 重剑无锋	zhong jian wu feng	2810
 中间线	zhong jian xian	1700
 中间休息	zhong jian xiu xi	1905
-中间业务	zhong jian ye wu	11490
+中间业务	zhong jian ye wu	1000000
 中间语言	zhong jian yu yan	1305
 中间站	zhong jian zhan	2085
 中间状态	zhong jian zhuang tai	1630
@@ -364985,7 +365165,7 @@ UP主	UP zhu	1000000000
 中衰	zhong shuai	710
 中水	zhong shui	24905
 重税	zhong shui	1990
-中水回用	zhong shui hui yong	5620
+中水回用	zhong shui hui yong	1000000
 钟水饺	zhong shui jiao	1740
 忠顺	zhong shun	1695
 中说	zhong shuo	100460
@@ -365595,7 +365775,7 @@ UP主	UP zhu	1000000000
 重要组成	zhong yao zu cheng	172020
 中叶	zhong ye	41255
 终夜	zhong ye	22222
-种业	zhong ye	17945
+种业	zhong ye	50000
 中医	zhong yi	394515
 中以	zhong yi	63930
 中意	zhong yi	34270
@@ -366450,7 +366630,7 @@ UP主	UP zhu	1000000000
 注册在	zhu ce zai	266
 注册账号	zhu ce zhang hao	11100
 注册者	zhu ce zhe	11445
-注册证	zhu ce zheng	23255
+注册证	zhu ce zheng	1000000
 注册证书	zhu ce zheng shu	15950
 注册制	zhu ce zhi	1195
 注册制度	zhu ce zhi du	3585
@@ -366991,7 +367171,7 @@ UP主	UP zhu	1000000000
 竹简	zhu jian	11480
 铸剑	zhu jian	6070
 竹剑	zhu jian	1930
-铸件	zhu jian	294
+铸件	zhu jian	50000
 逐渐把	zhu jian ba	4150
 逐渐暴露	zhu jian bao lu	1915
 逐渐变成	zhu jian bian cheng	4570
@@ -367703,7 +367883,7 @@ UP主	UP zhu	1000000000
 猪头肉	zhu tou rou	4040
 猪头三	zhu tou san	2015
 猪头猪脑	zhu tou zhu nao	510
-主图	zhu tu	3070
+主图	zhu tu	50000
 主推	zhu tui	23480
 助推	zhu tui	18535
 猪腿	zhu tui	369
@@ -368830,7 +369010,7 @@ UP主	UP zhu	1000000000
 专利权转让	zhuan li quan zhuan rang	1575
 专利权转让合同	zhuan li quan zhuan rang he tong	392
 专利审查	zhuan li shen cha	1780
-专利申请	zhuan li shen qing	58145
+专利申请	zhuan li shen qing	1000000
 专利申请号	zhuan li shen qing hao	4195
 专利申请权	zhuan li shen qing quan	8170
 专利申请权转让	zhuan li shen qing quan zhuan rang	639
@@ -368864,7 +369044,7 @@ UP主	UP zhu	1000000000
 转捩	zhuan lie	300
 转流	zhuan liu	1300
 转录	zhuan lu	15515
-转炉	zhuan lu	12490
+转炉	zhuan lu	50000
 转录因子	zhuan lu yin zi	1280
 转轮	zhuan lun	10515
 专论	zhuan lun	6495
@@ -369320,7 +369500,7 @@ UP主	UP zhu	1000000000
 专一性	zhuan yi xing	2405
 转义序列	zhuan yi xu lie	1757
 转移灶	zhuan yi zao	2235
-转移支付	zhuan yi zhi fu	42205
+转移支付	zhuan yi zhi fu	1000000
 转移指令	zhuan yi zhi ling	840
 转移注意	zhuan yi zhu yi	575
 转一转	zhuan yi zhuan	3785
@@ -369423,8 +369603,8 @@ UP主	UP zhu	1000000000
 转折关系	zhuan zhe guan xi	1225
 转折期	zhuan zhe qi	1860
 转折性	zhuan zhe xing	1185
-转诊	zhuan zhen	14080
-转正	zhuan zheng	46825
+转诊	zhuan zhen	50000
+转正	zhuan zheng	50000
 专政	zhuan zheng	15920
 专征	zhuan zheng	360
 转正申请	zhuan zheng shen qing	4570
@@ -369603,7 +369783,7 @@ UP主	UP zhu	1000000000
 装货港	zhuang huo gang	3650
 装机	zhuang ji	62575
 撞机	zhuang ji	2150
-桩基	zhuang ji	883
+桩基	zhuang ji	50000
 装机必备	zhuang ji bi bei	1545
 撞击处	zhuang ji chu	6860
 桩基础	zhuang ji chu	3820
@@ -369614,7 +369794,7 @@ UP主	UP zhu	1000000000
 撞击力	zhuang ji li	1785
 装机量	zhuang ji liang	1485
 撞击器	zhuang ji qi	535
-装机容量	zhuang ji rong liang	25435
+装机容量	zhuang ji rong liang	1000000
 撞击声	zhuang ji sheng	4910
 庄家	zhuang jia	61385
 装甲	zhuang jia	57635
@@ -369863,7 +370043,7 @@ UP主	UP zhu	1000000000
 装箱	zhuang xiang	5555
 装相	zhuang xiang	1695
 装箱拆箱	zhuang xiang chai xiang	326
-装箱单	zhuang xiang dan	9315
+装箱单	zhuang xiang dan	1000000
 装箱数	zhuang xiang shu	1215
 装箱问题	zhuang xiang wen ti	298
 装笑	zhuang xiao	530
@@ -370249,7 +370429,7 @@ UP主	UP zhu	1000000000
 准备活动	zhun bei huo dong	7340
 准备计划	zhun bei ji hua	815
 准备阶段	zhun bei jie duan	15730
-准备金	zhun bei jin	30955
+准备金	zhun bei jin	1000000
 准备就绪	zhun bei jiu xu	13445
 准备开始	zhun bei kai shi	4695
 准备买	zhun bei mai	5425
@@ -370745,11 +370925,11 @@ UP主	UP zhu	1000000000
 资产额	zi chan e	1765
 资产法	zi chan fa	560
 资产负债	zi chan fu zhai	23545
-资产负债表	zi chan fu zhai biao	78937
+资产负债表	zi chan fu zhai biao	1000000
 资产负债表日后非调整事项	zi chan fu zhai biao ri hou fei tiao zheng shi xiang	375
 资产负债率	zi chan fu zhai lv	23530
 资产公司	zi chan gong si	1990
-资产管理	zi chan guan li	54645
+资产管理	zi chan guan li	1000000
 资产管理公司	zi chan guan li gong si	28850
 资产规模	zi chan gui mo	12695
 资产化	zi chan hua	995
@@ -370766,7 +370946,7 @@ UP主	UP zhu	1000000000
 资产经营	zi chan jing ying	12570
 资产净值	zi chan jing zhi	9030
 子产品	zi chan pin	1220
-资产评估	zi chan ping gu	100375
+资产评估	zi chan ping gu	1000000
 资产清查	zi chan qing cha	7785
 资产清理	zi chan qing li	810
 资产使用权	zi chan shi yong quan	1185
@@ -370774,7 +370954,7 @@ UP主	UP zhu	1000000000
 资产投资	zi chan tou zi	4130
 资产增值	zi chan zeng zhi	3935
 资产者	zi chan zhe	2100
-资产证券化	zi chan zheng quan hua	11955
+资产证券化	zi chan zheng quan hua	1000000
 资产质量	zi chan zhi liang	11575
 资产周转率	zi chan zhou zhuan lv	2115
 自产自销	zi chan zi xiao	6980
@@ -372846,7 +373026,7 @@ UP主	UP zhu	1000000000
 总版主	zong ban zhu	138635
 总斑竹	zong ban zhu	985
 总榜	zong bang	1111
-总包	zong bao	3333
+总包	zong bao	50000
 总保持	zong bao chi	1265
 总保险金额	zong bao xian jin e	980
 棕绷	zong beng	200
@@ -373516,7 +373696,7 @@ UP主	UP zhu	1000000000
 总体评价	zong ti ping jia	13205
 总体平均	zong ti ping jun	975
 总体上	zong ti shang	67870
-总体设计	zong ti she ji	15560
+总体设计	zong ti she ji	1000000
 总体市场	zong ti shi chang	3310
 总体水平	zong ti shui ping	17440
 总体性	zong ti xing	3605
@@ -373619,7 +373799,7 @@ UP主	UP zhu	1000000000
 总要有	zong yao you	201
 总也	zong ye	18645
 粽叶	zong ye	805
-综艺	zong yi	46045
+综艺	zong yi	50000
 总以	zong yi	3333
 宗义	zong yi	2595
 纵意	zong yi	600
@@ -373666,7 +373846,7 @@ UP主	UP zhu	1000000000
 总站	zong zhan	78850
 总占地	zong zhan di	19905
 总战略	zong zhan lve	735
-总账	zong zhang	9335
+总账	zong zhang	50000
 总章	zong zhang	1545
 总章程	zong zhang cheng	2280
 总账会计	zong zhang kuai ji	295
@@ -373715,7 +373895,7 @@ UP主	UP zhu	1000000000
 总主任	zong zhu ren	215
 总主题	zong zhu ti	2620
 总主席	zong zhu xi	470
-总装	zong zhuang	12900
+总装	zong zhuang	50000
 总装备部	zong zhuang bei bu	5525
 总装厂	zong zhuang chang	920
 总状花序	zong zhuang hua xu	1650
@@ -374483,7 +374663,7 @@ UP主	UP zhu	1000000000
 组图	zu tu	96635
 组图标	zu tu biao	240
 组团	zu tuan	101155
-组团社	zu tuan she	15075
+组团社	zu tuan she	1000000
 组外	zu wai	1180
 族外	zu wai	1090
 足外侧	zu wai ce	234
@@ -374583,7 +374763,7 @@ UP主	UP zhu	1000000000
 组织纪律	zu zhi ji lv	12375
 组织纪律性	zu zhi ji lv xing	4245
 组织技术	zu zhi ji shu	6275
-组织架构	zu zhi jia gou	1460
+组织架构	zu zhi jia gou	1000000
 组织建设	zu zhi jian she	55835
 组织奖	zu zhi jiang	21210
 组织结构	zu zhi jie gou	82660
@@ -374691,7 +374871,7 @@ UP主	UP zhu	1000000000
 钻进来	zuan jin lai	1440
 钻进了	zuan jin le	13600
 钻进去	zuan jin qu	8365
-钻井	zuan jing	20945
+钻井	zuan jing	50000
 钻井船	zuan jing chuan	9999
 钻井队	zuan jing dui	1670
 钻井机	zuan jing ji	215
@@ -390125,7 +390305,7 @@ UP主	UP zhu	1000000000
 一网络	yi wang luo	100
 一网统管	yi wang tong guan	100
 一网通一次办	yi wang tong yi ci ban	100
-一网通办	yi wang tong ban	100
+一网通办	yi wang tong ban	1000000
 一罩难求	yi zhao nan qiu	100
 一美人	yi mei ren	100
 一美分	yi mei fen	100
@@ -390462,7 +390642,7 @@ UP主	UP zhu	1000000000
 一致性差	yi zhi xing cha	100
 一致性检查	yi zhi xing jian cha	100
 一致性要求	yi zhi xing yao qiu	100
-一致性评价	yi zhi xing ping jia	100
+一致性评价	yi zhi xing ping jia	1000000
 一致性问题	yi zhi xing wen ti	100
 一致性预期	yi zhi xing yu qi	100
 一致性高	yi zhi xing gao	100
@@ -404771,7 +404951,7 @@ UP主	UP zhu	1000000000
 上网游戏	shang wang you xi	100
 上网玩游戏	shang wang wan you xi	100
 上网环境	shang wang huan jing	100
-上网电价	shang wang dian jia	100
+上网电价	shang wang dian jia	1000000
 上网电脑	shang wang dian nao	100
 上网电量	shang wang dian liang	100
 上网痕迹	shang wang hen ji	100
@@ -425629,7 +425809,7 @@ UP主	UP zhu	1000000000
 专项保障	zhuan xiang bao zhang	100
 专项信息	zhuan xiang xin xi	100
 专项信贷	zhuan xiang xin dai	100
-专项债	zhuan xiang zhai	100
+专项债	zhuan xiang zhai	1000000
 专项债券	zhuan xiang zhai quan	100
 专项债券项目	zhuan xiang zhai quan xiang mu	100
 专项债务	zhuan xiang zhai wu	100
@@ -434622,7 +434802,7 @@ UP主	UP zhu	1000000000
 两碗汤	liang wan tang	100
 两碗米饭	liang wan mi fan	100
 两碗面	liang wan mian	100
-两票制	liang piao zhi	100
+两票制	liang piao zhi	1000000
 两种不同	liang zhong bu tong	100
 两种不同的生活	liang zhong bu tong de sheng huo	100
 两种不同的风格	liang zhong bu tong de feng ge	100
@@ -447544,7 +447724,7 @@ UP主	UP zhu	1000000000
 临床分析	lin chuang fen xi	100
 临床分类	lin chuang fen lei	100
 临床判断	lin chuang pan duan	100
-临床前	lin chuang qian	100
+临床前	lin chuang qian	1000000
 临床前期	lin chuang qian qi	100
 临床前研究	lin chuang qian yan jiu	100
 临床前试验	lin chuang qian shi yan	100
@@ -448887,7 +449067,7 @@ UP主	UP zhu	1000000000
 主体突出	zhu ti tu chu	100
 主体类型	zhu ti lei xing	100
 主体精神	zhu ti jing shen	100
-主体结构	zhu ti jie gou	100
+主体结构	zhu ti jie gou	1000000
 主体结构完工	zhu ti jie gou wan gong	100
 主体结构封顶	zhu ti jie gou feng ding	100
 主体结构工程	zhu ti jie gou gong cheng	100
@@ -454613,7 +454793,7 @@ UP主	UP zhu	1000000000
 乡村幼儿园	xiang cun you er yuan	100
 乡村建筑	xiang cun jian zhu	100
 乡村扶贫	xiang cun fu pin	100
-乡村振兴	xiang cun zhen xing	100
+乡村振兴	xiang cun zhen xing	1000000
 乡村振兴中	xiang cun zhen xing zhong	100
 乡村振兴之路	xiang cun zhen xing zhi lu	100
 乡村振兴产业	xiang cun zhen xing chan ye	100
@@ -457465,7 +457645,7 @@ UP主	UP zhu	1000000000
 事件结果	shi jian jie guo	100
 事件背后	shi jian bei hou	100
 事件背景	shi jian bei jing	100
-事件营销	shi jian ying xiao	100
+事件营销	shi jian ying xiao	1000000
 事件被曝光	shi jian bei bao guang	100
 事件被曝光后	shi jian bei bao guang hou	100
 事件视界	shi jian shi jie	100
@@ -461896,7 +462076,7 @@ UP主	UP zhu	1000000000
 云博国际	yun bo guo ji	100
 云博士	yun bo shi	100
 云厂商	yun chang shang	100
-云原生	yun yuan sheng	100
+云原生	yun yuan sheng	1000000
 云原生安全	yun yuan sheng an quan	100
 云原生应用	yun yuan sheng ying yong	100
 云原生技术	yun yuan sheng ji shu	100
@@ -466465,7 +466645,7 @@ UP主	UP zhu	1000000000
 交付期	jiao fu qi	100
 交付期限	jiao fu qi xian	100
 交付条件	jiao fu tiao jian	100
-交付标准	jiao fu biao zhun	100
+交付标准	jiao fu biao zhun	1000000
 交付汽车	jiao fu qi che	100
 交付流程	jiao fu liu cheng	100
 交付物	jiao fu wu	100
@@ -472779,7 +472959,7 @@ UP主	UP zhu	1000000000
 人人贷	ren ren dai	100
 人人赞	ren ren zan	100
 人人超人	ren ren chao ren	100
-人人车	ren ren che	100
+人人车	ren ren che	1000000000
 人人追捧	ren ren zhui peng	100
 人人通	ren ren tong	100
 人人遵守	ren ren zun shou	100
@@ -475063,7 +475243,7 @@ UP主	UP zhu	1000000000
 人才的选拔	ren cai de xuan ba	100
 人才的问题	ren cai de wen ti	100
 人才的需求	ren cai de xu qiu	100
-人才盘点	ren cai pan dian	100
+人才盘点	ren cai pan dian	1000000
 人才短板	ren cai duan ban	100
 人才短缺	ren cai duan que	100
 人才短缺问题	ren cai duan que wen ti	100
@@ -481489,7 +481669,7 @@ UP主	UP zhu	1000000000
 仓皇逃走	cang huang tao zou	100
 仓皇逃跑	cang huang tao pao	100
 仓科加奈	cang ke jia nai	100
-仓配一体	cang pei yi ti	100
+仓配一体	cang pei yi ti	1000000
 仓配一体化	cang pei yi ti hua	100
 仓顶除尘器	cang ding chu chen qi	100
 仓颉庙	cang jie miao	100
@@ -483239,7 +483419,7 @@ UP主	UP zhu	1000000000
 代购药品	dai gou yao pin	100
 代购费	dai gou fei	100
 代跑腿	dai pao tui	100
-代运营	dai yun ying	100
+代运营	dai yun ying	1000000
 代运营公司	dai yun ying gong si	100
 代运营商	dai yun ying shang	100
 代运营服务	dai yun ying fu wu	100
@@ -489744,7 +489924,7 @@ UP主	UP zhu	1000000000
 休闲阳台	xiu xian yang tai	100
 休闲随性	xiu xian sui xing	100
 休闲随意	xiu xian sui yi	100
-休闲零食	xiu xian ling shi	100
+休闲零食	xiu xian ling shi	1000000
 休闲零食品牌	xiu xian ling shi pin pai	100
 休闲零食小吃	xiu xian ling shi xiao chi	100
 休闲需求	xiu xian xu qiu	100
@@ -499372,11 +499552,11 @@ UP主	UP zhu	1000000000
 作业情况	zuo ye qing kuang	100
 作业成本	zuo ye cheng ben	100
 作业成本法	zuo ye cheng ben fa	100
-作业批改	zuo ye pi gai	100
+作业批改	zuo ye pi gai	1000000
 作业技术	zuo ye ji shu	100
 作业拖拉	zuo ye tuo la	100
 作业指导	zuo ye zhi dao	100
-作业指导书	zuo ye zhi dao shu	100
+作业指导书	zuo ye zhi dao shu	1000000
 作业操作	zuo ye cao zuo	100
 作业效果	zuo ye xiao guo	100
 作业数据	zuo ye shu ju	100
@@ -506977,7 +507157,7 @@ UP主	UP zhu	1000000000
 供应商的管理	gong ying shang de guan li	100
 供应商的选择	gong ying shang de xuan ze	100
 供应商相关	gong ying shang xiang guan	100
-供应商管理	gong ying shang guan li	100
+供应商管理	gong ying shang guan li	1000000
 供应商网络	gong ying shang wang luo	100
 供应商要求	gong ying shang yao qiu	100
 供应商评价	gong ying shang ping jia	100
@@ -507175,7 +507355,7 @@ UP主	UP zhu	1000000000
 供应链运营	gong ying lian yun ying	100
 供应链配套	gong ying lian pei tao	100
 供应链采购	gong ying lian cai gou	100
-供应链金融	gong ying lian jin rong	100
+供应链金融	gong ying lian jin rong	1000000
 供应链金融业务	gong ying lian jin rong ye wu	100
 供应链金融产品	gong ying lian jin rong chan pin	100
 供应链金融创新	gong ying lian jin rong chuang xin	100
@@ -508728,7 +508908,7 @@ UP主	UP zhu	1000000000
 便利的条件	bian li de tiao jian	100
 便利的生活	bian li de sheng huo	100
 便利群众	bian li qun zhong	100
-便利蜂	bian li feng	100
+便利蜂	bian li feng	1000000000
 便利贴女孩	bian li tie nv hai	100
 便利超市	bian li chao shi	100
 便利连锁	bian li lian suo	100
@@ -510659,7 +510839,7 @@ UP主	UP zhu	1000000000
 保密费	bao mi fei	100
 保密资料	bao mi zi liao	100
 保密资格	bao mi zi ge	100
-保密资质	bao mi zi zhi	100
+保密资质	bao mi zi zhi	1000000
 保密部门	bao mi bu men	100
 保密配方	bao mi pei fang	100
 保密问题	bao mi wen ti	100
@@ -514011,7 +514191,7 @@ UP主	UP zhu	1000000000
 信用修复机制	xin yong xiu fu ji zhi	100
 信用借款	xin yong jie kuan	100
 信用借贷	xin yong jie dai	100
-信用债	xin yong zhai	100
+信用债	xin yong zhai	1000000
 信用债券	xin yong zhai quan	100
 信用债市场	xin yong zhai shi chang	100
 信用债投资	xin yong zhai tou zi	100
@@ -514029,7 +514209,7 @@ UP主	UP zhu	1000000000
 信用分数	xin yong fen shu	100
 信用分级分类监管	xin yong fen ji fen lei jian guan	100
 信用创造	xin yong chuang zao	100
-信用利差	xin yong li cha	100
+信用利差	xin yong li cha	1000000
 信用办	xin yong ban	100
 信用动态	xin yong dong tai	100
 信用卡不激活	xin yong ka bu ji huo	100
@@ -526140,7 +526320,7 @@ UP主	UP zhu	1000000000
 光伏板块	guang fu ban kuai	100
 光伏概念	guang fu gai nian	100
 光伏概念股	guang fu gai nian gu	100
-光伏玻璃	guang fu bo li	100
+光伏玻璃	guang fu bo li	1000000
 光伏电	guang fu dian	100
 光伏电力	guang fu dian li	100
 光伏电板	guang fu dian ban	100
@@ -531528,7 +531708,7 @@ UP主	UP zhu	1000000000
 全域提升	quan yu ti sheng	100
 全域数据	quan yu shu ju	100
 全域整治	quan yu zheng zhi	100
-全域旅游	quan yu lv you	100
+全域旅游	quan yu lv you	1000000
 全域旅游产业	quan yu lv you chan ye	100
 全域旅游创建	quan yu lv you chuang jian	100
 全域旅游发展	quan yu lv you fa zhan	100
@@ -538136,7 +538316,7 @@ UP主	UP zhu	1000000000
 公募债券	gong mu zhai quan	100
 公募化改造	gong mu hua gai zao	100
 公募和私募	gong mu he si mu	100
-公募基金	gong mu ji jin	100
+公募基金	gong mu ji jin	1000000
 公募基金产品	gong mu ji jin chan pin	100
 公募基金会	gong mu ji jin hui	100
 公募基金公司	gong mu ji jin gong si	100
@@ -539460,7 +539640,7 @@ UP主	UP zhu	1000000000
 公园面积	gong yuan mian ji	100
 公园项目	gong yuan xiang mu	100
 公园首府	gong yuan shou fu	100
-公域流量	gong yu liu liang	100
+公域流量	gong yu liu liang	1000000
 公墓价格	gong mu jia ge	100
 公墓区	gong mu qu	100
 公墓建设	gong mu jian she	100
@@ -539912,7 +540092,7 @@ UP主	UP zhu	1000000000
 公开属性	gong kai shu xing	100
 公开工作	gong kai gong zuo	100
 公开市场业务	gong kai shi chang ye wu	100
-公开市场操作	gong kai shi chang cao zuo	100
+公开市场操作	gong kai shi chang cao zuo	1000000
 公开市场逆回购	gong kai shi chang ni hui gou	100
 公开平台	gong kai ping tai	100
 公开年报	gong kai nian bao	100
@@ -545159,7 +545339,7 @@ UP主	UP zhu	1000000000
 关键词的选取	guan jian ci de xuan qu	100
 关键词的选择	guan jian ci de xuan ze	100
 关键词研究	guan jian ci yan jiu	100
-关键词竞价	guan jian ci jing jia	100
+关键词竞价	guan jian ci jing jia	1000000
 关键词策略	guan jian ci ce lve	100
 关键词组合	guan jian ci zu he	100
 关键词覆盖	guan jian ci fu gai	100
@@ -550382,7 +550562,7 @@ UP主	UP zhu	1000000000
 内容定制	nei rong ding zhi	100
 内容实	nei rong shi	100
 内容审查	nei rong shen cha	100
-内容审核	nei rong shen he	100
+内容审核	nei rong shen he	1000000
 内容导向	nei rong dao xiang	100
 内容导航	nei rong dao hang	100
 内容导读	nei rong dao du	100
@@ -550592,7 +550772,7 @@ UP主	UP zhu	1000000000
 内容节选	nei rong jie xuan	100
 内容范围	nei rong fan wei	100
 内容获取	nei rong huo qu	100
-内容营销	nei rong ying xiao	100
+内容营销	nei rong ying xiao	1000000
 内容融合	nei rong rong he	100
 内容衔接	nei rong xian jie	100
 内容补充	nei rong bu chong	100
@@ -559489,7 +559669,7 @@ UP主	UP zhu	1000000000
 冷链设施	leng lian she shi	100
 冷链货物	leng lian huo wu	100
 冷链车	leng lian che	100
-冷链运输	leng lian yun shu	100
+冷链运输	leng lian yun shu	1000000
 冷链运输车	leng lian yun shu che	100
 冷链运输车辆	leng lian yun shu che liang	100
 冷链配送	leng lian pei song	100
@@ -559818,7 +559998,7 @@ UP主	UP zhu	1000000000
 净居寺	jing ju si	100
 净峰镇	jing feng zhen	100
 净念相继	jing nian xiang ji	100
-净息差	jing xi cha	100
+净息差	jing xi cha	1000000
 净成本	jing cheng ben	100
 净投入	jing tou ru	100
 净投放	jing tou fang	100
@@ -567083,7 +567263,7 @@ UP主	UP zhu	1000000000
 分布式能源站	fen bu shi neng yuan zhan	100
 分布式能源项目	fen bu shi neng yuan xiang mu	100
 分布式节点	fen bu shi jie dian	100
-分布式训练	fen bu shi xun lian	100
+分布式训练	fen bu shi xun lian	1000000
 分布式记账	fen bu shi ji zhang	100
 分布式设计	fen bu shi she ji	100
 分布式资本	fen bu shi zi ben	100
@@ -567312,7 +567492,7 @@ UP主	UP zhu	1000000000
 分拣机器人	fen jian ji qi ren	100
 分拣线	fen jian xian	100
 分拣设备	fen jian she bei	100
-分拨中心	fen bo zhong xin	100
+分拨中心	fen bo zhong xin	1000000
 分指挥	fen zhi hui	100
 分指挥部	fen zhi hui bu	100
 分接箱	fen jie xiang	100
@@ -567908,7 +568088,7 @@ UP主	UP zhu	1000000000
 分秒之间	fen miao zhi jian	100
 分秒递减	fen miao di jian	100
 分税制改革	fen shui zhi gai ge	100
-分立器件	fen li qi jian	100
+分立器件	fen li qi jian	1000000
 分站冠军	fen zhan guan jun	100
 分站加盟	fen zhan jia meng	100
 分站导航	fen zhan dao hang	100
@@ -568105,7 +568285,7 @@ UP主	UP zhu	1000000000
 分红送股	fen hong song gu	100
 分红送转	fen hong song zhuan	100
 分红配股	fen hong pei gu	100
-分红险	fen hong xian	100
+分红险	fen hong xian	1000000
 分红预案	fen hong yu an	100
 分红高	fen hong gao	100
 分红龙	fen hong long	100
@@ -568132,7 +568312,7 @@ UP主	UP zhu	1000000000
 分级设备	fen ji she bei	100
 分级评价	fen ji ping jia	100
 分级评估	fen ji ping gu	100
-分级诊疗	fen ji zhen liao	100
+分级诊疗	fen ji zhen liao	1000000
 分级诊疗政策	fen ji zhen liao zheng ce	100
 分级读物	fen ji du wu	100
 分级负责	fen ji fu ze	100
@@ -574561,7 +574741,7 @@ UP主	UP zhu	1000000000
 利用寒假	li yong han jia	100
 利用寿命	li yong shou ming	100
 利用小时	li yong xiao shi	100
-利用小时数	li yong xiao shi shu	100
+利用小时数	li yong xiao shi shu	1000000
 利用工作	li yong gong zuo	100
 利用工作之余	li yong gong zuo zhi yu	100
 利用工作便利	li yong gong zuo bian li	100
@@ -580455,7 +580635,7 @@ UP主	UP zhu	1000000000
 前经纪公司	qian jing ji gong si	100
 前缘再续	qian yuan zai xu	100
 前置三摄	qian zhi san she	100
-前置仓	qian zhi cang	100
+前置仓	qian zhi cang	1000000
 前置作业	qian zhi zuo ye	100
 前置净水器	qian zhi jing shui qi	100
 前置前驱	qian zhi qian qu	100
@@ -595112,7 +595292,7 @@ UP主	UP zhu	1000000000
 医保经办	yi bao jing ban	100
 医保经办服务	yi bao jing ban fu wu	100
 医保经办机构	yi bao jing ban ji gou	100
-医保结算	yi bao jie suan	100
+医保结算	yi bao jie suan	1000000
 医保统筹	yi bao tong chou	100
 医保缴费	yi bao jiao fei	100
 医保网	yi bao wang	100
@@ -596374,7 +596554,7 @@ UP主	UP zhu	1000000000
 医者父母心	yi zhe fu mu xin	100
 医者的初心	yi zhe de chu xin	100
 医耗联动综合改革	yi hao lian dong zong he gai ge	100
-医联体	yi lian ti	100
+医联体	yi lian ti	1000000
 医联体内	yi lian ti nei	100
 医联体单位	yi lian ti dan wei	100
 医联体建设	yi lian ti jian she	100
@@ -640930,7 +641110,7 @@ UP主	UP zhu	1000000000
 合同订单	he tong ding dan	100
 合同订立	he tong ding li	100
 合同订立时	he tong ding li shi	100
-合同评审	he tong ping shen	100
+合同评审	he tong ping shen	1000000
 合同诈骗案	he tong zha pian an	100
 合同负债	he tong fu zhai	100
 合同资产	he tong zi chan	100
@@ -641826,7 +642006,7 @@ UP主	UP zhu	1000000000
 合规合法	he gui he fa	100
 合规培训	he gui pei xun	100
 合规备案	he gui bei an	100
-合规审查	he gui shen cha	100
+合规审查	he gui shen cha	1000000
 合规审计	he gui shen ji	100
 合规工作	he gui gong zuo	100
 合规平台	he gui ping tai	100
@@ -645336,7 +645516,7 @@ UP主	UP zhu	1000000000
 后撤步跳投	hou che bu tiao tou	100
 后收缩	hou shou suo	100
 后改造	hou gai zao	100
-后整理	hou zheng li	100
+后整理	hou zheng li	1000000
 后文中	hou wen zhong	100
 后新冠疫情	hou xin guan yi qing	100
 后方保障	hou fang bao zhang	100
@@ -652861,7 +653041,7 @@ UP主	UP zhu	1000000000
 和平的使者	he ping de shi zhe	100
 和平的日子	he ping de ri zi	100
 和平的生活	he ping de sheng huo	100
-和平精英	he ping jing ying	100
+和平精英	he ping jing ying	1000000000
 和平街道	he ping jie dao	100
 和平解放	he ping jie fang	100
 和平解放北平	he ping jie fang bei ping	100
@@ -677127,7 +677307,7 @@ UP主	UP zhu	1000000000
 在线播	zai xian bo	100
 在线教学	zai xian jiao xue	100
 在线教师	zai xian jiao shi	100
-在线教育	zai xian jiao yu	100
+在线教育	zai xian jiao yu	1000000
 在线教育平台	zai xian jiao yu ping tai	100
 在线数据库	zai xian shu ju ku	100
 在线新华字典	zai xian xin hua zi dian	100
@@ -678385,7 +678565,7 @@ UP主	UP zhu	1000000000
 坐龙椅	zuo long yi	100
 坑一把	keng yi ba	100
 坑不死人	keng bu si ren	100
-坑位费	keng wei fei	100
+坑位费	keng wei fei	1000000
 坑农害农	keng nong hai nong	100
 坑口价格	keng kou jia ge	100
 坑口站	keng kou zhan	100
@@ -679954,7 +680134,7 @@ UP主	UP zhu	1000000000
 型式检验报告	xing shi jian yan bao gao	100
 型式认可	xing shi ren ke	100
 型式认证	xing shi ren zheng	100
-型式试验	xing shi shi yan	100
+型式试验	xing shi shi yan	1000000
 型式试验报告	xing shi shi yan bao gao	100
 型性格	xing xing ge	100
 型战略	xing zhan lve	100
@@ -681168,7 +681348,7 @@ UP主	UP zhu	1000000000
 城市智能化	cheng shi zhi neng hua	100
 城市更宜居	cheng shi geng yi ju	100
 城市更文明	cheng shi geng wen ming	100
-城市更新	cheng shi geng xin	100
+城市更新	cheng shi geng xin	1000000
 城市更新业务	cheng shi geng xin ye wu	100
 城市更新单元	cheng shi geng xin dan yuan	100
 城市更新单元规划	cheng shi geng xin dan yuan gui hua	100
@@ -681677,7 +681857,7 @@ UP主	UP zhu	1000000000
 城开高速	cheng kai gao su	100
 城户纱织	cheng hu sha zhi	100
 城投企业	cheng tou qi ye	100
-城投债	cheng tou zhai	100
+城投债	cheng tou zhai	1000000
 城投公司	cheng tou gong si	100
 城投平台	cheng tou ping tai	100
 城投集团	cheng tou ji tuan	100
@@ -682750,7 +682930,7 @@ UP主	UP zhu	1000000000
 基因敲除	ji yin qiao chu	100
 基因构成	ji yin gou cheng	100
 基因检查	ji yin jian cha	100
-基因检测	ji yin jian ce	100
+基因检测	ji yin jian ce	1000000
 基因检测中心	ji yin jian ce zhong xin	100
 基因检测公司	ji yin jian ce gong si	100
 基因检测技术	ji yin jian ce ji shu	100
@@ -688297,7 +688477,7 @@ UP主	UP zhu	1000000000
 备案人	bei an ren	100
 备案人叫	bei an ren jiao	100
 备案人员	bei an ren yuan	100
-备案价	bei an jia	100
+备案价	bei an jia	1000000
 备案价格	bei an jia ge	100
 备案企业	bei an qi ye	100
 备案信息	bei an xin xi	100
@@ -688381,7 +688561,7 @@ UP主	UP zhu	1000000000
 备用口罩	bei yong kou zhao	100
 备用号	bei yong hao	100
 备用域名	bei yong yu ming	100
-备用容量	bei yong rong liang	100
+备用容量	bei yong rong liang	1000000
 备用方案	bei yong fang an	100
 备用服务	bei yong fu wu	100
 备用机组	bei yong ji zu	100
@@ -693493,7 +693673,7 @@ UP主	UP zhu	1000000000
 多处骨折	duo chu gu zhe	100
 多备些	duo bei xie	100
 多复习	duo fu xi	100
-多多买菜	duo duo mai cai	100
+多多买菜	duo duo mai cai	1000000000
 多多云手机	duo duo yun shou ji	100
 多多交流	duo duo jiao liu	100
 多多休息	duo duo xiu xi	100
@@ -708161,7 +708341,7 @@ UP主	UP zhu	1000000000
 天猫直播	tian mao zhi bo	100
 天猫积分	tian mao ji fen	100
 天猫等电商平台	tian mao deng dian shang ping tai	100
-天猫精灵	tian mao jing ling	100
+天猫精灵	tian mao jing ling	1000000000
 天猫精灵方糖	tian mao jing ling fang tang	100
 天猫精灵智能	tian mao jing ling zhi neng	100
 天猫精选	tian mao jing xuan	100
@@ -730832,7 +731012,7 @@ UP主	UP zhu	1000000000
 学历背景	xue li bei jing	100
 学历能力	xue li neng li	100
 学历要求	xue li yao qiu	100
-学历认证	xue li ren zheng	100
+学历认证	xue li ren zheng	1000000
 学历认证书	xue li ren zheng shu	100
 学历认证报告	xue li ren zheng bao gao	100
 学历证书原件	xue li zheng shu yuan jian	100
@@ -731210,7 +731390,7 @@ UP主	UP zhu	1000000000
 学术指导	xue shu zhi dao	100
 学术排名	xue shu pai ming	100
 学术探索	xue shu tan suo	100
-学术推广	xue shu tui guang	100
+学术推广	xue shu tui guang	1000000
 学术搜索	xue shu sou suo	100
 学术支持	xue shu zhi chi	100
 学术支撑	xue shu zhi cheng	100
@@ -732161,7 +732341,7 @@ UP主	UP zhu	1000000000
 学科合作	xue ke he zuo	100
 学科名师	xue ke ming shi	100
 学科团队	xue ke tuan dui	100
-学科培训	xue ke pei xun	100
+学科培训	xue ke pei xun	1000000
 学科基础	xue ke ji chu	100
 学科多	xue ke duo	100
 学科大类	xue ke da lei	100
@@ -735262,7 +735442,7 @@ UP主	UP zhu	1000000000
 安全平稳	an quan ping wen	100
 安全平稳有序	an quan ping wen you xu	100
 安全年	an quan nian	100
-安全库存	an quan ku cun	100
+安全库存	an quan ku cun	1000000
 安全应急响应中心	an quan ying ji xiang ying zhong xin	100
 安全应急演练	an quan ying ji yan lian	100
 安全应急预案	an quan ying ji yu an	100
@@ -741129,7 +741309,7 @@ UP主	UP zhu	1000000000
 定制客运	ding zhi ke yun	100
 定制家	ding zhi jia	100
 定制家具	ding zhi jia ju	100
-定制家居	ding zhi jia ju	100
+定制家居	ding zhi jia ju	1000000
 定制家装	ding zhi jia zhuang	100
 定制小程序	ding zhi xiao cheng xu	100
 定制尺寸	ding zhi chi cun	100
@@ -741192,7 +741372,7 @@ UP主	UP zhu	1000000000
 定制活动	ding zhi huo dong	100
 定制流程	ding zhi liu cheng	100
 定制消费	ding zhi xiao fei	100
-定制游	ding zhi you	100
+定制游	ding zhi you	1000000
 定制游戏	ding zhi you xi	100
 定制热线	ding zhi re xian	100
 定制照片	ding zhi zhao pian	100
@@ -745873,7 +746053,7 @@ UP主	UP zhu	1000000000
 宠物包	chong wu bao	100
 宠物医师	chong wu yi shi	100
 宠物医疗	chong wu yi liao	100
-宠物医院	chong wu yi yuan	100
+宠物医院	chong wu yi yuan	1000000
 宠物升级	chong wu sheng ji	100
 宠物友好	chong wu you hao	100
 宠物可	chong wu ke	100
@@ -746002,7 +746182,7 @@ UP主	UP zhu	1000000000
 宠物零食	chong wu ling shi	100
 宠物项圈	chong wu xiang quan	100
 宠物领养	chong wu ling yang	100
-宠物食品	chong wu shi pin	100
+宠物食品	chong wu shi pin	1000000
 宠物食品及用品	chong wu shi pin ji yong pin	100
 宠物食品生产线	chong wu shi pin sheng chan xian	100
 宠物食物	chong wu shi wu	100
@@ -746535,7 +746715,7 @@ UP主	UP zhu	1000000000
 客似云来	ke shi yun lai	100
 客体化	ke ti hua	100
 客制化的	ke zhi hua de	100
-客单价	ke dan jia	100
+客单价	ke dan jia	1000000
 客单价低	ke dan jia di	100
 客单价提升	ke dan jia ti sheng	100
 客单价高	ke dan jia gao	100
@@ -746873,7 +747053,7 @@ UP主	UP zhu	1000000000
 客户报告	ke hu bao gao	100
 客户抱怨	ke hu bao yuan	100
 客户拒绝	ke hu ju jue	100
-客户拜访	ke hu bai fang	100
+客户拜访	ke hu bai fang	1000000
 客户指定	ke hu zhi ding	100
 客户损失	ke hu sun shi	100
 客户接受	ke hu jie shou	100
@@ -749404,7 +749584,7 @@ UP主	UP zhu	1000000000
 家庭内	jia ting nei	100
 家庭内部	jia ting nei bu	100
 家庭内部矛盾	jia ting nei bu mao dun	100
-家庭农场	jia ting nong chang	100
+家庭农场	jia ting nong chang	1000000
 家庭农场主	jia ting nong chang zhu	100
 家庭农场负责人	jia ting nong chang fu ze ren	100
 家庭冲突	jia ting chong tu	100
@@ -750868,7 +751048,7 @@ UP主	UP zhu	1000000000
 容器云平台	rong qi yun ping tai	100
 容器制造	rong qi zhi zao	100
 容器包装	rong qi bao zhuang	100
-容器化	rong qi hua	100
+容器化	rong qi hua	1000000
 容器口	rong qi kou	100
 容器壁	rong qi bi	100
 容器存储	rong qi cun chu	100
@@ -753307,7 +753487,7 @@ UP主	UP zhu	1000000000
 对健康有益	dui jian kang you yi	100
 对先生	dui xian sheng	100
 对光反射	dui guang fan she	100
-对公业务	dui gong ye wu	100
+对公业务	dui gong ye wu	1000000
 对公存款	dui gong cun kuan	100
 对公客户	dui gong ke hu	100
 对公账号	dui gong zhang hao	100
@@ -760006,7 +760186,7 @@ UP主	UP zhu	1000000000
 小米概念	xiao mi gai nian	100
 小米武汉总部	xiao mi wu han zong bu	100
 小米汤	xiao mi tang	100
-小米汽车	xiao mi qi che	100
+小米汽车	xiao mi qi che	1000000000
 小米洗衣机	xiao mi xi yi ji	100
 小米浏览器	xiao mi liu lan qi	100
 小米游戏	xiao mi you xi	100
@@ -761172,7 +761352,7 @@ UP主	UP zhu	1000000000
 小贵子	xiao gui zi	100
 小贵宾	xiao gui bin	100
 小贷业务	xiao dai ye wu	100
-小贷公司	xiao dai gong si	100
+小贷公司	xiao dai gong si	1000000
 小贷牌照	xiao dai pai zhao	100
 小费文化	xiao fei wen hua	100
 小费高	xiao fei gao	100
@@ -773055,7 +773235,7 @@ UP主	UP zhu	1000000000
 工程量小	gong cheng liang xiao	100
 工程量巨大	gong cheng liang ju da	100
 工程量最大	gong cheng liang zui da	100
-工程量清单	gong cheng liang qing dan	100
+工程量清单	gong cheng liang qing dan	1000000
 工程量清单计价	gong cheng liang qing dan ji jia	100
 工程量计算	gong cheng liang ji suan	100
 工程量计算规则	gong cheng liang ji suan gui ze	100
@@ -781454,7 +781634,7 @@ UP主	UP zhu	1000000000
 带酱油	dai jiang you	100
 带酸味	dai suan wei	100
 带量突破	dai liang tu po	100
-带量采购	dai liang cai gou	100
+带量采购	dai liang cai gou	1000000
 带量采购试点	dai liang cai gou shi dian	100
 带金毛	dai jin mao	100
 带金销售	dai jin xiao shou	100
@@ -791039,7 +791219,7 @@ UP主	UP zhu	1000000000
 库存变化	ku cun bian hua	100
 库存告急	ku cun gao ji	100
 库存周期	ku cun zhou qi	100
-库存周转	ku cun zhou zhuan	100
+库存周转	ku cun zhou zhuan	1000000
 库存周转天数	ku cun zhou zhuan tian shu	100
 库存品	ku cun pin	100
 库存回收	ku cun hui shou	100
@@ -807699,7 +807879,7 @@ UP主	UP zhu	1000000000
 录用条件	lu yong tiao jian	100
 录用标准	lu yong biao zhun	100
 录用计划	lu yong ji hua	100
-录用通知	lu yong tong zhi	100
+录用通知	lu yong tong zhi	1000000
 录用通知书	lu yong tong zhi shu	100
 录相机	lu xiang ji	100
 录综艺节目	lu zong yi jie mu	100
@@ -807854,7 +808034,7 @@ UP主	UP zhu	1000000000
 形式创新	xing shi chuang xin	100
 形式包括	xing shi bao kuo	100
 形式单一	xing shi dan yi	100
-形式发票	xing shi fa piao	100
+形式发票	xing shi fa piao	1000000
 形式变化	xing shi bian hua	100
 形式各异	xing shi ge yi	100
 形式呈现	xing shi cheng xian	100
@@ -809007,7 +809187,7 @@ UP主	UP zhu	1000000000
 影像旗舰	ying xiang qi jian	100
 影像服务	ying xiang fu wu	100
 影像档案	ying xiang dang an	100
-影像检查	ying xiang jian cha	100
+影像检查	ying xiang jian cha	1000000
 影像测量仪	ying xiang ce liang yi	100
 影像清晰	ying xiang qing xi	100
 影像画面	ying xiang hua mian	100
@@ -815958,7 +816138,7 @@ UP主	UP zhu	1000000000
 微生物感染	wei sheng wu gan ran	100
 微生物所	wei sheng wu suo	100
 微生物技术	wei sheng wu ji shu	100
-微生物指标	wei sheng wu zhi biao	100
+微生物指标	wei sheng wu zhi biao	1000000
 微生物控制	wei sheng wu kong zhi	100
 微生物数量	wei sheng wu shu liang	100
 微生物有机肥	wei sheng wu you ji fei	100
@@ -826619,7 +826799,7 @@ UP主	UP zhu	1000000000
 总装图	zong zhuang tu	100
 总装机容量	zong zhuang ji rong liang	100
 总装流水线	zong zhuang liu shui xian	100
-总装测试	zong zhuang ce shi	100
+总装测试	zong zhuang ce shi	1000000
 总装生产线	zong zhuang sheng chan xian	100
 总装车间	zong zhuang che jian	100
 总要向前	zong yao xiang qian	100
@@ -835838,7 +836018,7 @@ UP主	UP zhu	1000000000
 懂爱情	dong ai qing	100
 懂爱的人	dong ai de ren	100
 懂珍惜	dong zhen xi	100
-懂球帝	dong qiu di	100
+懂球帝	dong qiu di	1000000000
 懂球的	dong qiu de	100
 懂球直播	dong qiu zhi bo	100
 懂理财	dong li cai	100
@@ -842884,7 +843064,7 @@ UP主	UP zhu	1000000000
 战略同盟	zhan lve tong meng	100
 战略后方	zhan lve hou fang	100
 战略和战术	zhan lve he zhan shu	100
-战略咨询	zhan lve zi xun	100
+战略咨询	zhan lve zi xun	1000000
 战略咨询公司	zhan lve zi xun gong si	100
 战略咨询委员会	zhan lve zi xun wei yuan hui	100
 战略品牌	zhan lve pin pai	100
@@ -855467,7 +855647,7 @@ UP主	UP zhu	1000000000
 承运人责任	cheng yun ren ze ren	100
 承运企业	cheng yun qi ye	100
 承运单位	cheng yun dan wei	100
-承运商	cheng yun shang	100
+承运商	cheng yun shang	1000000
 承运车辆	cheng yun che liang	100
 承销业务	cheng xiao ye wu	100
 承销保荐	cheng xiao bao jian	100
@@ -862298,7 +862478,7 @@ UP主	UP zhu	1000000000
 报销机票	bao xiao ji piao	100
 报销标准	bao xiao biao zhun	100
 报销款	bao xiao kuan	100
-报销比例	bao xiao bi li	100
+报销比例	bao xiao bi li	1000000
 报销比例高	bao xiao bi li gao	100
 报销流程	bao xiao liu cheng	100
 报销的比例	bao xiao de bi li	100
@@ -862937,7 +863117,7 @@ UP主	UP zhu	1000000000
 抽水灌溉	chou shui guan gai	100
 抽水烟	chou shui yan	100
 抽水管	chou shui guan	100
-抽水蓄能	chou shui xu neng	100
+抽水蓄能	chou shui xu neng	1000000
 抽水蓄能电站	chou shui xu neng dian zhan	100
 抽水设备	chou shui she bei	100
 抽污水	chou wu shui	100
@@ -865451,7 +865631,7 @@ UP主	UP zhu	1000000000
 招投标阶段	zhao tou biao jie duan	100
 招投标项目	zhao tou biao xiang mu	100
 招投标领域	zhao tou biao ling yu	100
-招拍挂	zhao pai gua	100
+招拍挂	zhao pai gua	1000000
 招拍挂方式	zhao pai gua fang shi	100
 招招致命	zhao zhao zhi ming	100
 招揽业务	zhao lan ye wu	100
@@ -873850,7 +874030,7 @@ UP主	UP zhu	1000000000
 排污管网	pai wu guan wang	100
 排污管道	pai wu guan dao	100
 排污血	pai wu xue	100
-排污许可	pai wu xu ke	100
+排污许可	pai wu xu ke	1000000
 排污许可全覆盖	pai wu xu ke quan fu gai	100
 排污许可制	pai wu xu ke zhi	100
 排污许可管理	pai wu xu ke guan li	100
@@ -881171,7 +881351,7 @@ UP主	UP zhu	1000000000
 搜索或输入网址	sou suo huo shu ru wang zhi	100
 搜索指令	sou suo zhi ling	100
 搜索指数	sou suo zhi shu	100
-搜索排序	sou suo pai xu	100
+搜索排序	sou suo pai xu	1000000
 搜索推广	sou suo tui guang	100
 搜索搜索	sou suo sou suo	100
 搜索收录	sou suo shou lu	100
@@ -889987,7 +890167,7 @@ UP主	UP zhu	1000000000
 放空自己	fang kong zi ji	100
 放空身心	fang kong shen xin	100
 放空阀	fang kong fa	100
-放管服	fang guan fu	100
+放管服	fang guan fu	1000000
 放管服改革	fang guan fu gai ge	100
 放管服效	fang guan fu xiao	100
 放管结合	fang guan jie he	100
@@ -890271,7 +890451,7 @@ UP主	UP zhu	1000000000
 政务新区	zheng wu xin qu	100
 政务新媒体	zheng wu xin mei ti	100
 政务新闻	zheng wu xin wen	100
-政务服务	zheng wu fu wu	100
+政务服务	zheng wu fu wu	1000000
 政务服务中心	zheng wu fu wu zhong xin	100
 政务服务事项	zheng wu fu wu shi xiang	100
 政务服务事项清单	zheng wu fu wu shi xiang qing dan	100
@@ -896371,7 +896551,7 @@ UP主	UP zhu	1000000000
 数据专题	shu ju zhuan ti	100
 数据世界	shu ju shi jie	100
 数据中	shu ju zhong	100
-数据中台	shu ju zhong tai	100
+数据中台	shu ju zhong tai	1000000
 数据中台建设	shu ju zhong tai jian she	100
 数据中国	shu ju zhong guo	100
 数据中央	shu ju zhong yang	100
@@ -896815,7 +896995,7 @@ UP主	UP zhu	1000000000
 数据汇集	shu ju hui ji	100
 数据池	shu ju chi	100
 数据沉淀	shu ju chen dian	100
-数据治理	shu ju zhi li	100
+数据治理	shu ju zhi li	1000000
 数据泄密	shu ju xie mi	100
 数据泄露事件	shu ju xie lou shi jian	100
 数据泄露风险	shu ju xie lou feng xian	100
@@ -896834,7 +897014,7 @@ UP主	UP zhu	1000000000
 数据清晰	shu ju qing xi	100
 数据清除	shu ju qing chu	100
 数据港	shu ju gang	100
-数据湖	shu ju hu	100
+数据湖	shu ju hu	1000000
 数据源头	shu ju yuan tou	100
 数据滥用	shu ju lan yong	100
 数据漂亮	shu ju piao liang	100
@@ -910702,7 +910882,7 @@ UP主	UP zhu	1000000000
 施工规范	shi gong gui fan	100
 施工视频	shi gong shi pin	100
 施工记录	shi gong ji lu	100
-施工许可	shi gong xu ke	100
+施工许可	shi gong xu ke	1000000
 施工设备	shi gong she bei	100
 施工设计图	shi gong she ji tu	100
 施工证	shi gong zheng	100
@@ -927351,7 +927531,7 @@ UP主	UP zhu	1000000000
 普惠的	pu hui de	100
 普惠财富	pu hui cai fu	100
 普惠贷款	pu hui dai kuan	100
-普惠金融	pu hui jin rong	100
+普惠金融	pu hui jin rong	1000000
 普惠金融业务	pu hui jin rong ye wu	100
 普惠金融事业部	pu hui jin rong shi ye bu	100
 普惠金融产品	pu hui jin rong chan pin	100
@@ -929817,7 +929997,7 @@ UP主	UP zhu	1000000000
 智能可视化	zhi neng ke shi hua	100
 智能台灯	zhi neng tai deng	100
 智能合同	zhi neng he tong	100
-智能合约	zhi neng he yue	100
+智能合约	zhi neng he yue	1000000
 智能合约平台	zhi neng he yue ping tai	100
 智能合约开发	zhi neng he yue kai fa	100
 智能合约技术	zhi neng he yue ji shu	100
@@ -929952,7 +930132,7 @@ UP主	UP zhu	1000000000
 智能床垫	zhi neng chuang dian	100
 智能应急	zhi neng ying ji	100
 智能座椅	zhi neng zuo yi	100
-智能座舱	zhi neng zuo cang	100
+智能座舱	zhi neng zuo cang	1000000
 智能座驾	zhi neng zuo jia	100
 智能康复	zhi neng kang fu	100
 智能建造	zhi neng jian zao	100
@@ -943992,7 +944172,7 @@ UP主	UP zhu	1000000000
 有机蔬果	you ji shu guo	100
 有机蔬菜	you ji shu cai	100
 有机衍生物	you ji yan sheng wu	100
-有机认证	you ji ren zheng	100
+有机认证	you ji ren zheng	1000000
 有机负荷	you ji fu he	100
 有机质含量	you ji zhi han liang	100
 有机过氧化物	you ji guo yang hua wu	100
@@ -948945,7 +949125,7 @@ UP主	UP zhu	1000000000
 末端装置	mo duan zhuang zhi	100
 末端设备	mo duan she bei	100
 末端试水装置	mo duan shi shui zhuang zhi	100
-末端配送	mo duan pei song	100
+末端配送	mo duan pei song	1000000
 末等奖	mo deng jiang	100
 末节关键时刻	mo jie guan jian shi ke	100
 末节崩盘	mo jie beng pan	100
@@ -957808,7 +957988,7 @@ UP主	UP zhu	1000000000
 来数一数	lai shu yi shu	100
 来数数	lai shu shu	100
 来敲门	lai qiao men	100
-来料检验	lai liao jian yan	100
+来料检验	lai liao jian yan	1000000
 来斯奥	lai si ao	100
 来新加坡	lai xin jia po	100
 来新区	lai xin qu	100
@@ -970746,7 +970926,7 @@ UP主	UP zhu	1000000000
 检验标志	jian yan biao zhi	100
 检验标志电子凭证	jian yan biao zhi dian zi ping zheng	100
 检验检查	jian yan jian cha	100
-检验检测	jian yan jian ce	100
+检验检测	jian yan jian ce	1000000
 检验检测中心	jian yan jian ce zhong xin	100
 检验检测技术	jian yan jian ce ji shu	100
 检验检测报告	jian yan jian ce bao gao	100
@@ -972226,7 +972406,7 @@ UP主	UP zhu	1000000000
 楼阁式塔	lou ge shi ta	100
 楼阁式建筑	lou ge shi jian zhu	100
 楼阁式砖塔	lou ge shi zhuan ta	100
-楼面价	lou mian jia	100
+楼面价	lou mian jia	1000000
 楼面板	lou mian ban	100
 楼面管理	lou mian guan li	100
 楼面经理	lou mian jing li	100
@@ -976890,7 +977070,7 @@ UP主	UP zhu	1000000000
 正木敬吾	zheng mu jing wu	100
 正本提单	zheng ben ti dan	100
 正极和负极	zheng ji he fu ji	100
-正极材料	zheng ji cai liao	100
+正极材料	zheng ji cai liao	1000000
 正极板	zheng ji ban	100
 正果镇	zheng guo zhen	100
 正核实	zheng he shi	100
@@ -985156,7 +985336,7 @@ UP主	UP zhu	1000000000
 毫米波段	hao mi bo duan	100
 毫米波芯片	hao mi bo xin pian	100
 毫米波通信	hao mi bo tong xin	100
-毫米波雷达	hao mi bo lei da	100
+毫米波雷达	hao mi bo lei da	1000000
 毫米波频段	hao mi bo pin duan	100
 毫米波频谱	hao mi bo pin pu	100
 毫米级	hao mi ji	100
@@ -994324,7 +994504,7 @@ UP主	UP zhu	1000000000
 汽车后	qi che hou	100
 汽车后备箱	qi che hou bei xiang	100
 汽车后备箱垫	qi che hou bei xiang dian	100
-汽车后市场	qi che hou shi chang	100
+汽车后市场	qi che hou shi chang	1000000
 汽车后市场服务	qi che hou shi chang fu wu	100
 汽车后座	qi che hou zuo	100
 汽车后服务	qi che hou fu wu	100
@@ -1001409,7 +1001589,7 @@ UP主	UP zhu	1000000000
 泡泡温泉	pao pao wen quan	100
 泡泡澡	pao pao zao	100
 泡泡灵仙	pao pao ling xian	100
-泡泡玛特	pao pao ma te	100
+泡泡玛特	pao pao ma te	1000000000
 泡泡球	pao pao qiu	100
 泡泡男孩	pao pao nan hai	100
 泡泡眼	pao pao yan	100
@@ -1002208,7 +1002388,7 @@ UP主	UP zhu	1000000000
 注册用户数	zhu ce yong hu shu	100
 注册用户数量	zhu ce yong hu shu liang	100
 注册用户量	zhu ce yong hu liang	100
-注册申报	zhu ce shen bao	100
+注册申报	zhu ce shen bao	1000000
 注册申请中	zhu ce shen qing zhong	100
 注册申请人	zhu ce shen qing ren	100
 注册申请文件	zhu ce shen qing wen jian	100
@@ -1009440,7 +1009620,7 @@ UP主	UP zhu	1000000000
 海上风力发电	hai shang feng li fa dian	100
 海上风暴	hai shang feng bao	100
 海上风机	hai shang feng ji	100
-海上风电	hai shang feng dian	100
+海上风电	hai shang feng dian	1000000
 海上风电发展	hai shang feng dian fa zhan	100
 海上风电场	hai shang feng dian chang	100
 海上风电市场	hai shang feng dian shi chang	100
@@ -1010032,7 +1010212,7 @@ UP主	UP zhu	1000000000
 海外人员	hai wai ren yuan	100
 海外人士	hai wai ren shi	100
 海外人才引进	hai wai ren cai yin jin	100
-海外仓	hai wai cang	100
+海外仓	hai wai cang	1000000
 海外仓储	hai wai cang chu	100
 海外仓库	hai wai cang ku	100
 海外仙山	hai wai xian shan	100
@@ -1017843,7 +1018023,7 @@ UP主	UP zhu	1000000000
 混合型肌肤	hun he xing ji fu	100
 混合型肤质	hun he xing fu zhi	100
 混合型血管瘤	hun he xing xue guan liu	100
-混合基金	hun he ji jin	100
+混合基金	hun he ji jin	1000000
 混合处理	hun he chu li	100
 混合多云	hun he duo yun	100
 混合头	hun he tou	100
@@ -1020442,7 +1020622,7 @@ UP主	UP zhu	1000000000
 渗水量	shen shui liang	100
 渗水问题	shen shui wen ti	100
 渗沥液	shen li ye	100
-渗滤液	shen lv ye	100
+渗滤液	shen lv ye	1000000
 渗滤液处理	shen lv ye chu li	100
 渗漏油	shen lou you	100
 渗漏点	shen lou dian	100
@@ -1042032,7 +1042212,7 @@ UP主	UP zhu	1000000000
 版本化	ban ben hua	100
 版本区别	ban ben qu bie	100
 版本历史	ban ben li shi	100
-版本发布	ban ben fa bu	100
+版本发布	ban ben fa bu	1000000
 版本变动	ban ben bian dong	100
 版本变更	ban ben bian geng	100
 版本名称	ban ben ming cheng	100
@@ -1059508,7 +1059688,7 @@ UP主	UP zhu	1000000000
 理想条件	li xiang tiao jian	100
 理想标准	li xiang biao zhun	100
 理想水平	li xiang shui ping	100
-理想汽车	li xiang qi che	100
+理想汽车	li xiang qi che	1000000000
 理想照耀中国	li xiang zhao yao zhong guo	100
 理想照进现实	li xiang zhao jin xian shi	100
 理想爱情	li xiang ai qing	100
@@ -1065750,7 +1065930,7 @@ UP主	UP zhu	1000000000
 生物等效性试验	sheng wu deng xiao xing shi yan	100
 生物类	sheng wu lei	100
 生物类似物	sheng wu lei si wu	100
-生物类似药	sheng wu lei si yao	100
+生物类似药	sheng wu lei si yao	1000000
 生物类黄酮	sheng wu lei huang tong	100
 生物素化	sheng wu su hua	100
 生物素标记	sheng wu su biao ji	100
@@ -1066512,7 +1066692,7 @@ UP主	UP zhu	1000000000
 用户标签	yong hu biao qian	100
 用户比例	yong hu bi li	100
 用户注册协议	yong hu zhu ce xie yi	100
-用户洞察	yong hu dong cha	100
+用户洞察	yong hu dong cha	1000000
 用户流失	yong hu liu shi	100
 用户流量	yong hu liu liang	100
 用户测试	yong hu ce shi	100
@@ -1069074,7 +1069254,7 @@ UP主	UP zhu	1000000000
 电助力	dian zhu li	100
 电势能	dian shi neng	100
 电化学仪器	dian hua xue yi qi	100
-电化学储能	dian hua xue chu neng	100
+电化学储能	dian hua xue chu neng	1000000
 电化学分析	dian hua xue fen xi	100
 电化学原理	dian hua xue yuan li	100
 电化学反应	dian hua xue fan ying	100
@@ -1071305,7 +1071485,7 @@ UP主	UP zhu	1000000000
 电池加	dian chi jia	100
 电池加热	dian chi jia re	100
 电池动力	dian chi dong li	100
-电池包	dian chi bao	100
+电池包	dian chi bao	1000000
 电池医生	dian chi yi sheng	100
 电池升级	dian chi sheng ji	100
 电池单体	dian chi dan ti	100
@@ -1071383,7 +1071563,7 @@ UP主	UP zhu	1000000000
 电池热失控	dian chi re shi kong	100
 电池热管理	dian chi re guan li	100
 电池爆炸	dian chi bao zha	100
-电池片	dian chi pian	100
+电池片	dian chi pian	1000000
 电池版	dian chi ban	100
 电池状态	dian chi zhuang tai	100
 电池生产	dian chi sheng chan	100
@@ -1079463,7 +1079643,7 @@ UP主	UP zhu	1000000000
 白化病患者	bai hua bing huan zhe	100
 白医生	bai yi sheng	100
 白十三	bai shi san	100
-白卡纸	bai ka zhi	100
+白卡纸	bai ka zhi	1000000
 白卫衣	bai wei yi	100
 白卷英雄	bai juan ying xiong	100
 白卿儿	bai qing er	100
@@ -1080960,7 +1081140,7 @@ UP主	UP zhu	1000000000
 白起大招	bai qi da zhao	100
 白起来	bai qi lai	100
 白起的星夜王子	bai qi de xing ye wang zi	100
-白车身	bai che shen	100
+白车身	bai che shen	1000000
 白转黑	bai zhuan hei	100
 白辛苦	bai xin ku	100
 白近斌	bai jin bin	100
@@ -1083520,7 +1083700,7 @@ UP主	UP zhu	1000000000
 皮肤科门诊	pi fu ke men zhen	100
 皮肤秘宝	pi fu mi bao	100
 皮肤稳定	pi fu wen ding	100
-皮肤管理	pi fu guan li	100
+皮肤管理	pi fu guan li	1000000
 皮肤管理师	pi fu guan li shi	100
 皮肤类	pi fu lei	100
 皮肤类型	pi fu lei xing	100
@@ -1084994,7 +1085174,7 @@ UP主	UP zhu	1000000000
 盒马火锅	he ma huo guo	100
 盒马菜市	he ma cai shi	100
 盒马里	he ma li	100
-盒马鲜生	he ma xian sheng	100
+盒马鲜生	he ma xian sheng	1000000000
 盒马鲜生超市	he ma xian sheng chao shi	100
 盔犀鸟	kui xi niao	100
 盔甲人	kui jia ren	100
@@ -1099740,7 +1099920,7 @@ UP主	UP zhu	1000000000
 石墨复合垫片	shi mo fu he dian pian	100
 石墨换热器	shi mo huan re qi	100
 石墨散热	shi mo san re	100
-石墨文档	shi mo wen dang	100
+石墨文档	shi mo wen dang	1000000000
 石墨新材料	shi mo xin cai liao	100
 石墨材料	shi mo cai liao	100
 石墨板	shi mo ban	100
@@ -1104041,7 +1104221,7 @@ UP主	UP zhu	1000000000
 碰撞时	peng zhuang shi	100
 碰撞标准	peng zhuang biao zhun	100
 碰撞检查	peng zhuang jian cha	100
-碰撞测试	peng zhuang ce shi	100
+碰撞测试	peng zhuang ce shi	1000000
 碰撞测试机构	peng zhuang ce shi ji gou	100
 碰撞测试结果	peng zhuang ce shi jie guo	100
 碰撞火花	peng zhuang huo hua	100
@@ -1104111,7 +1104291,7 @@ UP主	UP zhu	1000000000
 碳中和目标	tan zhong he mu biao	100
 碳九泄漏	tan jiu xie lou	100
 碳云智能	tan yun zhi neng	100
-碳交易	tan jiao yi	100
+碳交易	tan jiao yi	1000000
 碳交易市场	tan jiao yi shi chang	100
 碳元科技	tan yuan ke ji	100
 碳分子筛	tan fen zi shai	100
@@ -1104144,7 +1104324,7 @@ UP主	UP zhu	1000000000
 碳当量	tan dang liang	100
 碳性电池	tan xing dian chi	100
 碳捕获	tan bu huo	100
-碳排放	tan pai fang	100
+碳排放	tan pai fang	1000000
 碳排放交易	tan pai fang jiao yi	100
 碳排放权	tan pai fang quan	100
 碳排放权交易	tan pai fang quan jiao yi	100
@@ -1104227,8 +1104407,8 @@ UP主	UP zhu	1000000000
 碳负离子	tan fu li zi	100
 碳资产	tan zi chan	100
 碳资产管理	tan zi chan guan li	100
-碳足迹	tan zu ji	100
-碳配额	tan pei e	100
+碳足迹	tan zu ji	1000000
+碳配额	tan pei e	1000000
 碳酸二甲酯	tan suan er jia zhi	100
 碳酸化	tan suan hua	100
 碳酸根	tan suan gen	100
@@ -1108857,7 +1109037,7 @@ UP主	UP zhu	1000000000
 票据承兑	piao ju cheng dui	100
 票据支付	piao ju zhi fu	100
 票据权利	piao ju quan li	100
-票据池	piao ju chi	100
+票据池	piao ju chi	1000000
 票据理财	piao ju li cai	100
 票据管理	piao ju guan li	100
 票据纠纷	piao ju jiu fen	100
@@ -1110472,7 +1110652,7 @@ UP主	UP zhu	1000000000
 离岸服务外包	li an fu wu wai bao	100
 离岸流	li an liu	100
 离岸美元	li an mei yuan	100
-离岸账户	li an zhang hu	100
+离岸账户	li an zhang hu	1000000
 离岸贸易	li an mao yi	100
 离岸转手买卖	li an zhuan shou mai mai	100
 离岸边	li an bian	100
@@ -1110727,7 +1110907,7 @@ UP主	UP zhu	1000000000
 离线翻译	li xian fan yi	100
 离线观看	li xian guan kan	100
 离线视频	li xian shi pin	100
-离线计算	li xian ji suan	100
+离线计算	li xian ji suan	1000000
 离线语音	li xian yu yin	100
 离线阅读	li xian yue du	100
 离群值	li qun zhi	100
@@ -1111259,7 +1111439,7 @@ UP主	UP zhu	1000000000
 私域电商	si yu dian shang	100
 私域直播	si yu zhi bo	100
 私域营销	si yu ying xiao	100
-私域运营	si yu yun ying	100
+私域运营	si yu yun ying	1000000
 私塾先生	si shu xian sheng	100
 私塾学堂	si shu xue tang	100
 私塾教育	si shu jiao yu	100
@@ -1112074,7 +1112254,7 @@ UP主	UP zhu	1000000000
 种植温室	zhong zhi wen shi	100
 种植烟叶	zhong zhi yan ye	100
 种植烤烟	zhong zhi kao yan	100
-种植牙	zhong zhi ya	100
+种植牙	zhong zhi ya	1000000
 种植牙价格	zhong zhi ya jia ge	100
 种植牙修复	zhong zhi ya xiu fu	100
 种植牙手术	zhong zhi ya shou shu	100
@@ -1114079,7 +1114259,7 @@ UP主	UP zhu	1000000000
 科目二考场	ke mu er kao chang	100
 科目二考试	ke mu er kao shi	100
 科目代码	ke mu dai ma	100
-科目余额	ke mu yu e	100
+科目余额	ke mu yu e	1000000
 科目余额表	ke mu yu e biao	100
 科目内容	ke mu nei rong	100
 科目分类	ke mu fen lei	100
@@ -1122418,7 +1122598,7 @@ UP主	UP zhu	1000000000
 竞业协议	jing ye xie yi	100
 竞业禁止协议	jing ye jin zhi xie yi	100
 竞业达	jing ye da	100
-竞业限制	jing ye xian zhi	100
+竞业限制	jing ye xian zhi	1000000
 竞业限制义务	jing ye xian zhi yi wu	100
 竞业限制协议	jing ye xian zhi xie yi	100
 竞业限制条款	jing ye xian zhi tiao kuan	100
@@ -1125830,7 +1126010,7 @@ UP主	UP zhu	1000000000
 第三方权利	di san fang quan li	100
 第三方权威机构	di san fang quan wei ji gou	100
 第三方桌面	di san fang zhuo mian	100
-第三方检测	di san fang jian ce	100
+第三方检测	di san fang jian ce	1000000
 第三方检测公司	di san fang jian ce gong si	100
 第三方检测报告	di san fang jian ce bao gao	100
 第三方检测服务	di san fang jian ce fu wu	100
@@ -1134082,7 +1134262,7 @@ UP主	UP zhu	1000000000
 精益求精的细节	jing yi qiu jing de xi jie	100
 精益求精的追求	jing yi qiu jing de zhui qiu	100
 精益物流	jing yi wu liu	100
-精益生产	jing yi sheng chan	100
+精益生产	jing yi sheng chan	1000000
 精益生产咨询	jing yi sheng chan zi xun	100
 精益生产培训	jing yi sheng chan pei xun	100
 精益生产方式	jing yi sheng chan fang shi	100
@@ -1135051,7 +1135231,7 @@ UP主	UP zhu	1000000000
 精装小户型	jing zhuang xiao hu xing	100
 精装小高层	jing zhuang xiao gao ceng	100
 精装彩霸王	jing zhuang cai ba wang	100
-精装房	jing zhuang fang	100
+精装房	jing zhuang fang	1000000
 精装房改造	jing zhuang fang gai zao	100
 精装房源	jing zhuang fang yuan	100
 精装标准	jing zhuang biao zhun	100
@@ -1142104,7 +1142284,7 @@ UP主	UP zhu	1000000000
 线损管理	xian sun guan li	100
 线控制	xian kong zhi	100
 线控制动	xian kong zhi dong	100
-线控底盘	xian kong di pan	100
+线控底盘	xian kong di pan	1000000
 线控耳机	xian kong er ji	100
 线控转向	xian kong zhuan xiang	100
 线描画	xian miao hua	100
@@ -1143760,7 +1143940,7 @@ UP主	UP zhu	1000000000
 细胞死亡	xi bao si wang	100
 细胞氧化	xi bao yang hua	100
 细胞水平	xi bao shui ping	100
-细胞治疗	xi bao zhi liao	100
+细胞治疗	xi bao zhi liao	1000000
 细胞治疗产品	xi bao zhi liao chan pin	100
 细胞治疗技术	xi bao zhi liao ji shu	100
 细胞活力	xi bao huo li	100
@@ -1147910,7 +1148090,7 @@ UP主	UP zhu	1000000000
 结合项目	jie he xiang mu	100
 结合项目实际	jie he xiang mu shi ji	100
 结同心	jie tong xin	100
-结售汇	jie shou hui	100
+结售汇	jie shou hui	1000000
 结售汇业务	jie shou hui ye wu	100
 结售汇顺差	jie shou hui shun cha	100
 结善缘	jie shan yuan	100
@@ -1153730,7 +1153910,7 @@ UP主	UP zhu	1000000000
 绿色供应链管理	lv se gong ying lian guan li	100
 绿色便携	lv se bian xie	100
 绿色保险	lv se bao xian	100
-绿色信贷	lv se xin dai	100
+绿色信贷	lv se xin dai	1000000
 绿色债券	lv se zhai quan	100
 绿色债券市场	lv se zhai quan shi chang	100
 绿色健康	lv se jian kang	100
@@ -1154420,7 +1154600,7 @@ UP主	UP zhu	1000000000
 缓冲托辊	huan chong tuo gun	100
 缓冲时间	huan chong shi jian	100
 缓冲机构	huan chong ji gou	100
-缓冲材料	huan chong cai liao	100
+缓冲材料	huan chong cai liao	1000000
 缓冲条	huan chong tiao	100
 缓冲水箱	huan chong shui xiang	100
 缓冲的时间	huan chong de shi jian	100
@@ -1156913,7 +1157093,7 @@ UP主	UP zhu	1000000000
 网格化监管	wang ge hua jian guan	100
 网格化社会治理	wang ge hua she hui zhi li	100
 网格化管控	wang ge hua guan kong	100
-网格化管理	wang ge hua guan li	100
+网格化管理	wang ge hua guan li	1000000
 网格化管理机制	wang ge hua guan li ji zhi	100
 网格化防控	wang ge hua fang kong	100
 网格区域	wang ge qu yu	100
@@ -1167193,7 +1167373,7 @@ UP主	UP zhu	1000000000
 老旧小	lao jiu xiao	100
 老旧小区	lao jiu xiao qu	100
 老旧小区提升改造	lao jiu xiao qu ti sheng gai zao	100
-老旧小区改造	lao jiu xiao qu gai zao	100
+老旧小区改造	lao jiu xiao qu gai zao	1000000
 老旧小区改造工作	lao jiu xiao qu gai zao gong zuo	100
 老旧小区改造工程	lao jiu xiao qu gai zao gong cheng	100
 老旧小区改造提升	lao jiu xiao qu gai zao ti sheng	100
@@ -1170544,7 +1170724,7 @@ UP主	UP zhu	1000000000
 职业技能水平	zhi ye ji neng shui ping	100
 职业技能测试	zhi ye ji neng ce shi	100
 职业技能竞赛	zhi ye ji neng jing sai	100
-职业技能等级	zhi ye ji neng deng ji	100
+职业技能等级	zhi ye ji neng deng ji	1000000
 职业技能等级认定	zhi ye ji neng deng ji ren ding	100
 职业技能等级证书	zhi ye ji neng deng ji zheng shu	100
 职业技能考核	zhi ye ji neng kao he	100
@@ -1175620,7 +1175800,7 @@ UP主	UP zhu	1000000000
 育儿假	yu er jia	100
 育儿压力	yu er ya li	100
 育儿大师	yu er da shi	100
-育儿嫂	yu er sao	100
+育儿嫂	yu er sao	1000000
 育儿宝典	yu er bao dian	100
 育儿家庭	yu er jia ting	100
 育儿小知识	yu er xiao zhi shi	100
@@ -1176980,7 +1177160,7 @@ UP主	UP zhu	1000000000
 胖一点	pang yi dian	100
 胖三斤	pang san jin	100
 胖与瘦	pang yu shou	100
-胖东来	pang dong lai	100
+胖东来	pang dong lai	1000000000
 胖丫头	pang ya tou	100
 胖为美	pang wei mei	100
 胖乎乎的小手	pang hu hu de xiao shou	100
@@ -1182627,7 +1182807,7 @@ UP主	UP zhu	1000000000
 腾讯优图	teng xun you tu	100
 腾讯优图实验室	teng xun you tu shi yan shi	100
 腾讯会员	teng xun hui yuan	100
-腾讯会议	teng xun hui yi	100
+腾讯会议	teng xun hui yi	1000000000
 腾讯位置服务	teng xun wei zhi fu wu	100
 腾讯体育	teng xun ti yu	100
 腾讯体育会员	teng xun ti yu hui yuan	100
@@ -1187514,7 +1187694,7 @@ UP主	UP zhu	1000000000
 自贬身价	zi bian shen jia	100
 自购房	zi gou fang	100
 自贸办	zi mao ban	100
-自贸区	zi mao qu	100
+自贸区	zi mao qu	1000000
 自贸区企业	zi mao qu qi ye	100
 自贸区发展	zi mao qu fa zhan	100
 自贸区建设	zi mao qu jian she	100
@@ -1188666,7 +1188846,7 @@ UP主	UP zhu	1000000000
 舆情处置	yu qing chu zhi	100
 舆情大数据	yu qing da shu ju	100
 舆情工作	yu qing gong zuo	100
-舆情应对	yu qing ying dui	100
+舆情应对	yu qing ying dui	1000000
 舆情引导	yu qing yin dao	100
 舆情报告	yu qing bao gao	100
 舆情指数	yu qing zhi shu	100
@@ -1201596,7 +1201776,7 @@ UP主	UP zhu	1000000000
 营商局	ying shang ju	100
 营商情况	ying shang qing kuang	100
 营商服务	ying shang fu wu	100
-营商环境	ying shang huan jing	100
+营商环境	ying shang huan jing	1000000
 营商环境优化	ying shang huan jing you hua	100
 营商环境优化年	ying shang huan jing you hua nian	100
 营商环境好	ying shang huan jing hao	100
@@ -1207897,7 +1208077,7 @@ UP主	UP zhu	1000000000
 融资成本高	rong zi cheng ben gao	100
 融资手段	rong zi shou duan	100
 融资投资	rong zi tou zi	100
-融资担保	rong zi dan bao	100
+融资担保	rong zi dan bao	1000000
 融资担保业务	rong zi dan bao ye wu	100
 融资担保公司	rong zi dan bao gong si	100
 融资担保基金	rong zi dan bao ji jin	100
@@ -1210731,7 +1210911,7 @@ UP主	UP zhu	1000000000
 表哥表弟	biao ge biao di	100
 表壳材质	biao ke cai zhi	100
 表壳直径	biao ke zhi jing	100
-表外业务	biao wai ye wu	100
+表外业务	biao wai ye wu	1000000
 表外字	biao wai zi	100
 表外汉字	biao wai han zi	100
 表外理财	biao wai li cai	100
@@ -1212590,7 +1212770,7 @@ UP主	UP zhu	1000000000
 被动为主动	bei dong wei zhu dong	100
 被动伤害	bei dong shang hai	100
 被动保护	bei dong bao hu	100
-被动元件	bei dong yuan jian	100
+被动元件	bei dong yuan jian	1000000
 被动元器件	bei dong yuan qi jian	100
 被动减持	bei dong jian chi	100
 被动化	bei dong hua	100
@@ -1224200,7 +1224380,7 @@ UP主	UP zhu	1000000000
 订单信息	ding dan xin xi	100
 订单充足	ding dan chong zu	100
 订单内容	ding dan nei rong	100
-订单农业	ding dan nong ye	100
+订单农业	ding dan nong ye	1000000
 订单减少	ding dan jian shao	100
 订单分配	ding dan fen pei	100
 订单列表	ding dan lie biao	100
@@ -1227667,7 +1227847,7 @@ UP主	UP zhu	1000000000
 设备清洁	she bei qing jie	100
 设备清洗	she bei qing xi	100
 设备点	she bei dian	100
-设备点检	she bei dian jian	100
+设备点检	she bei dian jian	1000000
 设备物资	she bei wu zi	100
 设备特性	she bei te xing	100
 设备特点	she bei te dian	100
@@ -1230561,7 +1230741,7 @@ UP主	UP zhu	1000000000
 试种成功	shi zhong cheng gong	100
 试穿婚纱	shi chuan hun sha	100
 试穿衣服	shi chuan yi fu	100
-试算平衡	shi suan ping heng	100
+试算平衡	shi suan ping heng	1000000
 试算平衡表	shi suan ping heng biao	100
 试管专家	shi guan zhuan jia	100
 试管代孕	shi guan dai yun	100
@@ -1238083,7 +1238263,7 @@ UP主	UP zhu	1000000000
 负有领导责任	fu you ling dao ze ren	100
 负期望	fu qi wang	100
 负极性	fu ji xing	100
-负极材料	fu ji cai liao	100
+负极材料	fu ji cai liao	1000000
 负极板	fu ji ban	100
 负样本	fu yang ben	100
 负次要责任	fu ci yao ze ren	100
@@ -1238610,7 +1238790,7 @@ UP主	UP zhu	1000000000
 财务健康	cai wu jian kang	100
 财务公司	cai wu gong si	100
 财务公司代理	cai wu gong si dai li	100
-财务共享	cai wu gong xiang	100
+财务共享	cai wu gong xiang	1000000
 财务共享中心	cai wu gong xiang zhong xin	100
 财务共享服务	cai wu gong xiang fu wu	100
 财务共享服务中心	cai wu gong xiang fu wu zhong xin	100
@@ -1238897,7 +1239077,7 @@ UP主	UP zhu	1000000000
 财富积累	cai fu ji lei	100
 财富税	cai fu shui	100
 财富等级	cai fu deng ji	100
-财富管理	cai fu guan li	100
+财富管理	cai fu guan li	1000000
 财富管理业务	cai fu guan li ye wu	100
 财富管理中心	cai fu guan li zhong xin	100
 财富管理产品	cai fu guan li chan pin	100
@@ -1243119,7 +1243299,7 @@ UP主	UP zhu	1000000000
 费用投入	fei yong tou ru	100
 费用投放	fei yong tou fang	100
 费用报价	fei yong bao jia	100
-费用报销	fei yong bao xiao	100
+费用报销	fei yong bao xiao	1000000
 费用控制	fei yong kong zhi	100
 费用摊销	fei yong tan xiao	100
 费用支付	fei yong zhi fu	100
@@ -1244817,7 +1244997,7 @@ UP主	UP zhu	1000000000
 资质荣誉	zi zhi rong yu	100
 资质要求	zi zhi yao qiu	100
 资质认可	zi zhi ren ke	100
-资质认定	zi zhi ren ding	100
+资质认定	zi zhi ren ding	1000000
 资质认定证书	zi zhi ren ding zheng shu	100
 资质认证	zi zhi ren zheng	100
 资质许可	zi zhi xu ke	100
@@ -1245033,7 +1245213,7 @@ UP主	UP zhu	1000000000
 资金条件	zi jin tiao jian	100
 资金来源合法	zi jin lai yuan he fa	100
 资金来源渠道	zi jin lai yuan qu dao	100
-资金池	zi jin chi	100
+资金池	zi jin chi	1000000
 资金池业务	zi jin chi ye wu	100
 资金沉淀	zi jin chen dian	100
 资金注入	zi jin zhu ru	100
@@ -1249624,7 +1249804,7 @@ UP主	UP zhu	1000000000
 超低成本	chao di cheng ben	100
 超低手续费	chao di shou xu fei	100
 超低折扣	chao di zhe kou	100
-超低排放	chao di pai fang	100
+超低排放	chao di pai fang	1000000
 超低排放技术	chao di pai fang ji shu	100
 超低排放改造	chao di pai fang gai zao	100
 超低排放标准	chao di pai fang biao zhun	100
@@ -1253976,7 +1254156,7 @@ UP主	UP zhu	1000000000
 跟同龄人相比	gen tong ling ren xiang bi	100
 跟喜欢的人在一起	gen xi huan de ren zai yi qi	100
 跟团旅游	gen tuan lv you	100
-跟团游	gen tuan you	100
+跟团游	gen tuan you	1000000
 跟团走	gen tuan zou	100
 跟国际接轨	gen guo ji jie gui	100
 跟在他后面	gen zai ta hou mian	100
@@ -1254494,7 +1254674,7 @@ UP主	UP zhu	1000000000
 跨境监管合作	kua jing jian guan he zuo	100
 跨境直邮	kua jing zhi you	100
 跨境经济合作区	kua jing jing ji he zuo qu	100
-跨境结算	kua jing jie suan	100
+跨境结算	kua jing jie suan	1000000
 跨境网络	kua jing wang luo	100
 跨境网络赌博	kua jing wang luo du bo	100
 跨境网购	kua jing wang gou	100
@@ -1254669,7 +1254849,7 @@ UP主	UP zhu	1000000000
 跨界而来	kua jie er lai	100
 跨界联动	kua jie lian dong	100
 跨界联合	kua jie lian he	100
-跨界联名	kua jie lian ming	100
+跨界联名	kua jie lian ming	1000000
 跨界联手	kua jie lian shou	100
 跨界艺人	kua jie yi ren	100
 跨界艺术	kua jie yi shu	100
@@ -1258620,7 +1258800,7 @@ UP主	UP zhu	1000000000
 车裂之刑	che lie zhi xing	100
 车裂而死	che lie er si	100
 车见车爆胎	che jian che bao tai	100
-车规级	che gui ji	100
+车规级	che gui ji	1000000
 车规级芯片	che gui ji xin pian	100
 车视频	che shi pin	100
 车让人	che rang ren	100
@@ -1259768,7 +1259948,7 @@ UP主	UP zhu	1000000000
 转化平台	zhuan hua ping tai	100
 转化情况	zhuan hua qing kuang	100
 转化成交	zhuan hua cheng jiao	100
-转化成本	zhuan hua cheng ben	100
+转化成本	zhuan hua cheng ben	1000000
 转化成果	zhuan hua cheng guo	100
 转化成能量	zhuan hua cheng neng liang	100
 转化成脂肪	zhuan hua cheng zhi fang	100
@@ -1259780,7 +1259960,7 @@ UP主	UP zhu	1000000000
 转化机制	zhuan hua ji zhi	100
 转化次数	zhuan hua ci shu	100
 转化治疗	zhuan hua zhi liao	100
-转化漏斗	zhuan hua lou dou	100
+转化漏斗	zhuan hua lou dou	1000000
 转化炉	zhuan hua lu	100
 转化用户	zhuan hua yong hu	100
 转化目标	zhuan hua mu biao	100
@@ -1260531,7 +1260711,7 @@ UP主	UP zhu	1000000000
 转过身后	zhuan guo shen hou	100
 转过身子	zhuan guo shen zi	100
 转过身来	zhuan guo shen lai	100
-转运中心	zhuan yun zhong xin	100
+转运中心	zhuan yun zhong xin	1000000
 转运人员	zhuan yun ren yuan	100
 转运公司	zhuan yun gong si	100
 转运司	zhuan yun si	100
@@ -1263645,7 +1263825,7 @@ UP主	UP zhu	1000000000
 输送链	shu song lian	100
 输送链条	shu song lian tiao	100
 输送链板	shu song lian ban	100
-输配电价	shu pei dian jia	100
+输配电价	shu pei dian jia	1000000
 输配电价改革	shu pei dian jia gai ge	100
 输配电气	shu pei dian qi	100
 输配电线路	shu pei dian xian lu	100
@@ -1266320,7 +1266500,7 @@ UP主	UP zhu	1000000000
 过来问	guo lai wen	100
 过桥时	guo qiao shi	100
 过桥贷款	guo qiao dai kuan	100
-过桥资金	guo qiao zi jin	100
+过桥资金	guo qiao zi jin	1000000
 过检测	guo jian ce	100
 过武汉	guo wu han	100
 过段时间就会好	guo duan shi jian jiu hui hao	100
@@ -1266609,7 +1266789,7 @@ UP主	UP zhu	1000000000
 过程服务	guo cheng fu wu	100
 过程本身	guo cheng ben shen	100
 过程检测	guo cheng jian ce	100
-过程检验	guo cheng jian yan	100
+过程检验	guo cheng jian yan	1000000
 过程步骤	guo cheng bu zhou	100
 过程比较	guo cheng bi jiao	100
 过程比较复杂	guo cheng bi jiao fu za	100
@@ -1272334,7 +1272514,7 @@ UP主	UP zhu	1000000000
 进项抵扣	jin xiang di kou	100
 进项目	jin xiang mu	100
 进项票	jin xiang piao	100
-进项税	jin xiang shui	100
+进项税	jin xiang shui	1000000
 进项税抵扣	jin xiang shui di kou	100
 进项税转出	jin xiang shui zhuan chu	100
 进项税额抵扣	jin xiang shui e di kou	100
@@ -1272787,7 +1272967,7 @@ UP主	UP zhu	1000000000
 远程医疗会诊	yuan cheng yi liao hui zhen	100
 远程医疗平台	yuan cheng yi liao ping tai	100
 远程医疗服务	yuan cheng yi liao fu wu	100
-远程升级	yuan cheng sheng ji	100
+远程升级	yuan cheng sheng ji	1000000
 远程协作	yuan cheng xie zuo	100
 远程协同	yuan cheng xie tong	100
 远程协同办公	yuan cheng xie tong ban gong	100
@@ -1277897,14 +1278077,14 @@ UP主	UP zhu	1000000000
 逆向投资	ni xiang tou zi	100
 逆向操作	ni xiang cao zuo	100
 逆向流动	ni xiang liu dong	100
-逆向物流	ni xiang wu liu	100
+逆向物流	ni xiang wu liu	1000000
 逆向研发	ni xiang yan fa	100
 逆向设计	ni xiang she ji	100
 逆向车道	ni xiang che dao	100
 逆周期	ni zhou qi	100
 逆周期因子	ni zhou qi yin zi	100
 逆周期政策	ni zhou qi zheng ce	100
-逆回购	ni hui gou	100
+逆回购	ni hui gou	1000000
 逆回购到期	ni hui gou dao qi	100
 逆回购投放	ni hui gou tou fang	100
 逆回购操作	ni hui gou cao zuo	100
@@ -1280932,7 +1281112,7 @@ UP主	UP zhu	1000000000
 通道一	tong dao yi	100
 通道上轨	tong dao shang gui	100
 通道下轨	tong dao xia gui	100
-通道业务	tong dao ye wu	100
+通道业务	tong dao ye wu	1000000
 通道两侧	tong dao liang ce	100
 通道优势	tong dao you shi	100
 通道位置	tong dao wei zhi	100
@@ -1293330,7 +1293510,7 @@ UP主	UP zhu	1000000000
 金山急救箱	jin shan ji jiu xiang	100
 金山手机卫士	jin shan shou ji wei shi	100
 金山打字	jin shan da zi	100
-金山文档	jin shan wen dang	100
+金山文档	jin shan wen dang	1000000000
 金山新城	jin shan xin cheng	100
 金山杀毒	jin shan sha du	100
 金山杀毒软件	jin shan sha du ruan jian	100
@@ -1299770,7 +1299950,7 @@ UP主	UP zhu	1000000000
 销售流通	xiao shou liu tong	100
 销售渠道建设	xiao shou qu dao jian she	100
 销售游戏	xiao shou you xi	100
-销售漏斗	xiao shou lou dou	100
+销售漏斗	xiao shou lou dou	1000000
 销售火爆	xiao shou huo bao	100
 销售烟花爆竹	xiao shou yan hua bao zhu	100
 销售热潮	xiao shou re chao	100
@@ -1300052,7 +1300232,7 @@ UP主	UP zhu	1000000000
 销量高峰	xiao liang gao feng	100
 销量黑马	xiao liang hei ma	100
 销项发票	xiao xiang fa piao	100
-销项税	xiao xiang shui	100
+销项税	xiao xiang shui	1000000
 销魂啊	xiao hun a	100
 销魂淫叫	xiao hun yin jiao	100
 销魂美女	xiao hun mei nv	100
@@ -1318952,7 +1319132,7 @@ UP主	UP zhu	1000000000
 需求订单	xu qiu ding dan	100
 需求设计	xu qiu she ji	100
 需求评估	xu qiu ping gu	100
-需求评审	xu qiu ping shen	100
+需求评审	xu qiu ping shen	1000000
 需求购买	xu qiu gou mai	100
 需求走弱	xu qiu zou ruo	100
 需求超预期	xu qiu chao yu qi	100
@@ -1327112,7 +1327292,7 @@ UP主	UP zhu	1000000000
 靶向疗法	ba xiang liao fa	100
 靶向精准	ba xiang jing zhun	100
 靶向肿瘤	ba xiang zhong liu	100
-靶向药	ba xiang yao	100
+靶向药	ba xiang yao	1000000
 靶向药物治疗	ba xiang yao wu zhi liao	100
 靶器官损害	ba qi guan sun hai	100
 靶基因	ba ji yin	100
@@ -1330904,7 +1331084,7 @@ UP主	UP zhu	1000000000
 预制聚氨酯保温管	yu zhi ju an zhi bao wen guan	100
 预制胶	yu zhi jiao	100
 预制舱	yu zhi cang	100
-预制菜	yu zhi cai	100
+预制菜	yu zhi cai	1000000
 预制菜包	yu zhi cai bao	100
 预制装配	yu zhi zhuang pei	100
 预制装配式	yu zhi zhuang pei shi	100
@@ -1331117,7 +1331297,7 @@ UP主	UP zhu	1000000000
 预支工资	yu zhi gong zi	100
 预支未来	yu zhi wei lai	100
 预收款项	yu shou kuan xiang	100
-预收账款	yu shou zhang kuan	100
+预收账款	yu shou zhang kuan	1000000
 预收货款	yu shou huo kuan	100
 预料之中的	yu liao zhi zhong de	100
 预料之内	yu liao zhi nei	100
@@ -1334365,7 +1334545,7 @@ UP主	UP zhu	1000000000
 风控机制	feng kong ji zhi	100
 风控标准	feng kong biao zhun	100
 风控水平	feng kong shui ping	100
-风控策略	feng kong ce lve	100
+风控策略	feng kong ce lve	1000000
 风控管理	feng kong guan li	100
 风控能力	feng kong neng li	100
 风控要求	feng kong yao qiu	100
@@ -1338903,7 +1339083,7 @@ UP主	UP zhu	1000000000
 首款预告	shou kuan yu gao	100
 首款预告片	shou kuan yu gao pian	100
 首汽租车	shou qi zu che	100
-首汽约车	shou qi yue che	100
+首汽约车	shou qi yue che	1000000000
 首汽集团	shou qi ji tuan	100
 首版次	shou ban ci	100
 首环高速	shou huan gao su	100
@@ -1345800,7 +1345980,7 @@ UP主	UP zhu	1000000000
 高柴生	gao chai sheng	100
 高标仓	gao biao cang	100
 高标准严要求	gao biao zhun yan yao qiu	100
-高标准农田	gao biao zhun nong tian	100
+高标准农田	gao biao zhun nong tian	1000000
 高标准农田建设	gao biao zhun nong tian jian she	100
 高标准农田项目	gao biao zhun nong tian xiang mu	100
 高标准化	gao biao zhun hua	100

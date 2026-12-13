@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.aiime.keyboard.Diag
 import com.aiime.keyboard.data.Prefs
 
 /**
@@ -26,12 +27,33 @@ object KeyFeedback {
     private var vibrator: Vibrator? = null
     private var initialized = false
     private var lastSoundAt = 0L
+    private val rng = java.util.Random()
+
+    /**
+     * 没能立刻播出去、等解码完要补一声的那次按键。
+     * SoundPool.load 是异步的：进程刚起来时采样还没解码好，第一个按键会静音，
+     * 所以先把参数记下来，onLoadComplete 一响就补播。
+     */
+    private class Deferred(val styleId: String, val volume: Float, val rate: Float, val at: Long)
+
+    private var deferred: Deferred? = null
+    private val failed = mutableSetOf<String>()
+    private var readyLogged = false
+
+    /**
+     * 预加载：让输入法服务在键盘还没弹出来时就把采样丢进解码队列。
+     * 不预热的话第一次按键只负责触发 init，自己听不到声（onLoadComplete 还没回来）。
+     */
+    fun warmUp(context: Context) {
+        init(context)
+    }
 
     /** 声音满音量对应的音效资源自身幅度已经压过，这里只做 0..1 的线性刻度 */
     private fun init(context: Context) {
         if (initialized) return
         initialized = true
         val app = context.applicationContext
+        val startedAt = System.currentTimeMillis()
 
         runCatching {
             val pool = SoundPool.Builder()
@@ -45,10 +67,26 @@ object KeyFeedback {
                 .build()
             val idBySample = mutableMapOf<Int, String>()
             pool.setOnLoadCompleteListener { _, sampleId, status ->
-                if (status == 0) idBySample.remove(sampleId)?.let { loaded.add(it) }
+                val id = idBySample.remove(sampleId) ?: return@setOnLoadCompleteListener
+                if (status != 0) {
+                    failed.add(id)
+                    Diag.e("keysound load failed id=$id status=$status")
+                    return@setOnLoadCompleteListener
+                }
+                loaded.add(id)
+                if (!readyLogged && loaded.size + failed.size >= KeySounds.ALL.size) {
+                    readyLogged = true
+                    Diag.d("keysound ready ${loaded.size} in ${System.currentTimeMillis() - startedAt}ms")
+                }
+                replayDeferred(pool, id)
             }
             KeySounds.ALL.forEach { sound ->
                 val sampleId = pool.load(app, sound.rawRes, 1)
+                if (sampleId == 0) {
+                    // load 直接返回 0 表示这次没排上，onLoadComplete 也不会来
+                    failed.add(sound.id)
+                    return@forEach
+                }
                 samples[sound.id] = sampleId
                 idBySample[sampleId] = sound.id
             }
@@ -96,17 +134,41 @@ object KeyFeedback {
 
     private fun emit(context: Context, styleId: String) {
         init(context)
-        val id = KeySounds.find(styleId).id
-        if (!loaded.contains(id)) return
+        val sound = KeySounds.find(styleId)
+        val id = sound.id
+        if (failed.contains(id)) return
         val pool = soundPool ?: return
         val sample = samples[id] ?: return
-        val volume = Prefs.keySoundVolume / 100f
+        var volume = Prefs.keySoundVolume / 100f
         if (volume <= 0f) return
         // 拖设置里的滑条会连续回调，40ms 内不重复播，避免叠成一片噪音
         val now = System.currentTimeMillis()
         if (now - lastSoundAt < 40) return
         lastSoundAt = now
-        runCatching { pool.play(sample, volume, volume, 1, 0, 1f) }
+        // 打字机每个字锤的落点、力度都不一样，音高和音量都跟着抖一点，
+        // 否则同一个采样反复触发会露出「鼓机」味。其余音色保持原样。
+        var rate = 1f
+        if (id == KeySounds.TYPEWRITER) {
+            rate = 0.94f + rng.nextFloat() * 0.12f
+            volume *= 0.90f + rng.nextFloat() * 0.10f
+        }
+        if (!loaded.contains(id)) {
+            // 冷启动时采样还在解码：记下这一次，onLoadComplete 到了立刻补播，
+            // 否则「切到轻语后的第一个键没声、第二个才有」。
+            deferred = Deferred(id, volume, rate, now)
+            return
+        }
+        runCatching { pool.play(sample, volume, volume, 1, 0, rate) }
+    }
+
+    /** 采样解码完成：如果刚才正好有一次没播出去的按键，补上（太旧的不补，免得延迟错位）。 */
+    private fun replayDeferred(pool: SoundPool, id: String) {
+        val d = deferred ?: return
+        if (d.styleId != id) return
+        deferred = null
+        if (System.currentTimeMillis() - d.at > 500L) return
+        val sample = samples[id] ?: return
+        runCatching { pool.play(sample, d.volume, d.volume, 1, 0, d.rate) }
     }
 
     fun vibrate(context: Context) {

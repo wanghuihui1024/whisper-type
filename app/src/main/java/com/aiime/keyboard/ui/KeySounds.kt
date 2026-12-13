@@ -5,7 +5,8 @@ import com.aiime.keyboard.R
 
 /**
  * 按键音色目录。新增音色只需三步：
- *  1. 往 res/raw 丢一个短 WAV（建议 ≤40ms、单声道、16bit，峰值留 -6dB 余量）；
+ *  1. 往 res/raw 丢一个短 WAV（建议 ≤40ms、单声道、16bit，峰值留 -6dB 余量；
+ *     打字机这种靠余韵的音色可以到 200ms，播放时会自然叠在后面的键上）；
  *  2. 在 ALL 里加一项；
  *  3. 在 strings.xml 补 label / sub 两条文案。
  * SoundPool 启动时把 ALL 全部预加载，切换音色零延迟。

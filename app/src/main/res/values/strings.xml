@@ -89,7 +89,7 @@
     <string name="sound_silent_red">机械键盘 · 静音红轴</string>
     <string name="sound_silent_red_sub">带消音圈，轻而闷</string>
     <string name="sound_typewriter">复古打字机</string>
-    <string name="sound_typewriter_sub">金属杆敲击，带余韵</string>
+    <string name="sound_typewriter_sub">字锤砸纸，带机械余韵</string>
     <string name="sound_membrane">薄膜键盘</string>
     <string name="sound_membrane_sub">软胶碗，闷而柔</string>
     <string name="settings_model_section">模型服务</string>

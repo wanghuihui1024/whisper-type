@@ -1,0 +1,1239 @@
+# 国内各行业常用词表（拼音由 tools/fill_pinyin.py 自动回填，可只写词）
+# 权重约定：两字词 5e4（能进候选区，但不抢「官网/钟表/大巴」这类同音常用词的第一位），
+#           三字及以上 1e6
+# 加词后跑 python tools/fill_pinyin.py，再跑 python tools/apply_hotwords.py
+
+# ---- 银行 / 金融 ----
+净息差	jing xi cha	1000000
+拨备覆盖率	bo bei fu gai lv	1000000
+不良贷款率	bu liang dai kuan lv	1000000
+同业拆借	tong ye chai jie	1000000
+结售汇	jie shou hui	1000000
+跨境结算	kua jing jie suan	1000000
+信用证	xin yong zheng	1000000
+保函	bao han	50000
+承兑汇票	cheng dui hui piao	1000000
+贴现	tie xian	50000
+保理	bao li	50000
+授信额度	shou xin e du	1000000
+征信报告	zheng xin bao gao	1000000
+风控模型	feng kong mo xing	1000000
+押品	ya pin	50000
+抵押率	di ya lv	1000000
+质押	zhi ya	50000
+过桥资金	guo qiao zi jin	1000000
+表外业务	biao wai ye wu	1000000
+通道业务	tong dao ye wu	1000000
+委外投资	wei wai tou zi	1000000
+资产证券化	zi chan zheng quan hua	1000000
+债转股	zhai zhuan gu	1000000
+不良资产	bu liang zi chan	1000000
+融资租赁	rong zi zu lin	1000000
+消费金融	xiao fei jin rong	1000000
+小贷公司	xiao dai gong si	1000000
+供应链金融	gong ying lian jin rong	1000000
+普惠金融	pu hui jin rong	1000000
+绿色信贷	lv se xin dai	1000000
+存款准备金	cun kuan zhun bei jin	1000000
+公开市场操作	gong kai shi chang cao zuo	1000000
+逆回购	ni hui gou	1000000
+降准降息	jiang zhun jiang xi	1000000
+头寸	tou cun	50000
+清算	qing suan	50000
+备付金	bei fu jin	1000000
+中间业务	zhong jian ye wu	1000000
+零售银行	ling shou yin hang	1000000
+对公业务	dui gong ye wu	1000000
+私人银行	si ren yin hang	1000000
+财富管理	cai fu guan li	1000000
+代销	dai xiao	50000
+银团贷款	yin tuan dai kuan	1000000
+票据池	piao ju chi	1000000
+资金池	zi jin chi	1000000
+跨境支付	kua jing zhi fu	1000000
+反洗钱	fan xi qian	1000000
+
+# ---- 证券 / 基金 / 保险 ----
+券商	quan shang	50000
+投行	tou hang	50000
+承销	cheng xiao	50000
+保荐	bao jian	50000
+并购重组	bing gou chong zu	1000000
+借壳上市	jie ke shang shi	1000000
+定向增发	ding xiang zeng fa	1000000
+可转债	ke zhuan zhai	1000000
+一级市场	yi ji shi chang	1000000
+二级市场	er ji shi chang	1000000
+量化交易	liang hua jiao yi	1000000
+对冲基金	dui chong ji jin	1000000
+套利	tao li	50000
+做市商	zuo shi shang	1000000
+杠杆率	gang gan lv	1000000
+保证金	bao zheng jin	1000000
+爆仓	bao cang	50000
+平仓	ping cang	50000
+建仓	jian cang	50000
+减仓	jian cang	50000
+回撤	hui che	50000
+久期	jiu qi	50000
+信用利差	xin yong li cha	1000000
+利率债	li lv zhai	1000000
+信用债	xin yong zhai	1000000
+城投债	cheng tou zhai	1000000
+地方债	di fang zhai	1000000
+货币基金	huo bi ji jin	1000000
+混合基金	hun he ji jin	1000000
+指数基金	zhi shu ji jin	1000000
+私募基金	si mu ji jin	1000000
+公募基金	gong mu ji jin	1000000
+资产管理	zi chan guan li	1000000
+保费	bao fei	50000
+理赔	li pei	50000
+核保	he bao	50000
+再保险	zai bao xian	1000000
+偿付能力	chang fu neng li	1000000
+准备金	zhun bei jin	1000000
+精算	jing suan	50000
+承保	cheng bao	50000
+年金	nian jin	50000
+保险经纪	bao xian jing ji	1000000
+车险	che xian	50000
+寿险	shou xian	50000
+健康险	jian kang xian	1000000
+分红险	fen hong xian	1000000
+
+# ---- 财务 / 会计 / 税务 / 审计 ----
+财务报表	cai wu bao biao	1000000
+资产负债表	zi chan fu zhai biao	1000000
+利润表	li run biao	1000000
+现金流量表	xian jin liu liang biao	1000000
+所有者权益	suo you zhe quan yi	1000000
+应收账款	ying shou zhang kuan	1000000
+应付账款	ying fu zhang kuan	1000000
+预收账款	yu shou zhang kuan	1000000
+存货周转	cun huo zhou zhuan	1000000
+固定资产	gu ding zi chan	1000000
+无形资产	wu xing zi chan	1000000
+折旧	zhe jiu	50000
+摊销	tan xiao	50000
+计提	ji ti	50000
+冲销	chong xiao	50000
+结转	jie zhuan	50000
+对账	dui zhang	50000
+台账	tai zhang	50000
+凭证	ping zheng	50000
+总账	zong zhang	50000
+明细账	ming xi zhang	1000000
+科目余额	ke mu yu e	1000000
+试算平衡	shi suan ping heng	1000000
+合并报表	he bing bao biao	1000000
+成本核算	cheng ben he suan	1000000
+预算管理	yu suan guan li	1000000
+费用报销	fei yong bao xiao	1000000
+进项税	jin xiang shui	1000000
+销项税	xiao xiang shui	1000000
+增值税	zeng zhi shui	1000000
+企业所得税	qi ye suo de shui	1000000
+个人所得税	ge ren suo de shui	1000000
+汇算清缴	hui suan qing jiao	1000000
+税收优惠	shui shou you hui	1000000
+税务筹划	shui wu chou hua	1000000
+转移定价	zhuan yi ding jia	1000000
+审计报告	shen ji bao gao	1000000
+内控	nei kong	50000
+内审	nei shen	50000
+外部审计	wai bu shen ji	1000000
+舞弊	wu bi	50000
+重要性水平	zhong yao xing shui ping	1000000
+函证	han zheng	50000
+盘点	pan dian	50000
+财务共享	cai wu gong xiang	1000000
+
+# ---- 法律 / 合规 ----
+诉讼	su song	50000
+仲裁	zhong cai	50000
+起诉	qi su	50000
+应诉	ying su	50000
+一审	yi shen	50000
+二审	er shen	50000
+再审	zai shen	50000
+保全	bao quan	50000
+管辖	guan xia	50000
+举证	ju zheng	50000
+质证	zhi zheng	50000
+判决	pan jue	50000
+裁定	cai ding	50000
+调解	tiao jie	50000
+和解	he jie	50000
+违约责任	wei yue ze ren	1000000
+违约金	wei yue jin	1000000
+定金	ding jin	50000
+履约	lv yue	50000
+解除合同	jie chu he tong	1000000
+侵权	qin quan	50000
+赔偿	pei chang	50000
+知识产权	zhi shi chan quan	1000000
+商标注册	shang biao zhu ce	1000000
+专利申请	zhuan li shen qing	1000000
+著作权	zhu zuo quan	1000000
+商业秘密	shang ye mi mi	1000000
+竞业限制	jing ye xian zhi	1000000
+劳动合同	lao dong he tong	1000000
+劳动仲裁	lao dong zhong cai	1000000
+工伤认定	gong shang ren ding	1000000
+合规审查	he gui shen cha	1000000
+尽职调查	jin zhi diao cha	1000000
+法律意见书	fa lv yi jian shu	1000000
+律师函	lv shi han	1000000
+诉讼时效	su song shi xiao	1000000
+担保物权	dan bao wu quan	1000000
+抵押登记	di ya deng ji	1000000
+
+# ---- 医疗 / 医药 ----
+门诊	men zhen	50000
+急诊	ji zhen	50000
+住院	zhu yuan	50000
+出院	chu yuan	50000
+转诊	zhuan zhen	50000
+会诊	hui zhen	50000
+查房	cha fang	50000
+病历	bing li	50000
+医嘱	yi zhu	50000
+处方	chu fang	50000
+医保结算	yi bao jie suan	1000000
+起付线	qi fu xian	1000000
+封顶线	feng ding xian	1000000
+报销比例	bao xiao bi li	1000000
+集采	ji cai	50000
+带量采购	dai liang cai gou	1000000
+两票制	liang piao zhi	1000000
+临床试验	lin chuang shi yan	1000000
+适应症	shi ying zheng	1000000
+不良反应	bu liang fan ying	1000000
+禁忌症	jin ji zheng	1000000
+剂量	ji liang	50000
+疗程	liao cheng	50000
+复诊	fu zhen	50000
+随访	sui fang	50000
+体检	ti jian	50000
+化验	hua yan	50000
+影像检查	ying xiang jian cha	1000000
+病理	bing li	50000
+微创手术	wei chuang shou shu	1000000
+介入治疗	jie ru zhi liao	1000000
+支架	zhi jia	50000
+起搏器	qi bo qi	1000000
+透析	tou xi	50000
+化疗	hua liao	50000
+放疗	fang liao	50000
+靶向药	ba xiang yao	1000000
+免疫治疗	mian yi zhi liao	1000000
+疫苗	yi miao	50000
+抗体	kang ti	50000
+基因检测	ji yin jian ce	1000000
+医疗器械	yi liao qi xie	1000000
+注册证	zhu ce zheng	1000000
+耗材	hao cai	50000
+分级诊疗	fen ji zhen liao	1000000
+医联体	yi lian ti	1000000
+家庭医生	jia ting yi sheng	1000000
+公共卫生	gong gong wei sheng	1000000
+
+# ---- 教育 / 培训 ----
+义务教育	yi wu jiao yu	1000000
+学前教育	xue qian jiao yu	1000000
+高等教育	gao deng jiao yu	1000000
+职业教育	zhi ye jiao yu	1000000
+学科培训	xue ke pei xun	1000000
+素质教育	su zhi jiao yu	1000000
+双减	shuang jian	50000
+招生	zhao sheng	50000
+录取	lu qu	50000
+志愿填报	zhi yuan tian bao	1000000
+中考	zhong kao	50000
+高考	gao kao	50000
+考研	kao yan	50000
+保研	bao yan	50000
+学分	xue fen	50000
+学籍	xue ji	50000
+教学大纲	jiao xue da gang	1000000
+教案	jiao an	50000
+备课	bei ke	50000
+教研	jiao yan	50000
+班主任	ban zhu ren	1000000
+作业批改	zuo ye pi gai	1000000
+期末考试	qi mo kao shi	1000000
+结业证书	jie ye zheng shu	1000000
+学历认证	xue li ren zheng	1000000
+在线教育	zai xian jiao yu	1000000
+慕课	mu ke	50000
+校企合作	xiao qi he zuo	1000000
+实训基地	shi xun ji di	1000000
+职业技能等级	zhi ye ji neng deng ji	1000000
+
+# ---- 互联网 / 软件 ----
+产品经理	chan pin jing li	1000000
+需求评审	xu qiu ping shen	1000000
+原型图	yuan xing tu	1000000
+交互设计	jiao hu she ji	1000000
+前端开发	qian duan kai fa	1000000
+后端开发	hou duan kai fa	1000000
+接口文档	jie kou wen dang	1000000
+迭代	die dai	50000
+版本发布	ban ben fa bu	1000000
+灰度发布	hui du fa bu	1000000
+上线	shang xian	50000
+回滚	hui gun	50000
+埋点	mai dian	50000
+转化漏斗	zhuan hua lou dou	1000000
+留存率	liu cun lv	1000000
+日活	ri huo	50000
+月活	yue huo	50000
+拉新	la xin	50000
+促活	cu huo	50000
+召回	zhao hui	50000
+私域流量	si yu liu liang	1000000
+公域流量	gong yu liu liang	1000000
+用户画像	yong hu hua xiang	1000000
+标签体系	biao qian ti xi	1000000
+推荐算法	tui jian suan fa	1000000
+搜索排序	sou suo pai xu	1000000
+内容审核	nei rong shen he	1000000
+风控策略	feng kong ce lve	1000000
+服务端	fu wu duan	1000000
+客户端	ke hu duan	1000000
+中间件	zhong jian jian	1000000
+微服务	wei fu wu	1000000
+容器化	rong qi hua	1000000
+分布式	fen bu shi	1000000
+高并发	gao bing fa	1000000
+缓存	huan cun	50000
+数据库	shu ju ku	1000000
+慢查询	man cha xun	1000000
+压测	ya ce	50000
+熔断	rong duan	50000
+限流	xian liu	50000
+降级	jiang ji	50000
+监控告警	jian kong gao jing	1000000
+链路追踪	lian lu zhui zong	1000000
+
+# ---- 人工智能 / 大数据 / 云 ----
+大模型	da mo xing	1000000
+预训练	yu xun lian	1000000
+微调	wei tiao	50000
+推理	tui li	50000
+提示词	ti shi ci	1000000
+向量数据库	xiang liang shu ju ku	1000000
+知识库	zhi shi ku	1000000
+多模态	duo mo tai	1000000
+语料	yu liao	50000
+标注	biao zhu	50000
+算力	suan li	50000
+集群	ji qun	50000
+分布式训练	fen bu shi xun lian	1000000
+模型蒸馏	mo xing zheng liu	1000000
+模型量化	mo xing liang hua	1000000
+幻觉	huan jue	50000
+对齐	dui qi	50000
+智能体	zhi neng ti	1000000
+数据中台	shu ju zhong tai	1000000
+数据仓库	shu ju cang ku	1000000
+数据湖	shu ju hu	1000000
+数据清洗	shu ju qing xi	1000000
+数据治理	shu ju zhi li	1000000
+指标体系	zhi biao ti xi	1000000
+实时计算	shi shi ji suan	1000000
+离线计算	li xian ji suan	1000000
+公有云	gong you yun	1000000
+私有云	si you yun	1000000
+混合云	hun he yun	1000000
+云原生	yun yuan sheng	1000000
+弹性伸缩	tan xing shen suo	1000000
+对象存储	dui xiang cun chu	1000000
+负载均衡	fu zai jun heng	1000000
+专线	zhuan xian	50000
+容灾	rong zai	50000
+备份	bei fen	50000
+等保	deng bao	50000
+
+# ---- 半导体 / 电子 ----
+晶圆	jing yuan	50000
+光刻	guang ke	50000
+蚀刻	shi ke	50000
+封装	feng zhuang	50000
+良率	liang lv	50000
+制程	zhi cheng	50000
+芯片设计	xin pian she ji	1000000
+流片	liu pian	50000
+代工	dai gong	50000
+封测	feng ce	50000
+存储芯片	cun chu xin pian	1000000
+模拟芯片	mo ni xin pian	1000000
+功率器件	gong lv qi jian	1000000
+分立器件	fen li qi jian	1000000
+光刻胶	guang ke jiao	1000000
+靶材	ba cai	50000
+硅片	gui pian	50000
+电子元器件	dian zi yuan qi jian	1000000
+被动元件	bei dong yuan jian	1000000
+电容	dian rong	50000
+电阻	dian zu	50000
+电感	dian gan	50000
+印制电路板	yin zhi dian lu ban	1000000
+贴片	tie pian	50000
+焊接	han jie	50000
+模组	mo zu	50000
+传感器	chuan gan qi	1000000
+射频	she pin	50000
+基带	ji dai	50000
+主板	zhu ban	50000
+散热	san re	50000
+电源管理	dian yuan guan li	1000000
+电池管理系统	dian chi guan li xi tong	1000000
+
+# ---- 通信 / 网络 ----
+基站	ji zhan	50000
+光纤	guang xian	50000
+宽带	kuan dai	50000
+骨干网	gu gan wang	1000000
+核心网	he xin wang	1000000
+接入网	jie ru wang	1000000
+传输网	chuan shu wang	1000000
+光模块	guang mo kuai	1000000
+交换机	jiao huan ji	1000000
+路由器	lu you qi	1000000
+网关	wang guan	50000
+频段	pin duan	50000
+频谱	pin pu	50000
+带宽	dai kuan	50000
+时延	shi yan	50000
+丢包	diu bao	50000
+信令	xin ling	50000
+漫游	man you	50000
+携号转网	xie hao zhuan wang	1000000
+物联网	wu lian wang	1000000
+车联网	che lian wang	1000000
+卫星通信	wei xing tong xin	1000000
+
+# ---- 制造业 / 机械 / 质量 ----
+生产线	sheng chan xian	1000000
+工装	gong zhuang	50000
+夹具	jia ju	50000
+模具	mu ju	50000
+数控	shu kong	50000
+车床	che chuang	30000
+铣床	xi chuang	50000
+铸件	zhu jian	50000
+锻件	duan jian	50000
+冲压	chong ya	50000
+装配	zhuang pei	50000
+节拍	jie pai	50000
+工时	gong shi	50000
+产能	chan neng	50000
+良品率	liang pin lv	1000000
+返修	fan xiu	50000
+报废	bao fei	50000
+来料检验	lai liao jian yan	1000000
+过程检验	guo cheng jian yan	1000000
+出厂检验	chu chang jian yan	1000000
+抽样	chou yang	50000
+公差	gong cha	50000
+粗糙度	cu cao du	1000000
+工艺路线	gong yi lu xian	1000000
+作业指导书	zuo ye zhi dao shu	1000000
+设备点检	she bei dian jian	1000000
+预防性维护	yu fang xing wei hu	1000000
+备件	bei jian	50000
+停机	ting ji	50000
+稼动率	jia dong lv	1000000
+精益生产	jing yi sheng chan	1000000
+看板	kan ban	50000
+库存周转	ku cun zhou zhuan	1000000
+
+# ---- 汽车 / 新能源车 ----
+整车	zheng che	50000
+零部件	ling bu jian	1000000
+三电	san dian	50000
+电池包	dian chi bao	1000000
+电芯	dian xin	50000
+续航	xu hang	50000
+补能	bu neng	50000
+充电桩	chong dian zhuang	1000000
+换电	huan dian	50000
+快充	kuai chong	50000
+慢充	man chong	50000
+底盘	di pan	50000
+悬架	xuan jia	50000
+制动	zhi dong	50000
+转向	zhuan xiang	50000
+车身	che shen	50000
+白车身	bai che shen	1000000
+总装	zong zhuang	50000
+碰撞测试	peng zhuang ce shi	1000000
+整车标定	zheng che biao ding	1000000
+车规级	che gui ji	1000000
+智能座舱	zhi neng zuo cang	1000000
+自动驾驶	zi dong jia shi	1000000
+辅助驾驶	fu zhu jia shi	1000000
+激光雷达	ji guang lei da	1000000
+毫米波雷达	hao mi bo lei da	1000000
+域控制器	yu kong zhi qi	1000000
+线控底盘	xian kong di pan	1000000
+远程升级	yuan cheng sheng ji	1000000
+三包	san bao	50000
+
+# ---- 能源 / 电力 / 新能源 ----
+发电	fa dian	50000
+输电	shu dian	50000
+配电	pei dian	50000
+电网	dian wang	50000
+特高压	te gao ya	1000000
+变电站	bian dian zhan	1000000
+配电室	pei dian shi	1000000
+机组	ji zu	50000
+装机容量	zhuang ji rong liang	1000000
+利用小时数	li yong xiao shi shu	1000000
+调峰	tiao feng	50000
+调频	tiao pin	50000
+备用容量	bei yong rong liang	1000000
+负荷	fu he	50000
+峰谷	feng gu	50000
+上网电价	shang wang dian jia	1000000
+输配电价	shu pei dian jia	1000000
+现货市场	xian huo shi chang	1000000
+绿电	lv dian	30000
+绿证	lv zheng	50000
+碳排放	tan pai fang	1000000
+碳配额	tan pei e	1000000
+碳交易	tan jiao yi	1000000
+双碳	shuang tan	50000
+光伏	guang fu	50000
+组件	zu jian	50000
+逆变器	ni bian qi	1000000
+硅料	gui liao	50000
+电池片	dian chi pian	1000000
+风电	feng dian	50000
+风机	feng ji	50000
+叶片	ye pian	50000
+塔筒	ta tong	50000
+海上风电	hai shang feng dian	1000000
+储能	chu neng	50000
+抽水蓄能	chou shui xu neng	1000000
+电化学储能	dian hua xue chu neng	1000000
+氢能	qing neng	50000
+电解槽	dian jie cao	1000000
+炼化	lian hua	50000
+油气	you qi	50000
+钻井	zuan jing	50000
+管网	guan wang	50000
+天然气	tian ran qi	1000000
+液化天然气	ye hua tian ran qi	1000000
+
+# ---- 化工 / 材料 / 冶金 ----
+乙烯	yi xi	30000
+丙烯	bing xi	50000
+芳烃	fang ting	50000
+炼油	lian you	50000
+催化	cui hua	50000
+聚合	ju he	50000
+树脂	shu zhi	50000
+塑料	su liao	50000
+橡胶	xiang jiao	50000
+涂料	tu liao	50000
+溶剂	rong ji	50000
+添加剂	tian jia ji	1000000
+中间体	zhong jian ti	1000000
+精细化工	jing xi hua gong	1000000
+大宗商品	da zong shang pin	1000000
+化肥	hua fei	50000
+农药	nong yao	50000
+纯碱	chun jian	50000
+烧碱	shao jian	50000
+硫酸	liu suan	50000
+焦炭	jiao tan	50000
+钢铁	gang tie	50000
+粗钢	cu gang	50000
+高炉	gao lu	50000
+转炉	zhuan lu	50000
+电炉	dian lu	50000
+轧钢	zha gang	50000
+有色金属	you se jin shu	1000000
+电解铝	dian jie lv	1000000
+铜箔	tong bo	50000
+锂矿	li kuang	50000
+正极材料	zheng ji cai liao	1000000
+负极材料	fu ji cai liao	1000000
+隔膜	ge mo	50000
+电解液	dian jie ye	1000000
+
+# ---- 建筑 / 施工 / 设计 ----
+施工图	shi gong tu	1000000
+方案设计	fang an she ji	1000000
+初步设计	chu bu she ji	1000000
+结构设计	jie gou she ji	1000000
+建筑设计	jian zhu she ji	1000000
+机电	ji dian	50000
+暖通	nuan tong	50000
+给排水	ji pai shui	1000000
+强电	qiang dian	50000
+弱电	ruo dian	50000
+消防	xiao fang	50000
+监理	jian li	50000
+总包	zong bao	50000
+分包	fen bao	50000
+劳务	lao wu	50000
+招标	zhao biao	50000
+投标	tou biao	50000
+中标	zhong biao	50000
+标底	biao di	50000
+工程量清单	gong cheng liang qing dan	1000000
+造价	zao jia	50000
+结算	jie suan	50000
+竣工	jun gong	50000
+验收	yan shou	50000
+备案	bei an	50000
+施工许可	shi gong xu ke	1000000
+基坑	ji keng	50000
+桩基	zhuang ji	50000
+主体结构	zhu ti jie gou	1000000
+砌体	qi ti	50000
+混凝土	hun ning tu	1000000
+钢筋	gang jin	50000
+模板	mu ban	50000
+脚手架	jiao shou jia	1000000
+幕墙	mu qiang	50000
+精装	jing zhuang	50000
+
+# ---- 房地产 / 物业 ----
+土地出让	tu di chu rang	1000000
+招拍挂	zhao pai gua	1000000
+容积率	rong ji lv	1000000
+楼面价	lou mian jia	1000000
+溢价率	yi jia lv	1000000
+预售	yu shou	50000
+网签	wang qian	50000
+备案价	bei an jia	1000000
+限购	xian gou	50000
+限贷	xian dai	50000
+首付	shou fu	50000
+按揭贷款	an jie dai kuan	1000000
+公积金	gong ji jin	1000000
+交付标准	jiao fu biao zhun	1000000
+毛坯	mao pi	50000
+精装房	jing zhuang fang	1000000
+去化	qu hua	50000
+二手房	er shou fang	1000000
+中介	zhong jie	50000
+佣金	yong jin	50000
+租赁	zu lin	50000
+长租公寓	chang zu gong yu	1000000
+物业管理	wu ye guan li	1000000
+业委会	ye wei hui	1000000
+维修基金	wei xiu ji jin	1000000
+车位	che wei	50000
+
+# ---- 交通 / 物流 / 供应链 ----
+干线	gan xian	50000
+支线	zhi xian	50000
+末端配送	mo duan pei song	1000000
+分拨中心	fen bo zhong xin	1000000
+转运中心	zhuan yun zhong xin	1000000
+仓储	cang chu	50000
+库存周转率	ku cun zhou zhuan lv	1000000
+前置仓	qian zhi cang	1000000
+冷链	leng lian	50000
+关务	guan wu	50000
+报关	bao guan	50000
+清关	qing guan	50000
+提单	ti dan	50000
+集装箱	ji zhuang xiang	1000000
+拼箱	pin xiang	50000
+整柜	zheng gui	50000
+空运	kong yun	50000
+海运	hai yun	50000
+铁运	tie yun	50000
+多式联运	duo shi lian yun	1000000
+运单	yun dan	50000
+时效	shi xiao	50000
+妥投率	tuo tou lv	1000000
+签收	qian shou	50000
+逆向物流	ni xiang wu liu	1000000
+承运商	cheng yun shang	1000000
+货代	huo dai	50000
+船期	chuan qi	50000
+滞港	zhi gang	50000
+仓配一体	cang pei yi ti	1000000
+供应链管理	gong ying lian guan li	1000000
+供应商管理	gong ying shang guan li	1000000
+安全库存	an quan ku cun	1000000
+
+# ---- 农业 / 食品 ----
+种植	zhong zhi	50000
+养殖	yang zhi	50000
+育种	yu zhong	50000
+种业	zhong ye	50000
+农机	nong ji	50000
+灌溉	guan gai	50000
+大棚	da peng	50000
+亩产	mu chan	50000
+轮作	lun zuo	50000
+病虫害	bing chong hai	1000000
+兽药	shou yao	50000
+饲料	si liao	50000
+屠宰	tu zai	50000
+冷链运输	leng lian yun shu	1000000
+溯源	su yuan	50000
+地理标志	di li biao zhi	1000000
+绿色食品	lv se shi pin	1000000
+有机认证	you ji ren zheng	1000000
+农产品批发	nong chan pin pi fa	1000000
+订单农业	ding dan nong ye	1000000
+合作社	he zuo she	1000000
+家庭农场	jia ting nong chang	1000000
+高标准农田	gao biao zhun nong tian	1000000
+粮食储备	liang shi chu bei	1000000
+收储	shou chu	50000
+深加工	shen jia gong	1000000
+食品添加剂	shi pin tian jia ji	1000000
+保质期	bao zhi qi	1000000
+微生物指标	wei sheng wu zhi biao	1000000
+
+# ---- 零售 / 电商 / 直播 ----
+选品	xuan pin	50000
+铺货	pu huo	50000
+动销	dong xiao	50000
+滞销	zhi xiao	50000
+客单价	ke dan jia	1000000
+复购率	fu gou lv	1000000
+退货率	tui huo lv	1000000
+大促	da cu	50000
+满减	man jian	50000
+优惠券	you hui quan	1000000
+团长	tuan zhang	50000
+社区团购	she qu tuan gou	1000000
+直播带货	zhi bo dai huo	1000000
+坑位费	keng wei fei	1000000
+达人	da ren	50000
+货盘	huo pan	50000
+会员体系	hui yuan ti xi	1000000
+分销	fen xiao	50000
+代运营	dai yun ying	1000000
+店铺权重	dian pu quan zhong	1000000
+直通车	zhi tong che	1000000
+关键词竞价	guan jian ci jing jia	1000000
+详情页	xiang qing ye	1000000
+主图	zhu tu	50000
+跨境电商	kua jing dian shang	1000000
+保税仓	bao shui cang	1000000
+海外仓	hai wai cang	1000000
+
+# ---- 传媒 / 影视 / 广告 ----
+选题	xuan ti	50000
+采编	cai bian	50000
+稿件	gao jian	50000
+排版	pai ban	50000
+发行	fa xing	50000
+版权	ban quan	50000
+分账	fen zhang	50000
+票房	piao fang	50000
+排片	pai pian	50000
+宣发	xuan fa	50000
+路演	lu yan	50000
+首映	shou ying	50000
+剧集	ju ji	50000
+综艺	zong yi	50000
+短剧	duan ju	50000
+分镜	fen jing	50000
+剧本	ju ben	50000
+拍摄	pai she	50000
+剪辑	jian ji	50000
+后期	hou qi	50000
+特效	te xiao	50000
+调色	tiao se	50000
+配音	pei yin	50000
+字幕	zi mu	50000
+投放	tou fang	50000
+曝光量	bao guang liang	1000000
+点击率	dian ji lv	1000000
+转化成本	zhuan hua cheng ben	1000000
+品牌调性	pin pai diao xing	1000000
+创意	chuang yi	50000
+舆情	yu qing	50000
+
+# ---- 旅游 / 酒店 ----
+景区	jing qu	50000
+门票	men piao	50000
+淡季	dan ji	50000
+旺季	wang ji	50000
+客源地	ke yuan di	1000000
+组团社	zu tuan she	1000000
+地接社	di jie she	1000000
+自由行	zi you xing	1000000
+跟团游	gen tuan you	1000000
+定制游	ding zhi you	1000000
+研学	yan xue	50000
+民宿	min su	50000
+入住率	ru zhu lv	1000000
+房态	fang tai	50000
+客房	ke fang	50000
+前台	qian tai	50000
+预订	yu ding	50000
+退改	tui gai	50000
+旅行社	lv xing she	1000000
+导游	dao you	50000
+领队	ling dui	50000
+签证	qian zheng	50000
+出入境	chu ru jing	1000000
+免税店	mian shui dian	1000000
+文旅	wen lv	50000
+全域旅游	quan yu lv you	1000000
+
+# ---- 人力资源 ----
+招聘	zhao pin	50000
+校招	xiao zhao	50000
+社招	she zhao	50000
+内推	nei tui	50000
+简历	jian li	50000
+面试	mian shi	50000
+背调	bei diao	50000
+录用通知	lu yong tong zhi	1000000
+入职	ru zhi	50000
+转正	zhuan zheng	50000
+试用期	shi yong qi	1000000
+社保	she bao	50000
+薪酬	xin chou	50000
+绩效	ji xiao	50000
+考核	kao he	50000
+述职	shu zhi	50000
+晋升	jin sheng	50000
+调岗	diao gang	50000
+离职	li zhi	50000
+裁员	cai yuan	50000
+培训	pei xun	50000
+人才盘点	ren cai pan dian	1000000
+组织架构	zu zhi jia gou	1000000
+编制	bian zhi	50000
+人效	ren xiao	50000
+
+# ---- 市场营销 / 销售 ----
+市场调研	shi chang diao yan	1000000
+竞品分析	jing pin fen xi	1000000
+用户洞察	yong hu dong cha	1000000
+定位	ding wei	50000
+心智	xin zhi	50000
+品牌	pin pai	50000
+声量	sheng liang	50000
+曝光	bao guang	50000
+触达	chu da	50000
+转化	zhuan hua	50000
+私域运营	si yu yun ying	1000000
+内容营销	nei rong ying xiao	1000000
+事件营销	shi jian ying xiao	1000000
+跨界联名	kua jie lian ming	1000000
+渠道	qu dao	50000
+经销商	jing xiao shang	1000000
+代理商	dai li shang	1000000
+铺市	pu shi	50000
+终端	zhong duan	50000
+促销	cu xiao	50000
+陈列	chen lie	50000
+销售漏斗	xiao shou lou dou	1000000
+线索	xian suo	50000
+商机	shang ji	50000
+客户拜访	ke hu bai fang	1000000
+报价	bao jia	50000
+议价	yi jia	50000
+合同评审	he tong ping shen	1000000
+回款	hui kuan	50000
+账期	zhang qi	50000
+售后	shou hou	50000
+
+# ---- 外贸 / 关务 ----
+进出口	jin chu kou	1000000
+报关单	bao guan dan	1000000
+关税	guan shui	50000
+退税	tui shui	50000
+原产地证	yuan chan di zheng	1000000
+商检	shang jian	50000
+报关行	bao guan hang	1000000
+电汇	dian hui	50000
+托收	tuo shou	50000
+离岸账户	li an zhang hu	1000000
+结汇	jie hui	50000
+汇率风险	hui lv feng xian	1000000
+报价单	bao jia dan	1000000
+形式发票	xing shi fa piao	1000000
+装箱单	zhuang xiang dan	1000000
+目的港	mu di gang	1000000
+起运港	qi yun gang	1000000
+交货期	jiao huo qi	1000000
+贸易术语	mao yi shu yu	1000000
+一般贸易	yi ban mao yi	1000000
+加工贸易	jia gong mao yi	1000000
+保税区	bao shui qu	1000000
+自贸区	zi mao qu	1000000
+
+# ---- 政务 / 公共管理 ----
+政务服务	zheng wu fu wu	1000000
+行政审批	xing zheng shen pi	1000000
+一网通办	yi wang tong ban	1000000
+放管服	fang guan fu	1000000
+营商环境	ying shang huan jing	1000000
+财政预算	cai zheng yu suan	1000000
+转移支付	zhuan yi zhi fu	1000000
+专项债	zhuan xiang zhai	1000000
+政府采购	zheng fu cai gou	1000000
+绩效评价	ji xiao ping jia	1000000
+督查	du cha	50000
+舆情应对	yu qing ying dui	1000000
+应急预案	ying ji yu an	1000000
+网格化管理	wang ge hua guan li	1000000
+基层治理	ji ceng zhi li	1000000
+乡村振兴	xiang cun zhen xing	1000000
+城市更新	cheng shi geng xin	1000000
+老旧小区改造	lao jiu xiao qu gai zao	1000000
+户籍	hu ji	50000
+居住证	ju zhu zheng	1000000
+社保卡	she bao ka	1000000
+民政	min zheng	50000
+
+# ---- 军工 / 航空航天 ----
+型号	xing hao	50000
+总体设计	zong ti she ji	1000000
+分系统	fen xi tong	1000000
+载荷	zai he	50000
+推力	tui li	50000
+比冲	bi chong	50000
+试车	shi che	50000
+遥测	yao ce	50000
+总装测试	zong zhuang ce shi	1000000
+发射	fa she	50000
+卫星	wei xing	50000
+星座	xing zuo	50000
+遥感	yao gan	50000
+导航	dao hang	50000
+运载火箭	yun zai huo jian	1000000
+无人机	wu ren ji	1000000
+飞控	fei kong	50000
+雷达	lei da	50000
+隐身	yin shen	50000
+弹药	dan yao	50000
+舰船	jian chuan	50000
+装甲	zhuang jia	50000
+军贸	jun mao	50000
+保密资质	bao mi zi zhi	1000000
+军工配套	jun gong pei tao	1000000
+
+# ---- 环保 / 双碳 ----
+污水处理	wu shui chu li	1000000
+中水回用	zhong shui hui yong	1000000
+固废	gu fei	50000
+危废	wei fei	50000
+垃圾焚烧	la ji fen shao	1000000
+填埋	tian mai	50000
+渗滤液	shen lv ye	1000000
+脱硫	tuo liu	50000
+脱硝	tuo xiao	50000
+除尘	chu chen	50000
+超低排放	chao di pai fang	1000000
+环评	huan ping	50000
+排污许可	pai wu xu ke	1000000
+在线监测	zai xian jian ce	1000000
+碳核算	tan he suan	1000000
+碳足迹	tan zu ji	1000000
+碳捕集	tan bu ji	1000000
+碳中和	tan zhong he	1000000
+循环经济	xun huan jing ji	1000000
+再生资源	zai sheng zi yuan	1000000
+环境监测	huan jing jian ce	1000000
+
+# ---- 纺织 / 服装 / 家居 ----
+面料	mian liao	50000
+纱线	sha xian	50000
+织造	zhi zao	50000
+印染	yin ran	50000
+后整理	hou zheng li	1000000
+辅料	fu liao	50000
+版型	ban xing	50000
+打版	da ban	50000
+样衣	yang yi	30000
+大货	da huo	50000
+吊牌	diao pai	50000
+水洗	shui xi	50000
+色牢度	se lao du	1000000
+缩水率	suo shui lv	1000000
+家纺	jia fang	50000
+床品	chuang pin	50000
+软装	ruan zhuang	50000
+定制家居	ding zhi jia ju	1000000
+板材	ban cai	50000
+五金	wu jin	50000
+
+# ---- 体育 / 健身 ----
+赛事	sai shi	50000
+主场	zhu chang	50000
+客场	ke chang	50000
+联赛	lian sai	50000
+青训	qing xun	50000
+教练	jiao lian	50000
+裁判	cai pan	50000
+体能	ti neng	50000
+康复	kang fu	50000
+健身	jian shen	50000
+私教	si jiao	50000
+团课	tuan ke	50000
+有氧	you yang	50000
+力量训练	li liang xun lian	1000000
+拉伸	la shen	50000
+配速	pei su	50000
+马拉松	ma la song	1000000
+
+# ---- 生物医药 ----
+创新药	chuang xin yao	1000000
+仿制药	fang zhi yao	1000000
+原料药	yuan liao yao	1000000
+制剂	zhi ji	50000
+生物类似药	sheng wu lei si yao	1000000
+单抗	dan kang	50000
+细胞治疗	xi bao zhi liao	1000000
+基因治疗	ji yin zhi liao	1000000
+临床前	lin chuang qian	1000000
+注册申报	zhu ce shen bao	1000000
+药监	yao jian	50000
+一致性评价	yi zhi xing ping jia	1000000
+医保谈判	yi bao tan pan	1000000
+学术推广	xue shu tui guang	1000000
+医药代表	yi yao dai biao	1000000
+
+# ---- 造纸 / 印刷 / 包装 ----
+纸浆	zhi jiang	50000
+原纸	yuan zhi	50000
+瓦楞纸	wa leng zhi	1000000
+白卡纸	bai ka zhi	1000000
+胶版纸	jiao ban zhi	1000000
+胶印	jiao yin	50000
+凹印	ao yin	50000
+柔印	rou yin	50000
+烫金	tang jin	50000
+覆膜	fu mo	50000
+模切	mo qie	50000
+折页	zhe ye	50000
+装订	zhuang ding	50000
+缓冲材料	huan chong cai liao	1000000
+纸箱	zhi xiang	50000
+礼盒	li he	50000
+条码	tiao ma	50000
+
+# ---- 建材 / 家电 / 家具 ----
+水泥	shui ni	50000
+熟料	shou liao	50000
+浮法玻璃	fu fa bo li	1000000
+光伏玻璃	guang fu bo li	1000000
+瓷砖	ci zhuan	50000
+卫浴	wei yu	50000
+石材	shi cai	50000
+龙骨	long gu	50000
+保温材料	bao wen cai liao	1000000
+防水卷材	fang shui juan cai	1000000
+白电	bai dian	50000
+黑电	hei dian	50000
+厨电	chu dian	30000
+小家电	xiao jia dian	1000000
+冰箱	bing xiang	50000
+洗衣机	xi yi ji	1000000
+板式家具	ban shi jia ju	1000000
+实木家具	shi mu jia ju	1000000
+沙发	sha fa	50000
+床垫	chuang dian	50000
+
+# ---- 日化 / 美妆 / 母婴 / 宠物 ----
+日化	ri hua	50000
+化妆品	hua zhuang pin	1000000
+护肤品	hu fu pin	1000000
+彩妆	cai zhuang	50000
+香水	xiang shui	50000
+洗护	xi hu	50000
+牙膏	ya gao	50000
+洗衣液	xi yi ye	1000000
+纸尿裤	zhi niao ku	1000000
+奶粉	nai fen	50000
+辅食	fu shi	50000
+母婴	mu ying	50000
+宠物食品	chong wu shi pin	1000000
+宠物医院	chong wu yi yuan	1000000
+猫粮	mao liang	50000
+狗粮	gou liang	50000
+驱虫	qu chong	50000
+
+# ---- 食品 / 饮料 ----
+白酒	bai jiu	50000
+啤酒	pi jiu	50000
+葡萄酒	pu tao jiu	1000000
+乳业	ru ye	50000
+液态奶	ye tai nai	1000000
+酸奶	suan nai	50000
+果汁	guo zhi	50000
+茶饮	cha yin	50000
+咖啡	ka fei	50000
+烘焙	hong bei	50000
+预制菜	yu zhi cai	1000000
+调味品	tiao wei pin	1000000
+酱油	jiang you	50000
+食醋	shi cu	50000
+休闲零食	xiu xian ling shi	1000000
+坚果	jian guo	50000
+罐头	guan tou	50000
+速冻食品	su dong shi pin	1000000
+
+# ---- 会展 / 咨询 / 专业服务 ----
+会展	hui zhan	50000
+展位	zhan wei	50000
+搭建	da jian	50000
+招展	zhao zhan	50000
+管理咨询	guan li zi xun	1000000
+战略咨询	zhan lve zi xun	1000000
+财务顾问	cai wu gu wen	1000000
+法律顾问	fa lv gu wen	1000000
+会计师事务所	kuai ji shi shi wu suo	1000000
+律师事务所	lv shi shi wu suo	1000000
+翻译	fan yi	50000
+本地化	ben di hua	1000000
+资产评估	zi chan ping gu	1000000
+
+# ---- 检验检测 / 认证 ----
+检验检测	jian yan jian ce	1000000
+第三方检测	di san fang jian ce	1000000
+实验室	shi yan shi	1000000
+计量	ji liang	50000
+校准	jiao zhun	50000
+认证	ren zheng	50000
+认可	ren ke	50000
+资质认定	zi zhi ren ding	1000000
+抽检	chou jian	50000
+型式试验	xing shi shi yan	1000000
+可靠性	ke kao xing	1000000
+失效分析	shi xiao fen xi	1000000
+
+# ---- 拍卖 / 典当 / 期货 ----
+拍卖	pai mai	50000
+典当	dian dang	50000
+融资担保	rong zi dan bao	1000000
+期货	qi huo	50000
+期权	qi quan	50000
+外汇	wai hui	50000
+贵金属	gui jin shu	1000000
+现货	xian huo	50000
+仓单	cang dan	50000
+套期保值	tao qi bao zhi	1000000
+
+# ---- 医美 / 口腔 / 中医 / 康复 ----
+医美	yi mei	50000
+整形	zheng xing	50000
+注射	zhu she	50000
+光电	guang dian	50000
+皮肤管理	pi fu guan li	1000000
+口腔	kou qiang	50000
+种植牙	zhong zhi ya	1000000
+正畸	zheng ji	50000
+洁牙	jie ya	50000
+中医	zhong yi	50000
+针灸	zhen jiu	50000
+推拿	tui na	50000
+理疗	li liao	50000
+养老	yang lao	50000
+护理	hu li	50000
+护工	hu gong	50000
+
+# ---- 游戏 / 电竞 / 动漫 ----
+手游	shou you	50000
+端游	duan you	50000
+页游	ye you	50000
+电竞	dian jing	50000
+战队	zhan dui	50000
+赛季	sai ji	50000
+抽卡	chou ka	50000
+氪金	ke jin	50000
+二次元	er ci yuan	1000000
+动漫	dong man	50000
+番剧	fan ju	50000
+漫画	man hua	50000
+网文	wang wen	50000
+连载	lian zai	50000
+
+# ---- 数据中心 / 网络安全 ----
+机房	ji fang	50000
+机柜	ji gui	50000
+域名	yu ming	50000
+网络安全	wang luo an quan	1000000
+渗透测试	shen tou ce shi	1000000
+漏洞	lou dong	50000
+攻防	gong fang	50000
+加密	jia mi	50000
+区块链	qu kuai lian	1000000
+数字藏品	shu zi cang pin	1000000
+智能合约	zhi neng he yue	1000000
+
+# ---- 汽车后市场 ----
+汽车后市场	qi che hou shi chang	1000000
+汽配	qi pei	50000
+轮胎	lun tai	50000
+保养	bao yang	50000
+维修	wei xiu	50000
+钣金	ban jin	30000
+喷漆	pen qi	50000
+改装	gai zhuang	50000
+年检	nian jian	50000
+救援	jiu yuan	50000
+代驾	dai jia	50000
+租车	zu che	50000
+停车	ting che	50000
+加油站	jia you zhan	1000000
+服务区	fu wu qu	1000000
+
+# ---- 交通基础设施 ----
+高速公路	gao su gong lu	1000000
+国道	guo dao	50000
+省道	sheng dao	50000
+收费站	shou fei zhan	1000000
+铁路	tie lu	50000
+高铁	gao tie	50000
+动车组	dong che zu	1000000
+民航	min hang	50000
+航班	hang ban	50000
+航线	hang xian	50000
+机场	ji chang	50000
+港口	gang kou	50000
+码头	ma tou	50000
+水运	shui yun	50000
+航道	hang dao	50000
+
+# ---- 水利 / 园林 / 市政 / 测绘 ----
+水利	shui li	50000
+水库	shui ku	50000
+大坝	da ba	50000
+防洪	fang hong	50000
+排涝	pai lao	50000
+供水	gong shui	50000
+排水	pai shui	50000
+园林	yuan lin	50000
+绿化	lv hua	50000
+市政	shi zheng	50000
+道路	dao lu	50000
+桥梁	qiao liang	50000
+隧道	sui dao	50000
+管廊	guan lang	50000
+测绘	ce hui	50000
+地理信息	di li xin xi	1000000
+
+# ---- 家政 / 婚庆 ----
+家政	jia zheng	50000
+保洁	bao jie	50000
+月嫂	yue sao	50000
+育儿嫂	yu er sao	1000000
+保姆	bao mu	50000
+钟点工	zhong dian gong	1000000
+婚庆	hun qing	50000
+婚纱	hun sha	50000
+摄影	she ying	50000
+跟妆	gen zhuang	50000
+司仪	si yi	30000

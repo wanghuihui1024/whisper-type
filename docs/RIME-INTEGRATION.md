@@ -102,6 +102,27 @@ target_link_libraries(rime_jni PRIVATE ${CMAKE_SOURCE_DIR}/../../../../libs/libr
 
 注意：每个词库仓库 LICENSE 不同。rime-double-pinyin / rime-wubi 为 GPL-3.0，`luna_pinyin` 属 rime-prelude（Apache-2.0，词表另有声明）。内置前逐个核对并在「关于」页附来源。
 
+**补热词**：新 App / 品牌 / 网络词统一写在 `tools/hotwords.txt`（词、拼音、权重三列），
+跑 `python tools/apply_hotwords.py` 并入 `luna_pinyin.dict.yaml`，再把 `RimeEngine.ASSET_VERSION` 加 1。
+词库主体来自旧词典 + rime-ice，新词收得不全（典型：`dsiedi` 只有「动车帝」没有「懂车帝」），
+而 `librime 打分 = Σln(词权重) − 13.82×词数`——权重 100 的词是负分，2+1 分词的普通词稳赢，
+所以品牌词必须提到 1e6 以上才可能出现在候选首屏。
+
+**补行业词**：各行业常用词写在 `tools/industry_words.txt`（同样三列，`#` 分节标注行业），
+`apply_hotwords.py` 会一并写进 `luna_pinyin.dict.yaml` 的行业块，两个词表各管一段、互不覆盖。
+覆盖 40+ 行业（金融证券、财会法律、医疗医药、制造质量、能源电力、化工材料、建筑地产、
+物流供应链、零售电商、传媒广告、旅游酒店、政务军工、环保双碳、游戏电竞……）。
+覆盖统计的经验是：行业词大多**库里已有、但权重太低**（1147 条里 1032 条已收录，
+其中 193 条权重 <1e3），被同音日常词一顶就消失，所以重点是提权而不是堆词。
+权重规则：三字及以上 1e6；两字只给 5e4，因为两字专业词大量与日常词同音（官网/钟表/大巴/医嘱/计量），
+给到 1e6 会翻转 165 个高频词，5e4 足够进首选又不至于把日常词挤下去。
+两字词里还有 7 个例外被压到 3e4——车床/车窗、绿电/旅店、乙烯/依稀、司仪/肆意、厨电/触电、
+钣金/搬进、样衣/洋溢，这类同音里日常词更常用，行业词排在第二行更合适；
+再遇到类似情况，直接改 `industry_words.txt` 里那一行的权重，并同步改词库同一行（脚本只升不降）。
+拼音不要手敲——用 `python tools/fill_pinyin.py` 按词库切分回填（多音字靠上下文判，
+如 并购重组=chong zu、模具=mu ju、给排水=ji pai shui）；判错时写进 `tools/pinyin_overrides.txt` 覆盖。
+加完同样要 `ASSET_VERSION += 1`，否则设备上还是旧词库。
+
 ### 3.3 双拼方案清单（Rime 官方 6 种 + 搜狗说明）
 
 | 名称 | schema_id | 键位特征 |

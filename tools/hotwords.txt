@@ -1,0 +1,137 @@
+# 常用 App / 品牌 / 网络热词补充表
+# 用 tools/apply_hotwords.py 写入 assets/rime/luna_pinyin.dict.yaml，勿直接改词库。
+#
+# 格式：词语 <TAB> 拼音（音节空格分隔）<TAB> 权重
+# 权重参考 librime 打分：Σln(词权重) − 13.82×词数
+#   1e9  —— 品牌/App 全名，拼音串基本不与其他常用词重合，必须第一条
+#   1e6  —— 两字品牌、新词，能进候选首屏但不至于压掉同音常用词
+#   3e4~5e4 —— 有明显同音常用词的两字品牌（盒马/河马、智己/知己），只求出现在候选里
+#
+# 加词只需在这里加一行，再跑一次 python tools/apply_hotwords.py，
+# 并把 RimeEngine.ASSET_VERSION 加 1。
+
+# ---- 汽车 / 二手车 ----
+懂车帝	dong che di	1000000000
+懂球帝	dong qiu di	1000000000
+汽车之家	qi che zhi jia	1000000000
+瓜子二手车	gua zi er shou che	1000000000
+优信二手车	you xin er shou che	1000000000
+人人车	ren ren che	1000000000
+理想汽车	li xiang qi che	1000000000
+小鹏汽车	xiao peng qi che	1000000000
+零跑汽车	ling pao qi che	1000000000
+深蓝汽车	shen lan qi che	1000000000
+小米汽车	xiao mi qi che	1000000000
+方程豹	fang cheng bao	1000000000
+阿维塔	a wei ta	1000000000
+特斯拉	te si la	1000000
+极氪	ji ke	1000000
+问界	wen jie	1000000
+智界	zhi jie	1000000
+岚图	lan tu	1000000
+智己	zhi ji	50000
+埃安	ai an	1000000
+腾势	teng shi	1000000
+领克	ling ke	1000000
+高合	gao he	1000000
+哈弗	ha fu	1000000
+欧拉	ou la	1000000
+极狐	ji hu	1000000
+宝骏	bao jun	1000000
+荣威	rong wei	1000000
+名爵	ming jue	1000000
+江淮	jiang huai	1000000
+江铃	jiang ling	1000000
+
+# ---- 打车 / 出行 ----
+曹操出行	cao cao chu xing	1000000000
+首汽约车	shou qi yue che	1000000000
+嘀嗒出行	di da chu xing	1000000000
+哈啰出行	ha luo chu xing	1000000000
+青桔单车	qing ju dan che	1000000000
+花小猪	hua xiao zhu	1000000000
+
+# ---- 电商 / 生鲜 / 餐饮 ----
+天猫超市	tian mao chao shi	1000000000
+天猫精灵	tian mao jing ling	1000000000
+唯品会	wei pin hui	1000000000
+苏宁易购	su ning yi gou	1000000000
+多多买菜	duo duo mai cai	1000000000
+橙心优选	cheng xin you xuan	1000000000
+盒马鲜生	he ma xian sheng	1000000000
+盒马	he ma	30000
+朴朴超市	pu pu chao shi	1000000000
+山姆会员店	shan mu hui yuan dian	1000000000
+永辉超市	yong hui chao shi	1000000000
+便利蜂	bian li feng	1000000000
+瑞幸咖啡	rui xing ka fei	1000000000
+库迪咖啡	ku di ka fei	1000000000
+蜜雪冰城	mi xue bing cheng	1000000000
+霸王茶姬	ba wang cha ji	1000000000
+茶百道	cha bai dao	1000000000
+古茗	gu ming	50000
+沪上阿姨	hu shang a yi	1000000000
+喜茶	xi cha	1000000
+奈雪的茶	nai xue de cha	1000000000
+星巴克	xing ba ke	1000000000
+肯德基	ken de ji	1000000000
+麦当劳	mai dang lao	1000000000
+必胜客	bi sheng ke	1000000000
+海底捞	hai di lao	1000000000
+老乡鸡	lao xiang ji	1000000000
+胖东来	pang dong lai	1000000000
+
+# ---- 社区 / 内容 / 音乐 / 视频 ----
+虎扑	hu pu	1000000
+今日头条	jin ri tou tiao	1000000000
+番茄小说	fan qie xiao shuo	1000000000
+七猫免费小说	qi mao mian fei xiao shuo	1000000000
+微信读书	wei xin du shu	1000000000
+酷狗音乐	ku gou yin yue	1000000000
+酷我音乐	ku wo yin yue	1000000000
+小宇宙	xiao yu zhou	1000000
+西瓜视频	xi gua shi pin	1000000000
+百度网盘	bai du wang pan	1000000000
+阿里云盘	a li yun pan	1000000000
+迅雷	xun lei	1000000
+
+# ---- 办公 / AI ----
+企业微信	qi ye wei xin	1000000000
+腾讯会议	teng xun hui yi	1000000000
+石墨文档	shi mo wen dang	1000000000
+语雀	yu que	1000000
+印象笔记	yin xiang bi ji	1000000000
+金山文档	jin shan wen dang	1000000000
+文心一言	wen xin yi yan	1000000000
+通义千问	tong yi qian wen	1000000000
+智谱清言	zhi pu qing yan	1000000000
+腾讯元宝	teng xun yuan bao	1000000000
+讯飞星火	xun fei xing huo	1000000000
+即梦	ji meng	1000000
+可灵	ke ling	1000000
+快影	kuai ying	1000000
+
+# ---- 游戏 / 服饰 / 潮玩 ----
+王者荣耀	wang zhe rong yao	1000000000
+和平精英	he ping jing ying	1000000000
+蛋仔派对	dan zai pai dui	1000000000
+黑神话悟空	hei shen hua wu kong	1000000000
+始祖鸟	shi zu niao	1000000000
+优衣库	you yi ku	1000000000
+泡泡玛特	pao pao ma te	1000000000
+安踏	an ta	1000000
+李宁	li ning	1000000
+
+# ---- 这两年常见的说法 ----
+内卷	nei juan	1000000
+社牛	she niu	1000000
+显眼包	xian yan bao	1000000
+松弛感	song chi gan	1000000
+情绪价值	qing xu jia zhi	1000000
+外卖小哥	wai mai xiao ge	1000000
+快递小哥	kuai di xiao ge	1000000
+打工人	da gong ren	1000000
+特种兵式旅游	te zhong bing shi lv you	1000000
+大模型	da mo xing	1000000
+智能体	zhi neng ti	1000000
+多模态	duo mo tai	1000000

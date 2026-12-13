@@ -16,6 +16,7 @@ import android.inputmethodservice.InputMethodService
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.text.TextUtils
@@ -82,6 +83,7 @@ import com.aiime.keyboard.ui.CjkFont
 import com.aiime.keyboard.ui.LangKeyView
 import com.aiime.keyboard.ui.SwapHost
 import com.aiime.keyboard.ui.KeyFeedback
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -129,6 +131,12 @@ class AiImeService : InputMethodService() {
 
         /** 状态栏模型行每帧停留时长：短于 3 秒读者跟不上，长于 5 秒轮一圈要等太久 */
         private const val MODEL_FRAME_MS = 3500L
+
+        /** 连点 ⇧ 判锁定的窗口：再长会把「按错了又按一次」也当成锁定 */
+        private const val SHIFT_DOUBLE_TAP_MS = 320L
+
+        /** 符号页数量（不含表情页）：翻页键上直接显示 x/5 */
+        private const val SYMBOL_PAGE_COUNT = 5
 
         /**
          * 语音转写标点修正的提示词。
@@ -189,6 +197,10 @@ class AiImeService : InputMethodService() {
     private var page: Page = Page.LETTERS
     private var layout: String = Prefs.LAYOUT_QWERTY
     private var shift = false
+    /** 大写锁定：连点两下 ⇧ 或长按 ⇧ 进入，再点一下退出。 */
+    private var shiftLock = false
+    /** 上一次点 ⇧ 的时刻，用来判断是不是连点（见 [onShiftKey]）。 */
+    private var lastShiftTapAt = 0L
     private var chinese = true
     private var keyboardVisible = false
 
@@ -347,7 +359,7 @@ class AiImeService : InputMethodService() {
     /** 引导气泡等布局宽度的重试次数，见 showToolsHintOnce */
     private var toolsHintTries = 0
 
-    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4, EMOJI }
+    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4, SYMBOLS5, EMOJI }
 
     private sealed interface KeyAction {
         data class Text(val value: String) : KeyAction
@@ -357,6 +369,8 @@ class AiImeService : InputMethodService() {
         data object Space : KeyAction
         data object ToSymbols : KeyAction
         data object ToLetters : KeyAction
+        /** 表情页直达：以前要从符号页连点四次 » 才翻得到 */
+        data object ToEmoji : KeyAction
         /** 符号页之间循环切换 */
         data object NextSymbol : KeyAction
         data object ToggleChinese : KeyAction
@@ -393,9 +407,26 @@ class AiImeService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        Diag.init(filesDir)
         Diag.d("svc onCreate")
+        // Flyme 会把第三方 App 的 logcat 整段吞掉，崩溃现场只能落盘再 run-as 拉。
+        // 只在 debug 包生效，release 不写文件。
+        if (BuildConfig.DEBUG) {
+            val prev = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                runCatching {
+                    File(filesDir, "crash.txt").writeText(
+                        "thread=${thread.name}\n" + android.util.Log.getStackTraceString(error)
+                    )
+                }
+                prev?.uncaughtException(thread, error)
+            }
+        }
         runCatching { window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)) }
         SkinManager.addListener(skinListener)
+        // 按键音采样先解码好：服务一起就把 SoundPool 预热掉，
+        // 别等第一次按键才 load——那一次会因为解码没完成而没声音
+        KeyFeedback.warmUp(this)
         // 联想索引 2MB，读 assets 放到后台，避免阻塞输入法服务启动
         scope.launch(Dispatchers.IO) { PredictEngine.load(this@AiImeService) }
     }
@@ -406,6 +437,8 @@ class AiImeService : InputMethodService() {
             .onFailure { Diag.e("inflate keyboard failed", it) }
             .getOrElse { return fallbackInputView() }
         binding = b
+        // 服务被系统提前拉起过、采样可能还没解码完，这里再兜一次（幂等）
+        KeyFeedback.warmUp(this)
         lastDark = SkinManager.isDark()
         builtSkin = skinSignature()
         applyChromeSkin(b)
@@ -1366,6 +1399,7 @@ class AiImeService : InputMethodService() {
             Page.SYMBOLS2 -> symbolRows2()
             Page.SYMBOLS3 -> symbolRows3()
             Page.SYMBOLS4 -> symbolRows4()
+            Page.SYMBOLS5 -> symbolRows5()
             Page.EMOJI -> emojiRows()
         }
         val rowHeight = dp(if (page == Page.LETTERS && layout != Prefs.LAYOUT_QWERTY) 52 else keyRowHeightDp)
@@ -1392,6 +1426,7 @@ class AiImeService : InputMethodService() {
             b.keyboardPane.addView(row)
         }
         updateSemiSlot()
+        Diag.d("renderKeyboard done $page")
     }
 
     private fun buildKey(spec: KeySpec): TextView {
@@ -1457,14 +1492,28 @@ class AiImeService : InputMethodService() {
      * 现在 DOWN 阶段直接出字并吃掉这次触摸：滑动只影响视觉回弹，不影响输入。
      */
     private fun bindPressToType(key: TextView, spec: KeySpec) {
-        // 长按语义：⌫ 清空整个输入框（和改造前一致，走的是长按而不是抬起后的 click）
+        // 长按语义：⌫ 清空整个输入框（和改造前一致，走的是长按而不是抬起后的 click），
+        // ⇧ 长按直接锁大写，比连点两下好按
         var held = false
-        val longPress: Runnable? = if (spec.action is KeyAction.Delete) Runnable {
-            if (held) {
-                key.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                clearAllText()
+        val longPress: Runnable? = when (spec.action) {
+            is KeyAction.Delete -> Runnable {
+                if (held) {
+                    key.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    clearAllText()
+                }
             }
-        } else null
+            is KeyAction.Shift -> Runnable {
+                // 组合态下这格是分号，长按不该把大写锁打开
+                if (held && !semiSlotActive) {
+                    key.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    shift = true
+                    shiftLock = true
+                    applyShiftVisual()
+                    refreshCandidates()
+                }
+            }
+            else -> null
+        }
         val longPressDelay = ViewConfiguration.getLongPressTimeout().toLong()
         key.setOnTouchListener { v, e ->
             when (e.actionMasked) {
@@ -1625,8 +1674,43 @@ class AiImeService : InputMethodService() {
      * 这里固定按 ⇧ 建键，组合态只改这一格的文字和点击语义（见 [updateSemiSlot]），
      * 不能再靠重建整块键盘去换字——重建会拆掉正在按的键，正是丢键的来源之一。
      */
-    private fun shiftSlotKey(): KeySpec =
-        KeySpec("⇧", 1.3f, KeyAction.Shift, highlight = shift, textSize = 17f)
+    private fun shiftSlotKey(width: Float = 1.3f): KeySpec =
+        KeySpec("⇧", width, KeyAction.Shift, highlight = shift, textSize = 17f)
+
+    /**
+     * ⇧ 的三态：关 → 一次性大写 → 锁定大写 → 关。
+     *
+     * 一次性只作用于下一格字母，出字后自动复位（见 [consumeOneShotShift]）；
+     * 锁定靠连点两下或长按进入，再点一下退出。原来这里是纯开关（点一次就一直大写），
+     * 键面又固定显示大写，用户很容易在不知情的情况下打出一整段大写。
+     */
+    private fun onShiftKey() {
+        val now = SystemClock.uptimeMillis()
+        when {
+            shiftLock -> {
+                shiftLock = false
+                shift = false
+            }
+            // 连点第二下：从「下一格大写」升级成锁定
+            shift && now - lastShiftTapAt <= SHIFT_DOUBLE_TAP_MS -> shiftLock = true
+            // 隔了一会儿再点：当作取消，而不是原地不动
+            shift -> shift = false
+            else -> shift = true
+        }
+        lastShiftTapAt = now
+        // 切大小写时先退出分号位，之后由 refreshCandidates 决定要不要换回来
+        semiSlotActive = false
+        updateSemiSlot()
+        refreshCandidates()
+    }
+
+    /** 一次性大写：出过一格字母就复位；锁定态不动。 */
+    private fun consumeOneShotShift() {
+        if (!shift || shiftLock) return
+        shift = false
+        // 组合态下这格已经让给分号了，别把 ⇧ 的底色涂到分号上
+        if (!semiSlotActive) applyShiftVisual()
+    }
 
     /** 组合态开始/结束时，只把左下角那格在 ⇧ 和 ; 之间换掉。 */
     private fun updateSemiSlot() {
@@ -1634,16 +1718,45 @@ class AiImeService : InputMethodService() {
         if (semiSlotActive) {
             key.text = ";"
             key.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
+            // 这格此刻是分号，不该再带着大小写的底色
+            key.background = SkinDrawables.keyInset(pal)
+            key.setTextColor(pal.onSurface)
         } else {
             key.text = "⇧"
             key.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            applyShiftVisual()
         }
     }
 
-    private fun charKey(c: Char): KeySpec {
-        val label = if (shift) c.uppercaseChar().toString() else c.toString()
-        return KeySpec(label, 1f, KeyAction.Text(label))
+    /**
+     * 只改 ⇧ 这一格的样子，不重建键盘。
+     * 键面字母固定大写之后，这里就是唯一能看出「现在会不会打大写」的地方：
+     * 锁定用实心强调色，一次性用浅色胶囊，关着就是普通键。
+     */
+    private fun applyShiftVisual() {
+        val key = semiSlotView ?: return
+        key.background = when {
+            shiftLock -> SkinDrawables.keyAccentInset(pal)
+            shift -> SkinDrawables.pillAccentInset(pal)
+            else -> SkinDrawables.keyInset(pal)
+        }
+        key.setTextColor(
+            when {
+                shiftLock -> pal.onAccent
+                shift -> pal.accent
+                else -> pal.onSurface
+            }
+        )
     }
+
+    /**
+     * 字母键：键面恒为大写，跟 iOS / Gboard 以及自家九宫格的 ABC 字母组一致。
+     * 注意键位是在建键盘时一次性生成的，[KeyAction.Text] 里只放小写字母原文；
+     * 上屏时再按当时的 shift 决定大小写（见 [onKey]），否则大小写会被烘死在键位上，
+     * 切换 shift 不重建键盘就永远打大写。
+     */
+    private fun charKey(c: Char): KeySpec =
+        KeySpec(c.uppercaseChar().toString(), 1f, KeyAction.Text(c.toString()))
 
     private fun enterLabel(): String {
         val options = currentInputEditorInfo?.imeOptions ?: 0
@@ -1729,32 +1842,53 @@ class AiImeService : InputMethodService() {
         }
     }
 
+    /**
+     * 全键盘：四行都按 10 格等分，键宽才会上下对齐。
+     *
+     * 第二行不再放撇号（符号页里有），改成两侧各 0.5 的留白，跟 iOS / 搜狗 / 微信一致；
+     * 第三行 ⇧、⌫ 各 1.5，正好补满 10 格。以前三行分别是 10 / 10.5 / 9.6 格，
+     * 字母宽窄差 5%，底行还差 10%，一眼就能看出不齐。
+     */
     private fun letterRows(): List<RowSpec> = listOf(
         RowSpec("qwertyuiop".map { charKey(it) }),
-        // 分号在输入过程中会顶替左下角的 ⇧（见 shiftSlotKey），这里只留单引号并占满剩余宽度
         RowSpec(
             listOf(KeySpec("", 0.5f, KeyAction.Spacer)) +
                 "asdfghjkl".map { charKey(it) } +
-                listOf(KeySpec("'", 1.0f, KeyAction.Text("'"), textSize = 18f))
+                listOf(KeySpec("", 0.5f, KeyAction.Spacer))
         ),
         RowSpec(
-            listOf(shiftSlotKey()) + "zxcvbnm".map { charKey(it) } + listOf(
-                KeySpec("⌫", 1.3f, KeyAction.Delete, textSize = 19f)
+            listOf(shiftSlotKey(1.5f)) + "zxcvbnm".map { charKey(it) } + listOf(
+                KeySpec("⌫", 1.5f, KeyAction.Delete, textSize = 19f)
             )
         ),
-        RowSpec(
-            listOf(
-                KeySpec("123", 1.1f, KeyAction.ToSymbols, textSize = 16f),
-                KeySpec(",", 0.8f, KeyAction.Text(",")),
-                KeySpec(";", 0.8f, KeyAction.Text(";")),
-                KeySpec("空格", 3.0f, KeyAction.Space, textSize = 15f),
-                // 中英切换贴在空格右侧，单字高亮显示当前状态
-                KeySpec("", 1.15f, KeyAction.ToggleChinese, highlight = chinese),
-                KeySpec(".", 0.8f, KeyAction.Text(".")),
-                KeySpec(enterLabel(), 1.4f, KeyAction.Enter, accent = true, textSize = 15f)
-            )
-        )
+        RowSpec(bottomRowKeys())
     )
+
+    /**
+     * 字母页底行，合计 10 格。
+     *
+     * 去掉常驻的「；」（符号页第 1 屏就有，而且组合态它已经会顶替左下角 ⇧），
+     * 把空间让给空格和表情直达：空格 3.95 格 ≈ 39.5%，和微信键盘差不多。
+     * 逗号句号的键面跟着中英切换走，中文模式显示「，」「。」，
+     * 否则键面写着 "." 实际打出「。」，用户会以为自己打的是英文句点。
+     */
+    private fun bottomRowKeys(): List<KeySpec> = listOf(
+        KeySpec("123", 1.1f, KeyAction.ToSymbols, textSize = 16f),
+        KeySpec("😊", 0.85f, KeyAction.ToEmoji, textSize = 18f),
+        KeySpec(punctLabel(","), 0.85f, KeyAction.Text(","), textSize = 20f),
+        KeySpec("空格", 3.95f, KeyAction.Space, textSize = 15f),
+        KeySpec(punctLabel("."), 0.85f, KeyAction.Text("."), textSize = 20f),
+        // 中英切换贴在空格右侧，键面由 LangKeyView 自己画
+        KeySpec("", 1.1f, KeyAction.ToggleChinese, highlight = chinese),
+        KeySpec(enterLabel(), 1.3f, KeyAction.Enter, accent = true, textSize = 15f)
+    )
+
+    /** 逗号/句号键面：中文模式显示全角，跟实际输出一致。 */
+    private fun punctLabel(halfShape: String): String = when {
+        !chinese -> halfShape
+        halfShape == "," -> "，"
+        else -> "。"
+    }
 
     /** 表情页：常用 emoji，点一下直接上屏 */
     private fun emojiRows(): List<RowSpec> {
@@ -1765,24 +1899,66 @@ class AiImeService : InputMethodService() {
             RowSpec(faces.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f) }),
             RowSpec(hands.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f) }),
             RowSpec(misc.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f) }),
-            symbolBottomRow()
+            symbolBottomRow(backToSymbolsKey())
         )
     }
 
-    /** 符号页统一底部行：ABC / 空格 / 回车 +「»」切到下一个符号页 */
-    private fun symbolBottomRow(): RowSpec = RowSpec(
+    /**
+     * 符号页统一底部行：ABC / 空格 / 回车 + 翻页键，合计 10 格，跟字母页等宽。
+     *
+     * 翻页键上直接写「第几页/共几页」，替代原来的「»」：以前只能一路点着翻，
+     * 翻到第几屏全凭记忆，找表情要连点四次。
+     */
+    private fun symbolBottomRow(nav: KeySpec? = null): RowSpec = RowSpec(
         listOf(
-            KeySpec("ABC", 1.15f, KeyAction.ToLetters, textSize = 15f),
-            KeySpec(",", 0.8f, KeyAction.Text(",")),
-            KeySpec("空格", 2.5f, KeyAction.Space, textSize = 15f),
-            KeySpec(".", 0.8f, KeyAction.Text(".")),
-            KeySpec("»", 0.8f, KeyAction.NextSymbol, textSize = 17f),
-            KeySpec(enterLabel(), 1.35f, KeyAction.Enter, accent = true, textSize = 15f)
+            KeySpec("ABC", 1.3f, KeyAction.ToLetters, textSize = 15f),
+            KeySpec(punctLabel(","), 0.9f, KeyAction.Text(","), textSize = 20f),
+            KeySpec("空格", 4.5f, KeyAction.Space, textSize = 15f),
+            KeySpec(punctLabel("."), 0.9f, KeyAction.Text("."), textSize = 20f),
+            nav ?: nextSymbolKey(),
+            KeySpec(enterLabel(), 1.5f, KeyAction.Enter, accent = true, textSize = 15f)
         )
     )
 
-    /** 符号页 1：数字 + 常用西文符号 + 基本括号 */
+    /** 翻页键：键面即页码，点一下翻下一页。 */
+    private fun nextSymbolKey(): KeySpec = KeySpec(
+        "${symbolPageIndex()}/$SYMBOL_PAGE_COUNT", 0.9f, KeyAction.NextSymbol, textSize = 13f
+    )
+
+    private fun symbolPageIndex(): Int = when (page) {
+        Page.SYMBOLS -> 1
+        Page.SYMBOLS2 -> 2
+        Page.SYMBOLS3 -> 3
+        Page.SYMBOLS4 -> 4
+        Page.SYMBOLS5 -> 5
+        else -> 1
+    }
+
+    /** 表情页的翻页键换成返回箭头，点一下回符号首页。 */
+    private fun backToSymbolsKey(): KeySpec =
+        KeySpec("‹", 0.9f, KeyAction.ToSymbols, textSize = 17f)
+
+    /**
+     * 符号页 1：中文标点。原来第一屏是 1-0 和 @#$，中文标点要再翻一屏，
+     * 但数字已经有 123 入口，标点才是点「符号」时最想找的东西。
+     */
     private fun symbolRows(): List<RowSpec> = listOf(
+        RowSpec(listOf("，", "。", "？", "！", "、", "；", "：", "\u201C", "\u201D", "…").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+        }),
+        RowSpec(
+            listOf("（", "）", "《", "》", "【", "】", "「", "」", "·").map {
+                KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+            } + listOf(KeySpec("⌫", 1f, KeyAction.Delete, textSize = 19f))
+        ),
+        RowSpec(listOf("—", "～", "‘", "’", "￥", "＄", "％", "＃", "＆", "＊").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+        }),
+        symbolBottomRow()
+    )
+
+    /** 符号页 2：数字与西文符号（原来符号页 1 的内容，行宽对齐到 10 格）。 */
+    private fun symbolRows2(): List<RowSpec> = listOf(
         RowSpec("1234567890".map { KeySpec(it.toString(), 1f, KeyAction.Text(it.toString()), textSize = 20f) }),
         RowSpec(listOf("@", "#", "$", "%", "&", "*", "-", "+", "=", "/").map {
             KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
@@ -1790,29 +1966,34 @@ class AiImeService : InputMethodService() {
         RowSpec(
             listOf("(", ")", "[", "]", "{", "}", "<", ">").map {
                 KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
-            } + listOf(KeySpec("⌫", 1.2f, KeyAction.Delete, textSize = 19f))
+            } + listOf(KeySpec("⌫", 2f, KeyAction.Delete, textSize = 19f))
         ),
         symbolBottomRow()
     )
 
-    /** 符号页 2：中文标点与各类括号书名号 */
-    private fun symbolRows2(): List<RowSpec> = listOf(
-        RowSpec(listOf("《", "》", "〈", "〉", "【", "】", "「", "」", "\u301D", "\u301E").map {
+    /** 符号页 3：括号 / 书名号。原页 2 里第三个只剩 9 个键、右边空一列，这里补齐。 */
+    private fun symbolRows3(): List<RowSpec> = listOf(
+        RowSpec(listOf("〈", "〉", "『", "』", "〔", "〕", "〖", "〗", "\u301D", "\u301E").map {
             KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
         }),
         RowSpec(
-            listOf("『", "』", "〔", "〕", "〖", "〗", "\u201C", "\u201D").map {
+            listOf("‘", "’", "‹", "›", "«", "»", "～", "·").map {
                 KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
-            } + listOf(KeySpec("⌫", 1.2f, KeyAction.Delete, textSize = 19f))
+            } + listOf(KeySpec("⌫", 2f, KeyAction.Delete, textSize = 19f))
         ),
-        RowSpec(listOf("、", "。", "，", "；", "：", "？", "！", "…", "—").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
-        }),
+        // 首键是全角空格：直接拿全角空格当键面等于画一个空键，看着像少了一个键，
+        // 所以键面用 U+2423 的「␣」，上屏仍然是全角空格。
+        RowSpec(
+            listOf(KeySpec("␣", 1f, KeyAction.Text("\u3000"), textSize = 19f)) +
+                listOf("♪", "♫", "☀", "☁", "★", "☆", "✓", "✗", "→").map {
+                    KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+                }
+        ),
         symbolBottomRow()
     )
 
-    /** 符号页 3：罗马数字 + 圈号 + 全角数字 */
-    private fun symbolRows3(): List<RowSpec> = listOf(
+    /** 符号页 4：罗马数字 + 圈号 + 全角数字 */
+    private fun symbolRows4(): List<RowSpec> = listOf(
         RowSpec(listOf("Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ").map {
             KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
         }),
@@ -1821,6 +2002,22 @@ class AiImeService : InputMethodService() {
         }),
         RowSpec(listOf("①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩").map {
             KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
+        }),
+        symbolBottomRow()
+    )
+
+    /** 符号页 5：数学运算 / 箭头 / 货币 / 单位。第一行原来有 11 个键，比别的行窄 10%。 */
+    private fun symbolRows5(): List<RowSpec> = listOf(
+        RowSpec(listOf("±", "×", "÷", "≠", "≤", "≥", "≈", "∞", "√", "∑").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+        }),
+        RowSpec(
+            listOf("∫", "→", "←", "↑", "↓", "↔", "↕", "⇒").map {
+                KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+            } + listOf(KeySpec("⌫", 2f, KeyAction.Delete, textSize = 19f))
+        ),
+        RowSpec(listOf("￥", "€", "£", "¢", "₩", "₽", "₹", "°", "℃", "℉").map {
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
         }),
         symbolBottomRow()
     )
@@ -1881,36 +2078,24 @@ class AiImeService : InputMethodService() {
     }
 
 
-    /** 符号页 4：数学运算 / 箭头 / 货币 / 单位 */
-    private fun symbolRows4(): List<RowSpec> = listOf(
-        RowSpec(listOf("±", "×", "÷", "≠", "≤", "≥", "≈", "∞", "√", "∑", "∫").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
-        }),
-        RowSpec(
-            listOf("→", "←", "↑", "↓", "⇒", "⇐", "⇑", "⇓", "↔", "↕").map {
-                KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
-            } + listOf(KeySpec("⌫", 1.2f, KeyAction.Delete, textSize = 19f))
-        ),
-        RowSpec(listOf("￥", "€", "£", "¢", "₩", "₽", "₹", "°", "℃", "℉").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
-        }),
-        symbolBottomRow()
-    )
-
-
     private fun onKey(action: KeyAction) {
         // 一开始打字就把引导气泡收走：它压在键位上，别挡着敲字
         binding?.let { hideToolsHint(it) }
         when (action) {
-            is KeyAction.Text -> onText(action.value)
-            KeyAction.Space -> onSpace()
-            KeyAction.Shift -> {
-                shift = !shift
-                // 切换大小写时先退出分号位，重建后再由 refreshCandidates 决定要不要换回来
-                semiSlotActive = false
-                renderKeyboard()
-                refreshCandidates()
+            is KeyAction.Text -> {
+                // 大小写在按下的这一刻才定：键位是建键盘时生成的，不能提前烘死
+                val raw = action.value
+                val text = if (shift && raw.length == 1 && raw[0] in 'a'..'z') {
+                    raw.uppercase()
+                } else {
+                    raw
+                }
+                onText(text)
+                // 一次性大写只作用于这一格字母，标点、符号不消耗它
+                if (text.length == 1 && text[0].isLetter()) consumeOneShotShift()
             }
+            KeyAction.Space -> onSpace()
+            KeyAction.Shift -> onShiftKey()
             KeyAction.Delete -> deleteBackward()
             KeyAction.Enter -> {
                 // 光标在面板里：回车＝发送问题；光标在宿主里：回车就该是宿主的动作
@@ -1937,15 +2122,23 @@ class AiImeService : InputMethodService() {
                 page = Page.LETTERS
                 renderKeyboard()
             }
+            KeyAction.ToEmoji -> {
+                page = Page.EMOJI
+                renderKeyboard()
+            }
             KeyAction.NextSymbol -> {
-                page = when (page) {
+                val target = when (page) {
                     Page.SYMBOLS -> Page.SYMBOLS2
                     Page.SYMBOLS2 -> Page.SYMBOLS3
                     Page.SYMBOLS3 -> Page.SYMBOLS4
-                    Page.SYMBOLS4 -> Page.EMOJI
+                    Page.SYMBOLS4 -> Page.SYMBOLS5
+                    // 表情有自己的直达键，循环翻页回到标点首页就好
                     else -> Page.SYMBOLS
                 }
+                Diag.d("nextSymbol $page -> $target")
+                page = target
                 renderKeyboard()
+                Diag.d("nextSymbol rendered $page")
             }
             KeyAction.ToggleChinese -> {
                 chinese = !chinese
@@ -1970,6 +2163,11 @@ class AiImeService : InputMethodService() {
     /** 字母/标点：中文模式先喂给 Rime，未被吞掉才原样上屏。 */
     private fun onText(text: String) {
         binding?.let { hideToolsHint(it) }
+        // emoji 是代理对，逐 char 喂给 Rime 只会被当成乱码，直接上屏
+        if (text.any { it.isSurrogate() }) {
+            commit(text)
+            return
+        }
         // 引擎未就绪（部署中或上次部署失败）：先把字母攒起来。
         // 原来只有 PREPARING 才缓存，FAILED 时直接把拼音当英文上屏，
         // 用户看到的就是「键盘打不出中文」，还以为按键丢了。
@@ -2225,10 +2423,54 @@ class AiImeService : InputMethodService() {
         if ((ic.getSelectedText(0)?.length ?: 0) > 0) {
             ic.commitText("", 1)
         } else {
-            ic.deleteSurroundingText(1, 0)
+            val before = runCatching { ic.getTextBeforeCursor(32, 0) }.getOrNull()
+            ic.deleteSurroundingText(emojiSafeUnitsBefore(before, 1), 0)
         }
         refreshCandidates()
     }
+
+    private val ZWJ = 0x200D
+
+    /**
+     * 退格要删「一个字」，不是「一个 char」。
+     *
+     * deleteSurroundingText(1) 删的是一个 UTF-16 单元，emoji 是代理对，删一半只会留下
+     * 半个字符（真机上表现为按一下没反应，得连按两下才干净）。所以按码点往前数：
+     * 代理对算 2，肤色/变体选择符/键帽跟着主字符一起删，家庭和职业类 ZWJ 组合整串删掉。
+     */
+    private fun emojiSafeUnitsBefore(text: CharSequence?, fallback: Int): Int {
+        if (text.isNullOrEmpty()) return fallback
+        var i = text.length
+        var units = 0
+        while (i > 0) {
+            // 尾部的修饰符先吃掉（VS16、肤色、键帽、标签字符）
+            while (i > 0 && isEmojiModifier(Character.codePointBefore(text, i))) {
+                val cp = Character.codePointBefore(text, i)
+                val c = Character.charCount(cp)
+                i -= c
+                units += c
+            }
+            if (i == 0) break
+            val cp = Character.codePointBefore(text, i)
+            val c = Character.charCount(cp)
+            i -= c
+            units += c
+            // 「人 + ZWJ + 人」这种连写：继续往前吃一个零宽连接符和它前面的人
+            if (i > 0 && Character.codePointBefore(text, i) == ZWJ) {
+                i -= 1
+                units += 1
+                continue
+            }
+            break
+        }
+        return units.coerceAtLeast(fallback)
+    }
+
+    private fun isEmojiModifier(cp: Int): Boolean =
+        cp == 0x20E3 ||                       // 键帽组合符
+            cp in 0xFE00..0xFE0F ||           // 变体选择符（❤️ 这类）
+            cp in 0x1F3FB..0x1F3FF ||         // 肤色
+            cp in 0xE0020..0xE007F           // 旗帜的标签字符
 
     private fun sendEnter() {
         // 光标在面板里：回车＝换行，不能走宿主的 editor action（会把微信消息直接发出去）
@@ -3008,8 +3250,9 @@ class AiImeService : InputMethodService() {
             editable.delete(from, to)
             edit.setSelection(from)
         } else if (from > 0) {
-            editable.delete(from - 1, from)
-            edit.setSelection(from - 1)
+            val n = emojiSafeUnitsBefore(editable.subSequence(0, from), 1)
+            editable.delete(from - n, from)
+            edit.setSelection(from - n)
         }
         renderAskPanel()
     }

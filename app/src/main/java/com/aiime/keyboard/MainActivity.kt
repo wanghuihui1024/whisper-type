@@ -124,6 +124,15 @@ class MainActivity : AppCompatActivity() {
             Triple("double_pinyin_mspy", "tazotmgzwofaleyigehsbk", "他昨天给我发了一个红包"),
             Triple("double_pinyin_mspy", "nizlgjufmene", "你在干什么呢"),
             Triple("double_pinyin_mspy", "wodekydidklemzyb", "我的快递到了没有"),
+            // 品牌词：dsiedi 既是「懂车帝」也是「动车帝」，词库里得有这个词才排得到第一
+            Triple("double_pinyin_mspy", "dsiedi", "懂车帝"),
+            // 行业词：财务报表（cai=cl / wu / bao=bk / biao=bc），验证行业词表已进库且排到第一
+            Triple("double_pinyin_mspy", "clwubkbc", "财务报表"),
+            // 两字行业词（权重只给 5e4 的那一档）：光伏、净息差
+            Triple("double_pinyin_mspy", "gdfu", "光伏"),
+            Triple("double_pinyin_mspy", "j;xiia", "净息差"),
+            // 反向守护：同音的日常词不能被行业词顶掉（车床/车窗，车床已压到 3e4）
+            Triple("double_pinyin_mspy", "ieid", "车窗"),
             Triple("double_pinyin_abc", "nihk", "你好"),
             Triple("double_pinyin_pyjj", "nihd", "你好"),
             Triple("wubi86", "wqvb", "你好")
@@ -356,27 +365,24 @@ class MainActivity : AppCompatActivity() {
         }
         titleRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
-        if (isActive) {
-            titleRow.addView(TextView(this).apply {
-                text = getString(R.string.account_active)
-                textSize = 11f
-                setTextColor(color(R.color.success))
-            })
-        } else {
-            titleRow.addView(TextView(this).apply {
-                text = getString(R.string.account_use)
-                textSize = 11f
-                setTextColor(color(R.color.accent))
+        // 两种状态共用同一套内边距和字号：药丸背景只是多一层 drawable，
+        // 不再额外加 padding，否则行高会被撑大，「当前使用」和「设为当前」就会一高一低。
+        titleRow.addView(TextView(this).apply {
+            text = getString(if (isActive) R.string.account_active else R.string.account_use)
+            textSize = 11f
+            setTextColor(color(if (isActive) R.color.success else R.color.accent))
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            if (!isActive) {
+                // 只有可点的那一侧加药丸底，文字位置靠 padding 对齐
                 setBackgroundResource(R.drawable.bg_pill_soft)
-                setPadding(dp(10), dp(5), dp(10), dp(5))
                 setOnClickListener {
                     Prefs.setActiveId(provider.id)
                     AccountCache.invalidate(provider.id)
                     renderProviders()
                     refreshAccounts()
                 }
-            })
-        }
+            }
+        })
         card.addView(titleRow)
 
         card.addView(TextView(this).apply {
