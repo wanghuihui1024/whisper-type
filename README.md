@@ -1,7 +1,7 @@
 # 轻语输入法（AiIme）
 
 Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 → 点选直接上屏。
-界面极简：一条状态栏 + 竖排回复卡片。**默认不显示键盘**，只给回复；要自己打字时点右上角「键盘」切回来。
+默认显示全键盘，点顶部操作行的「生成回复」展开竖排回复卡片；卡片模式下点「切回键盘」返回打字。
 
 许可证：[GPL-3.0](LICENSE)。本项目内置的 `liblibrime_jni.so` 由 Trime 构建、含 GPL-3.0 代码，
 第三方组件与词库的许可情况见 [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md)。
@@ -10,41 +10,49 @@ Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 
 
 | 能力 | 说明 |
 | --- | --- |
-| AI 回复建议 | 竖排整行卡片（最多 4 条），点一下整句插入输入框；长按复制 |
-| 两种模式 | 默认「建议模式」不显示键盘，只占约 1/3 屏；点「键盘」切到手动输入，再点「建议」切回 |
-| 读屏理解上下文 | 无障碍服务按屏幕顺序取当前界面文字，自动定位聊天列表容器，过滤时间/按钮等噪声 |
-| 多账号 | DeepSeek / 豆包（火山方舟）/ WorkBuddy / 任意 OpenAI 兼容端点，可同时配置多个，随时切换 |
-| 模型目录 | 内置 21 家服务商（智谱、DeepSeek、豆包、通义、Kimi、MiniMax、混元、文心、星火、阶跃、硅基流动、魔搭、OpenRouter、Groq、Gemini、Ollama…），装好即有默认通道 |
-| 账号信息 | DeepSeek 走 `/user/balance` 显示真实余额；其他服务显示本地调用次数、Key 尾号、模型（官方未开放余额接口） |
-| 生成控制 | 建议条数 2–4、语气（自然/简洁/热情/幽默）、进入界面自动生成开关 |
-| 隐私 | 聊天文字只在内存，生成时才发给你配置的服务商；不落盘、不上传第三方 |
-| 设置入口 | 键盘右上角 `⚙` 随时进设置（换模型、换输入方案、调条数）；长按顶部模型名也能进 |
-| 中文输入（全拼 / 双拼 / 五笔） | ✅ 内置 Rime 引擎，11 个方案：全拼（明月拼音）、双拼 7 种（自然码/兼容搜狗、紫光、小鹤、微软、智能ABC、拼音加加、四通）、五笔 3 种（86、98、五笔·拼音混输）；**设置页「输入方案」按类型分组，可折叠**，键盘顶部有候选栏，`中/英` 键切换中英，长按 `中/英` 也能换方案 |
-| 键盘布局 | ✅ 全键盘 / 九宫格拼音 / 九宫格五笔（设置 → 键盘布局，自动切到对应 Rime 方案） |
+| AI 回复建议 | 键盘弹出后自动读屏生成（可在首页关闭），点「生成回复」展开竖排整行卡片（2–4 条，默认 3 条），点一下整句插入输入框；长按可复制，或让 AI 改写（更短 / 更正式 / 换个说法） |
+| 两种输入形态 | 键盘模式直接打字；点「生成回复」切到建议卡片，卡片模式点「切回键盘」返回。生成中显示进度，也可点「换一批」重新生成 |
+| 读屏理解上下文 | 无障碍服务按屏幕顺序取当前界面文字，自动定位聊天列表容器，过滤时间/按钮等噪声；微信 8.0.52+ 对无障碍隐藏界面文字时，Android 11+ 会自动用系统截图 + 本地 ML Kit OCR 兜底（截图只在本机识别，不上传） |
+| 多账号 | 共 21 个通道类型：内置「默认 AI」（智谱 GLM Flash，带内置额度）与免 Key 的「试用 AI」（公共通道、限速）；另有智谱、DeepSeek、豆包（火山方舟）、通义、Kimi、MiniMax、混元、文心、星火、阶跃、硅基流动、魔搭、OpenRouter、Groq、OpenAI、Gemini、Ollama、WorkBuddy、自定义（OpenAI 兼容），可同时配置多个、随时切换 |
+| 模型目录 | 按「默认 / 国内 / 海外 / 聚合·本地 / 自定义」分组，免费档有标签和筛选；装好即有默认通道，模型名、Base URL、语音模型都可改 |
+| 账号信息 | DeepSeek 走 `/user/balance`、OpenRouter 走 `/credits`，自定义端点兼容 `/me`（`username`/`balance`/`points` 等字段）；其余服务显示本地调用次数与模型名（官方未开放余额接口） |
+| 生成控制 | 建议条数 2–4、语气（自然/简洁/热情/幽默）、「显示键盘时自动生成」开关；另有上屏后联想（3–6 条，会记住选词习惯） |
+| 语音输入 | 「语音转文字」录音上屏；识别语言可选自动/普通话/粤语/英语/日语/韩语；说完自动整理标点，并给出同音错字纠错候选；设置里可开启整段翻译（英语/日语/韩语/繁体中文）；支持「换行 / 空格 / 清空输入框 / 撤销」等语音指令 |
+| 问一下 AI | 工具面板里的多轮问答，支持流式输出、相册附图提问、思考过程开关；回答可直接插入输入框；对话记忆 30 分钟无互动自动过期，最多保留约 6 轮 |
+| 编辑工具 | 剪贴板历史（仅内存、退出即清，可置顶/删除）、全选/复制/粘贴/清空/光标左右移动/撤销；选中文字可让 AI 润色、缩短、扩写或改成正式语气 |
+| 自定义短语 | 设置里按「编码 + 空格 + 文本」批量配置，输入编码即出候选 |
+| 隐私 | 聊天上下文只在生成时发给你配置的服务商；联想/候选词与「问一下 AI」的多轮记忆保存在本机（对话记忆 30 分钟过期）；剪贴板历史和语音录音不落盘（录音识别完即丢弃）。详见应用内「隐私」说明 |
+| 设置入口 | 键盘顶部操作行的 `⚙` 随时进设置（模型、语音、手写、输入方案、外观、联想、按键反馈等）；长按顶部模型名也能进 |
+| 中文输入（全拼 / 双拼 / 五笔） | ✅ 内置 Rime 引擎，共 14 个方案：全拼（26 键）、双拼 8 种（自然码、搜狗、紫光、小鹤、微软、智能ABC、拼音加加、四通）、五笔 3 种（86、98、五笔·拼音混输），以及九宫格拼音、九宫格五笔；**设置页「输入方案」按类型分组、可折叠**，键盘顶部有候选栏，`中/英` 键切换中英，长按 `中/英` 键换方案 |
+| 键盘布局 | ✅ 全键盘 / 九宫格拼音 / 九宫格五笔（设置 → 键盘布局；选九宫格自动切到对应 Rime 方案，切回全键盘恢复原方案） |
 | 皮肤 / 明暗 | ✅ 4 款皮肤（晴空、墨玉、青竹、暖沙），每款自带白天 + 夜间两套配色；明暗可选「跟随系统 / 白天 / 夜间」，切换即时生效 |
-| 手写输入 | ✅ 键盘右上角「手写」，画完点识别；走百度手写 OCR，需在 设置 → 手写输入 填 API Key / Secret Key |
+| 手写输入 | ✅ 优先走百度手写 OCR（设置 → 手写输入填 API Key / Secret Key）；没填百度 Key 时复用当前智谱通道的 Key 走视觉模型识别；两条都没有则不可用 |
+| 按键反馈 | ✅ 按键音（多种音色）与震动各自独立开关，强度滑条当场试听/感受，拖到 0 即关闭 |
 | 首次引导 | ✅ 装好后第一次打开应用，4 张可左右滑动的图讲清「能干什么 / 怎么开始打字」，最后一张是「开始使用」；看过一次不再出现 |
-| 版本更新 | ✅ 打开应用自动检查（12 小时一次），有新版弹窗显示更新说明 + 「立即更新」，应用内下载并拉起系统安装器；设置页可看当前版本、手动检查 |
+| 版本更新 | ✅ 键盘每次弹出 / 主界面回前台时静默检查（12 小时节流），有新版先在键盘顶部出更新条，点击进主界面弹窗；应用内下载，校验 sha256 与安装包签名后拉起系统安装器；设置页可看当前版本、手动检查 |
 
 ## 安装（Android 8.0+）
 
-1. 安装 `app-debug.apk`（约 27 MB，含中文词库）。
-2. 打开「轻语输入法」→ 点「去开启」→ 系统设置里启用「轻语输入法」。
+1. 安装 release APK（约 91 MB，含中文词库与离线 OCR 模型；debug 包约 95 MB）。
+2. 打开「轻语输入法」→ 点「去开启」→ 系统设置里启用「轻语输入法 · AI 回复」。
 3. 点「去授权」→ 无障碍里启用「轻语 · 屏幕内容读取」。
-4. 直接就能用：默认通道已配好。想换模型去「设置 → 模型服务商」，挑一家填 Key；「设置 → 当前模型」里切换。
-5. 在任意输入框切换到「轻语输入法」，打开微信聊天窗口，卡片就会出现建议。
+4. 默认通道已配好：内置「默认 AI」（有内置额度时直接可用）和免 Key 的「试用 AI」（公共通道，可能限速/失效）。想换模型去「设置 → 模型服务商」挑一家填 Key，在「设置 → 当前模型」里切换。
+5. 在任意输入框切换到「轻语输入法」，打开聊天窗口：键盘弹出后会自动生成建议，点「生成回复」查看卡片。QQ 等应用可直接读屏；微信 8.0.52+ 若读不到文字，Android 11+ 会自动截图 OCR 兜底（首次可能需要按提示重开一次无障碍）。
 
 ## 账号配置参考
 
 | 服务 | Base URL | 模型 | 备注 |
 | --- | --- | --- | --- |
-| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | 支持余额查询 |
+| 默认 AI（智谱） | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` | 内置额度；语音识别默认 `glm-asr`，可在设置里改 |
+| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | 支持余额查询（`/user/balance`） |
 | 豆包 · 火山方舟 | `https://ark.cn-beijing.volces.com/api/v3` | `ep-xxxxxxxx` 或 `doubao-1.5-pro-32k-250115` | 需在方舟控制台开通接入点 |
-| WorkBuddy | 仅企业开放平台提供 | 控制台给出的 model ID | 桌面端不对外提供 API Key；个人版请用 DeepSeek/豆包 |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `Qwen/Qwen3-8B` | 语音识别默认 XingChenASR，部分模型免费 |
+| WorkBuddy | 仅企业开放平台提供 | 控制台给出的 model ID | 个人版不对外提供 API Key；个人使用请选 DeepSeek / 智谱 / 豆包等 |
 | 自定义 | 任意 | 任意 | 中转站 / 本地 Ollama 反代 |
 
 > Base URL 填到版本号为止（`/v1`、`/api/v3`），应用自动拼 `/chat/completions`。
-> 账号卡片上的余额来自 `GET {base}/user/balance`，也兼容 `/me` 返回 `username` / `balance` / `points` 等字段。
+> 账号卡片上的余额来自 `GET {base}/user/balance`（DeepSeek）或 `/credits`（OpenRouter）；
+> 自定义端点也兼容 `/me` 返回 `username` / `balance` / `points` 等字段。
 
 ## 代码结构
 
@@ -52,23 +60,46 @@ Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 
 app/src/main/java/com/aiime/keyboard/
 ├── MainActivity.kt              首页：启用状态 / 账号卡片 / 偏好
 ├── OnboardingActivity.kt        首次启动引导：4 张可滑动的功能图 + 开始使用
-├── SettingsActivity.kt          设置：当前模型切换、生成参数、上下文、系统入口
-├── VendorPickerActivity.kt      模型服务商目录（21 家，分组 + 免费/付费标签）
+├── SettingsActivity.kt          设置：模型、语音、手写、方案、外观、联想、反馈等
+├── VendorPickerActivity.kt      模型服务商目录（21 个通道类型，分组 + 免费标签）
 ├── ProviderEditActivity.kt      账号编辑 + 连接测试
-├── ime/AiImeService.kt          输入法服务：键盘绘制、按键、回复卡片
+├── ImagePickActivity.kt         问 AI 附图：相册选图中转
+├── ProcessTextActivity.kt       系统分享文本入口
+├── UpgradeReceiver.kt           安装完成后的升级处理
+├── ime/AiImeService.kt          输入法服务：键盘绘制、回复卡片、语音、手写、工具面板
 ├── context/ScreenReaderService.kt   无障碍服务（仅键盘可见时采集）
-├── context/ScreenTextExtractor.kt   无障碍树 → 文本行（含噪声过滤）
+├── context/ScreenTextExtractor.kt   无障碍树 / OCR 结果 → 文本行（含噪声过滤）
+├── context/ScreenOcr.kt             截图 + 本地 ML Kit OCR 兜底（微信等屏蔽读屏的应用）
 ├── context/ScreenContext.kt         上下文数据 + 内存单例
 ├── ai/AiClient.kt               OpenAI 兼容 HTTP 客户端 + 余额解析
-├── ai/ReplyEngine.kt            提示词构建 + JSON 解析
-├── data/Prefs.kt                账号/偏好存储（SharedPreferences）
-├── data/Updater.kt              版本检查 / 下载 / 拉起安装器
+├── ai/ReplyEngine.kt            回复 / 翻译 / 改写提示词构建与 JSON 解析
+├── ai/AsrClient.kt              语音识别（ASR）客户端
+├── ai/VoiceRecorder.kt          录音与波形反馈
+├── ai/BaiduOcr.kt               百度手写 OCR
+├── ai/ZhipuVisionOcr.kt         智谱视觉模型手写识别兜底
+├── ai/PredictEngine.kt          上屏后联想
+├── ai/AiMemory.kt               「问一下 AI」多轮记忆（30 分钟过期、有轮数上限）
+├── ai/AccountCache.kt           账号余额 / 用户名缓存
+├── data/Prefs.kt                账号 / 偏好存储（SharedPreferences）
+├── data/Provider.kt             服务商类型、默认地址、分组与余额路径
+├── data/UsageStats.kt           本地调用次数 / token 统计
+├── data/CandidateMemory.kt      候选词学习（落盘）
+├── data/PredictMemory.kt        联想词学习（落盘）
+├── data/ClipHistory.kt          剪贴板历史（仅内存，退出即清）
+├── data/PhraseStore.kt          自定义短语
+├── data/Updater.kt              版本检查 / 下载 / sha256 + 签名校验 / 拉起安装器
+├── rime/RimeEngine.kt           Rime 引擎封装、方案切换、九宫格联动
 ├── theme/Skin.kt                皮肤取色表：4 款皮肤 × 白天/夜间
 ├── theme/SkinManager.kt         皮肤 + 明暗模式解析、变更通知（AppCompat 夜间模式同步）
 ├── theme/SkinDrawables.kt       按皮肤现画键盘背景（按键 / 胶囊 / 卡片 / 圆角底板）
 ├── ui/UpdatePrompt.kt           新版本弹窗 + 下载进度
 ├── ui/SnapPager.kt              整页吸附的横向容器（引导页翻页用，无额外依赖）
-└── ui/FormUi.kt                 表单行组件
+├── ui/FormUi.kt                 表单行组件
+├── ui/HandwritingView.kt         手写画板
+├── ui/LangKeyView.kt            中/英键（长按弹出方案列表）
+├── ui/KeySounds.kt              按键音色
+├── ui/KeyFeedback.kt           按键声音 / 震动反馈
+└── ui/WebLink.kt / CjkFont.kt / SwapHost.kt
 ```
 
 ## 皮肤与明暗
@@ -83,6 +114,8 @@ app/src/main/java/com/aiime/keyboard/
 
 见 [DEBUG.md](DEBUG.md)（命令行）、[IDEA-DEBUG.md](IDEA-DEBUG.md)（IDEA Ultimate 断点）、[NO-CABLE-DEBUG.md](NO-CABLE-DEBUG.md)（没有数据线：无线调试 / 模拟器）。命令行版包含：adb 一条命令启用输入法/无障碍、`adb logcat -s AiIme` 日志埋点、Android Studio 断点位置、本地 mock 接口（`tools/mock_server.py`，不消耗额度）、常见故障排查表。
 
+服务商接入细节见 [docs/AI-PROVIDERS.md](docs/AI-PROVIDERS.md)，Rime 集成见 [docs/RIME-INTEGRATION.md](docs/RIME-INTEGRATION.md)。
+
 ## 构建
 
 ```bash
@@ -95,7 +128,8 @@ debug 和 release **用同一张证书**，手机上才能用 debug 包验证「
 keystore 和密码都不入库，**必须单独备份**——丢了就再也发不出能覆盖安装的新版本。
 keystore 缺失时编译会退回 debug 签名（仍能编译，但别拿去发布）。
 
-环境：JDK 17、Android SDK 34、Gradle 8.9（wrapper 已带）。
+环境：JDK 17、Android SDK 34（minSdk 26 / Android 8.0）、Gradle 8.9（wrapper 已带）。
+release 只打包 `arm64-v8a` 与 `armeabi-v7a`（x86/x86_64 仅模拟器调试用）。
 
 ### 发版要给老用户推更新
 
@@ -108,7 +142,7 @@ bash release.sh -m "..." --publish         # 再自动建 Release 并上传附�
 
 发版前只改 `app/build.gradle.kts` 的 `versionCode`（必须 +1）和 `versionName`，客户端靠这两个值判断要不要提示。更新说明用「；」分隔条目（一个功能点一条，不要写成一句），弹窗里会逐条编号显示。
 
-更新链路：键盘每次弹出 / 主界面回前台时静默检查（12 小时节流）→ 有新版本在键盘顶部出「有新版本 vX 可用 · 去更新」→ 点击进主界面弹窗 → 下载 → **校验签名** → 拉起系统安装器。用户点「稍后再说」后该版本不再打扰。
+更新链路：键盘每次弹出 / 主界面回前台时静默检查（12 小时节流）→ 有新版本在键盘顶部出「有新版本 vX 可用 · 去更新」→ 点击进主界面弹窗 → 下载 → **校验 sha256 与签名证书** → 拉起系统安装器。用户点「稍后再说」后该版本不再打扰。
 
 #### 版本源
 
@@ -127,7 +161,8 @@ UPDATE_MANIFEST_URL=https://gitee.com/junjie2048/whisper-type/raw/master/update.
 
 ## 已知边界
 
-- 读屏依赖无障碍树。微信/QQ 等主流聊天应用可用；部分自绘界面（如游戏、Flutter 强绘制页）拿不到文字。
-- 键盘为英文/符号布局 + Rime 中文引擎（全拼 / 双拼 / 五笔），中文也可以只用建议卡片或系统语音输入完成。Rime 集成细节见 [docs/RIME-INTEGRATION.md](docs/RIME-INTEGRATION.md)。
+- 读屏依赖无障碍树。QQ 等主流聊天应用可用；微信 8.0.52+ 会把界面文字对无障碍隐藏，Android 11+ 由截图 OCR 兜底（需要系统授予无障碍截图能力，失败时按提示关闭再重开无障碍）；部分自绘界面（如游戏、Flutter 强绘制页）仍可能拿不到文字。
+- 键盘为英文/符号布局 + Rime 中文引擎（全拼 / 双拼 / 五笔 / 九宫格），中文也可以只用建议卡片或系统语音输入完成。Rime 集成细节见 [docs/RIME-INTEGRATION.md](docs/RIME-INTEGRATION.md)。
 - 账号密码/Key 明文存于应用私有 SharedPreferences，建议后续接入 EncryptedSharedPreferences。
-- WorkBuddy/豆包的余额接口未公开，卡片显示本地统计；如你有可用接口，把 Base URL 指到带 `/user/balance` 的服务即可自动读取。
+- 余额查询仅 DeepSeek（`/user/balance`）、OpenRouter（`/credits`）与兼容 `/me` 的自定义端点支持；豆包、WorkBuddy 等官方未开放余额接口，卡片显示本地调用统计。如你有可用接口，把 Base URL 指到带余额路径的服务即可自动读取。
+- 「问一下 AI」的多轮记忆与联想/候选词学习会保存在本机（对话记忆 30 分钟过期、最多约 6 轮）；剪贴板历史只在内存、退出即清。
