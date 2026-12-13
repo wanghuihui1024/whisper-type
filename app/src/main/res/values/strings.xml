@@ -474,6 +474,17 @@
     <string name="update_check_failed">检查更新失败：%1$s</string>
     <string name="update_no_release">还没有正式发布的版本</string>
     <string name="update_no_source">当前版本未配置更新地址</string>
+    <!-- 后台下载 -->
+    <string name="update_download_bg_hint">可以返回桌面，下载会在后台继续，完成后通知你</string>
+    <string name="update_download_bg_btn">后台下载</string>
+    <string name="update_pending_title">新版本 %1$s 已下载</string>
+    <string name="update_pending_body">安装包已经下载完成，现在安装吗？</string>
+    <string name="update_pending_install">立即安装</string>
+    <!-- 下载通知 -->
+    <string name="update_notif_channel">版本更新</string>
+    <string name="update_notif_channel_desc">新版本下载完成后的安装提醒</string>
+    <string name="update_notif_ready_title">轻语输入法 %1$s 已下载</string>
+    <string name="update_notif_ready_text">点击安装新版本</string>
 
     <!-- 首次启动引导 -->
     <string name="onboard_skip">跳过</string>

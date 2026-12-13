@@ -13,6 +13,8 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        // 记住当前在前台的 Activity：后台下载完成时才知道能不能直接弹安装器
+        registerActivityLifecycleCallbacks(Foreground)
         // 皮肤/明暗在任何界面起来之前定好，否则设置页会先闪一下系统配色
         SkinManager.init(this)
         UsageStats.init(this)

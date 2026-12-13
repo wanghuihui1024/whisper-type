@@ -410,5 +410,49 @@ object Prefs {
         get() = sp.getString("update_skipped_version", "") ?: ""
         set(v) = sp.edit().putString("update_skipped_version", v).apply()
 
+    /**
+     * 系统下载器里的任务 id（-1 = 没有在跑的任务）。
+     *
+     * 下载交给系统下载器后，App 进程随时可能被杀，任务 id 必须落盘，
+     * 下次启动才能接上「还在下 / 已经下完」的状态。
+     *
+     * 这几个字段用 commit() 而不是 apply()：apply 是异步写盘，
+     * 用户点完「立即更新」立刻把 App 划掉，id 可能还没写进磁盘就丢了，
+     * 结果是包还在下、App 却再也接不上。
+     */
+    var updateDownloadId: Long
+        get() = sp.getLong("update_download_id", -1L)
+        set(v) { sp.edit().putLong("update_download_id", v).commit() }
+
+    /** 正在下载的包地址：App 丢了任务 id 时，用它去系统下载器里反查。 */
+    var updateDownloadUrl: String
+        get() = sp.getString("update_download_url", "") ?: ""
+        set(v) { sp.edit().putString("update_download_url", v).commit() }
+
+    /** 正在下载 / 已下载的版本号，通知和提示文案要用。 */
+    var updateDownloadVersion: String
+        get() = sp.getString("update_download_version", "") ?: ""
+        set(v) { sp.edit().putString("update_download_version", v).commit() }
+
+    /** 下载包的 sha256（发行版说明里写了才有），下载完成后二次校验。 */
+    var updateDownloadSha: String
+        get() = sp.getString("update_download_sha", "") ?: ""
+        set(v) { sp.edit().putString("update_download_sha", v).commit() }
+
+    /**
+     * 期望的 apk 字节数。
+     *
+     * 系统下载器完成后会删掉任务记录（Android 14+ 的行为），
+     * 之后查不到状态，只能靠「文件在不在、大小对不对」判断是否下完。
+     */
+    var updateDownloadSize: Long
+        get() = sp.getLong("update_download_size", 0L)
+        set(v) { sp.edit().putLong("update_download_size", v).commit() }
+
+    /** 已下载完成、等着用户确认安装的 apk 绝对路径。 */
+    var updatePendingApk: String
+        get() = sp.getString("update_pending_apk", "") ?: ""
+        set(v) { sp.edit().putString("update_pending_apk", v).commit() }
+
     // endregion
 }

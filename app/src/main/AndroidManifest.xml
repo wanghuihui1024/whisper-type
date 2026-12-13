@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 应用内下载新版本后拉起系统安装器 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 后台下载完成后发通知提醒用户安装（Android 13+ 运行时授权） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 接收系统下载器的「下载完成」广播：App 在后台被冻结时，只有它能把完成事件送进来 -->
+    <uses-permission android:name="android.permission.RECEIVE_DOWNLOAD_COMPLETED" />
 
     <!-- Android 11+ 需要声明才能发现系统语音识别服务 -->
     <queries>
@@ -39,6 +43,15 @@
         <receiver android:name=".UpgradeReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 系统下载器下载完成：静态注册才能在 App 被冻结时也收到。
+             exported=true 是必须的——DownloadManager 属于 system 进程，算外部发送方。
+             安全由 Updater 里的「文件存在 + 大小 + 签名」三重校验保证，伪造广播也骗不过。 -->
+        <receiver android:name=".data.UpdateReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
 

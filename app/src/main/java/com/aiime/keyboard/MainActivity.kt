@@ -38,6 +38,9 @@ import kotlinx.coroutines.withContext
 /** 键盘顶部更新条点进来时带这个标记：跳过节流，直接弹更新窗 */
 const val EXTRA_OPEN_UPDATE = "open_update"
 
+/** 「新版本已下载」的通知点进来时带这个标记：回到 App 直接续装 */
+const val EXTRA_INSTALL_READY = "install_ready"
+
 class MainActivity : AppCompatActivity() {
     private companion object {
         const val REQ_MIC = 1001
@@ -95,6 +98,12 @@ class MainActivity : AppCompatActivity() {
         if (BuildConfig.DEBUG && intent.getBooleanExtra("mock_update", false)) {
             intent.removeExtra("mock_update")
             Updater.mockLatest()?.let { UpdatePrompt.show(this, it) }
+        }
+        // 仅调试：adb shell am start -n com.aiime.keyboard/.MainActivity --ez test_bg_download true
+        // 不弹窗直接开始下载，用来验证「切后台 → 下完 → 发通知」这条链路
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("test_bg_download", false)) {
+            intent.removeExtra("test_bg_download")
+            Updater.mockLatest()?.let { Updater.startDownload(this, it) }
         }
         // 首次启动先把词库部署好，避免第一次打字等太久
         RimeEngine.prepareAsync(this) { ok ->
@@ -163,8 +172,22 @@ class MainActivity : AppCompatActivity() {
         renderPrefs()
         refreshAccounts()
         loadStatus()
-        UpdatePrompt.resumePendingInstall(this)
+        // 后台下载：接上没下完的任务（App 被杀过也在这里接回来）
+        Updater.resumeBackground(this)
+        // 通知点进来（EXTRA_INSTALL_READY）就直接续装，不再多问一句
+        if (!consumeInstallReady()) UpdatePrompt.resumePendingInstall(this)
         if (!consumeOpenUpdate()) maybeCheckUpdate()
+    }
+
+    /** 「新版本已下载」的通知点进来：直接装。 */
+    private fun consumeInstallReady(): Boolean {
+        if (!intent.getBooleanExtra(EXTRA_INSTALL_READY, false)) return false
+        intent.removeExtra(EXTRA_INSTALL_READY)
+        Updater.restorePending(this)
+        val apk = Updater.pendingApk ?: return false
+        if (!Updater.canInstall(this)) return false
+        Updater.installApk(this, apk)
+        return true
     }
 
     /**
