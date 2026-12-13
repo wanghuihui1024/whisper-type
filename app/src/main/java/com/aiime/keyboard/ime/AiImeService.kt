@@ -393,6 +393,15 @@ class AiImeService : InputMethodService() {
     private val keyRowHeightDp = 42
     private val candidateRowHeightDp = 32
 
+    /**
+     * 字符键（字母 / 数字 / 标点 / 表情）统一字号。
+     *
+     * 42dp 的键高原本配 21sp，字母几乎把键面撑满，行与行挤成一片黑；
+     * 收到 18sp 后上下各留出 3dp 呼吸位，整块键面的观感清爽很多，
+     * 单手盲打时字母轮廓依然清晰。数字页、符号页一起跟着走，翻页时字重才不会忽大忽小。
+     */
+    private val KEY_LABEL_SIZE = 18f
+
     /** 按下时键位缩到多小：足够明显，又不至于让键面上的字跟着糊掉 */
     private val PRESS_SCALE = 0.94f
 
@@ -506,6 +515,7 @@ class AiImeService : InputMethodService() {
         b.ctxDot.background = SkinDrawables.dot(pal)
         b.ctxText.setTextColor(pal.muted)
         b.accText.setTextColor(pal.accent)
+        b.btnClip.setTextColor(pal.muted)
         b.btnHandwriting.setTextColor(pal.muted)
         b.btnTools.setTextColor(pal.muted)
         b.toolsHintText.setTextColor(pal.accent)
@@ -1756,7 +1766,7 @@ class AiImeService : InputMethodService() {
      * 切换 shift 不重建键盘就永远打大写。
      */
     private fun charKey(c: Char): KeySpec =
-        KeySpec(c.uppercaseChar().toString(), 1f, KeyAction.Text(c.toString()))
+        KeySpec(c.uppercaseChar().toString(), 1f, KeyAction.Text(c.toString()), textSize = KEY_LABEL_SIZE)
 
     private fun enterLabel(): String {
         val options = currentInputEditorInfo?.imeOptions ?: 0
@@ -1896,9 +1906,9 @@ class AiImeService : InputMethodService() {
         val hands = listOf("👍", "👎", "👏", "🙏", "💪", "🤝", "✌️", "👌", "🫶", "🤞")
         val misc = listOf("❤️", "💔", "🔥", "⭐", "🎉", "🎁", "☕", "🌙", "☀️", "🍀")
         return listOf(
-            RowSpec(faces.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f) }),
-            RowSpec(hands.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f) }),
-            RowSpec(misc.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f) }),
+            RowSpec(faces.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE) }),
+            RowSpec(hands.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE) }),
+            RowSpec(misc.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE) }),
             symbolBottomRow(backToSymbolsKey())
         )
     }
@@ -1944,28 +1954,28 @@ class AiImeService : InputMethodService() {
      */
     private fun symbolRows(): List<RowSpec> = listOf(
         RowSpec(listOf("，", "。", "？", "！", "、", "；", "：", "\u201C", "\u201D", "…").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
         }),
         RowSpec(
             listOf("（", "）", "《", "》", "【", "】", "「", "」", "·").map {
-                KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+                KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
             } + listOf(KeySpec("⌫", 1f, KeyAction.Delete, textSize = 19f))
         ),
         RowSpec(listOf("—", "～", "‘", "’", "￥", "＄", "％", "＃", "＆", "＊").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
         }),
         symbolBottomRow()
     )
 
     /** 符号页 2：数字与西文符号（原来符号页 1 的内容，行宽对齐到 10 格）。 */
     private fun symbolRows2(): List<RowSpec> = listOf(
-        RowSpec("1234567890".map { KeySpec(it.toString(), 1f, KeyAction.Text(it.toString()), textSize = 20f) }),
+        RowSpec("1234567890".map { KeySpec(it.toString(), 1f, KeyAction.Text(it.toString()), textSize = KEY_LABEL_SIZE) }),
         RowSpec(listOf("@", "#", "$", "%", "&", "*", "-", "+", "=", "/").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
         }),
         RowSpec(
             listOf("(", ")", "[", "]", "{", "}", "<", ">").map {
-                KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
+                KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
             } + listOf(KeySpec("⌫", 2f, KeyAction.Delete, textSize = 19f))
         ),
         symbolBottomRow()
@@ -1974,19 +1984,19 @@ class AiImeService : InputMethodService() {
     /** 符号页 3：括号 / 书名号。原页 2 里第三个只剩 9 个键、右边空一列，这里补齐。 */
     private fun symbolRows3(): List<RowSpec> = listOf(
         RowSpec(listOf("〈", "〉", "『", "』", "〔", "〕", "〖", "〗", "\u301D", "\u301E").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
         }),
         RowSpec(
             listOf("‘", "’", "‹", "›", "«", "»", "～", "·").map {
-                KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+                KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
             } + listOf(KeySpec("⌫", 2f, KeyAction.Delete, textSize = 19f))
         ),
         // 首键是全角空格：直接拿全角空格当键面等于画一个空键，看着像少了一个键，
         // 所以键面用 U+2423 的「␣」，上屏仍然是全角空格。
         RowSpec(
-            listOf(KeySpec("␣", 1f, KeyAction.Text("\u3000"), textSize = 19f)) +
+            listOf(KeySpec("␣", 1f, KeyAction.Text("\u3000"), textSize = KEY_LABEL_SIZE)) +
                 listOf("♪", "♫", "☀", "☁", "★", "☆", "✓", "✗", "→").map {
-                    KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+                    KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
                 }
         ),
         symbolBottomRow()
@@ -1995,13 +2005,13 @@ class AiImeService : InputMethodService() {
     /** 符号页 4：罗马数字 + 圈号 + 全角数字 */
     private fun symbolRows4(): List<RowSpec> = listOf(
         RowSpec(listOf("Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
         }),
         RowSpec(listOf("ⅰ", "ⅱ", "ⅲ", "ⅳ", "ⅴ", "ⅵ", "ⅶ", "ⅷ", "ⅸ", "ⅹ").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
         }),
         RowSpec(listOf("①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 20f)
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
         }),
         symbolBottomRow()
     )
@@ -2009,11 +2019,11 @@ class AiImeService : InputMethodService() {
     /** 符号页 5：数学运算 / 箭头 / 货币 / 单位。第一行原来有 11 个键，比别的行窄 10%。 */
     private fun symbolRows5(): List<RowSpec> = listOf(
         RowSpec(listOf("±", "×", "÷", "≠", "≤", "≥", "≈", "∞", "√", "∑").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
         }),
         RowSpec(
             listOf("∫", "→", "←", "↑", "↓", "↔", "↕", "⇒").map {
-                KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
+                KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
             } + listOf(KeySpec("⌫", 2f, KeyAction.Delete, textSize = 19f))
         ),
         RowSpec(listOf("￥", "€", "£", "¢", "₩", "₽", "₹", "°", "℃", "℉").map {
