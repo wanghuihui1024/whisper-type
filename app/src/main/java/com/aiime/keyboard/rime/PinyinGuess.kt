@@ -39,7 +39,14 @@ object PinyinGuess {
         charReadings = map
     }
 
-    /** 用首个候选推拼音；只有整串数字码完全吻合时才返回，否则返回 null。 */
+    /**
+     * 用候选推拼音：逐字从读音表里挑读音，要求拼起来的数字码恰好等于整串按键。
+     *
+     * 多音字不再直接放弃——「太」有 tai/tui 两个读音，旧的 `list.size != 1 -> null`
+     * 会让「你好太阳」整串反推失败，编码行直接空白（候选却正常有值）。
+     * 现在用数字码当约束逐个挑读音，只有整串完全吻合才返回，否则返回 null，
+     * 由调用方回退显示原始数字码。
+     */
     fun guess(context: Context, word: String, preeditDigits: String): String? {
         ensureLoaded(context)
         val readings = charReadings ?: return null
@@ -47,13 +54,23 @@ object PinyinGuess {
         val target = preeditDigits.replace(" ", "")
         if (target.isEmpty()) return null
 
-        val syllables = ArrayList<String>(word.length)
-        for (ch in word) {
-            val list = readings[ch] ?: return null
-            if (list.size != 1) return null   // 多音字不猜，避免显示错的
-            syllables.add(list[0])
+        val picked = arrayOfNulls<String>(word.length)
+        // code 始终是 target 的前缀，走不通立刻剪枝，避免多音字组合爆炸
+        fun matchAt(i: Int, code: String): Boolean {
+            if (!target.startsWith(code)) return false
+            if (i == word.length) return code == target
+            val list = readings[word[i]] ?: return false
+            for (reading in list) {
+                val next = code + digitsOf(reading)
+                if (target.startsWith(next) && matchAt(i + 1, next)) {
+                    picked[i] = reading
+                    return true
+                }
+            }
+            return false
         }
-        val code = syllables.joinToString(" ")
-        return if (digitsOf(code) == target) code else null
+        if (!matchAt(0, "")) return null
+        // matchAt 成功时每个位置都赋过值，orEmpty 只是兜底防 NPE
+        return picked.joinToString(" ") { it.orEmpty() }
     }
 }

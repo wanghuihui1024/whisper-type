@@ -3930,11 +3930,14 @@ class AiImeService : InputMethodService() {
                 return
             }
             // 九宫格输入的是数字码，显示 6464 对用户没意义；
-            // 用首个候选反推拼音（数字码吻合才显示），推不出来就留空
+            // 用候选反推拼音（数字码吻合才显示），推不出来也要显示原始数字码，
+            // 绝不留空——否则用户敲了一串键，编码行却是空的，以为输入丢了。
             val code = if (layout != Prefs.LAYOUT_QWERTY) {
-                // 用 Rime 原始首个候选反推，别用重排后的：用户记忆的词可能是组句，
-                // 拼音跟数字码对不上，反推会得到空串
-                raw.firstOrNull()?.let { PinyinGuess.guess(this, it.text, comp.preedit) }.orEmpty()
+                // 首个候选往往是单词/组句，拼音未必覆盖整串数字码，反推会失败；
+                // 挨个试本页候选（都用 Rime 原始候选，不用重排后的），取第一个能
+                // 完整吻合的；全都推不出来就退回数字码，保证编码行始终有东西。
+                val guessed = raw.firstNotNullOfOrNull { PinyinGuess.guess(this, it.text, comp.preedit) }
+                guessed ?: comp.preedit.replace(" ", "")
             } else {
                 comp.preedit
             }
