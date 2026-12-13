@@ -49,6 +49,26 @@ object ScreenTextExtractor {
     private val listClasses = listOf("RecyclerView", "ListView", "ScrollView")
     private val labelCache = HashMap<String, String>()
 
+    /**
+     * 这一行里有没有「像内容」的字符。
+     *
+     * 截屏 OCR 会把界面上的纯图标认成文字：微信右上角的「···」被认成 ●●●，
+     * 输入栏的 ⊕ 被认成 +)。这些行一个字母数字汉字都没有，既不是对方说的话，
+     * 也不是自己能用的内容，整行丢掉。
+     *
+     * Emoji 算内容：群里有人发一串表情是真实发言，不能误杀。
+     */
+    private fun hasContentChar(line: String): Boolean {
+        for (ch in line) {
+            if (ch.isLetterOrDigit()) return true
+            // CJK 统一表意文字（含扩展 A）都算内容
+            if (ch.code in 0x4E00..0x9FFF || ch.code in 0x3400..0x4DBF) return true
+            // Emoji：U+1F000–U+1FAFF、U+2600–U+27BF（杂项符号与图形，含 ☺★❤ 等）
+            if (ch.code in 0x1F000..0x1FAFF || ch.code in 0x2600..0x27BF) return true
+        }
+        return false
+    }
+
     fun extract(context: Context, root: AccessibilityNodeInfo): ScreenContext? {
         val pkg = root.packageName?.toString().orEmpty()
         if (pkg.isEmpty()) return null
@@ -175,6 +195,10 @@ object ScreenTextExtractor {
             if (line.matches(Regex("^[+\\-*/=,.!?…、。！？，]+$"))) continue
             // 「乌昂王头像」这类是 ImageView 的 contentDescription，不是对话内容
             if (line.endsWith("头像")) continue
+            // 界面上没有文字、只有图标的行：截屏 OCR 会把微信的「···」更多按钮认成 ●●●，
+            // 把输入栏的「⊕」加号按钮认成 +)。这类行一个字母数字汉字都没有，
+            // 既不是对方说的话，也不是自己能用的内容，整行丢掉。
+            if (!hasContentChar(line)) continue
             // 全局去重：聊天里重复出现的多为「图片」「昨天」这类占位描述
             if (out.contains(line)) continue
             out.add(line)
