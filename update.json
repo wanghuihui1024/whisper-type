@@ -1,8 +1,8 @@
 {
-  "versionCode": 12,
-  "versionName": "1.2.9",
-  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.9/qingyu_type_v1.2.9.apk",
-  "changelog": "按键音新增 11 种音色（麻将音、机械轴、打字机等）并调闷麻将音；问 AI 支持多轮对话与附图提问，回答区可滚动、思考区不再卡在“正在思考”；修复双拼整句候选排序、废码吞键与设置页跳转锚点。",
-  "sha256": "221d45d0f6358f2ba1692b075d0d07360fcf7d8272e6462fa504f639e80c6fc5",
-  "size": 80351192
+  "versionCode": 13,
+  "versionName": "1.2.10",
+  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.10/qingyu_type_v1.2.10.apk",
+  "changelog": "1. 新增无障碍读不到文字时的截图 OCR 兜底，微信聊天内容可读\n2. 工具面板按钮改为在面板内执行，状态栏轮播当前 AI/语音/手写模型\n3. 语音默认模型更新为 XingChenASR-V3.2 与 SenseVoiceSmall\n4. 修复切换深浅色后候选区空白\n5. 修复上屏/删除/清空不跟随光标位置\n6. 修复问 AI 面板开启时语音转写落到宿主应用\n7. OCR 过滤被误识别成文字的纯图标行\n8. 语音识别失败时说明真实原因",
+  "sha256": "d52c1828be616439a726ee0d000ef4437e445307a31266fddc0ddc480c4c0763",
+  "size": 95751925
 }

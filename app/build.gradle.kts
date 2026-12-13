@@ -59,6 +59,13 @@ android {
         versionName = "1.2.10"
         resourceConfigurations += listOf("zh", "en")
 
+        // 只保留真机用得到的 ARM 两个 ABI。
+        // x86 / x86_64 只在模拟器上用到，但 ML Kit 的 OCR native so 四个 ABI 都要带上，
+        // 白占约 27MB，导致 APK 超过 Gitee 发行版附件的 100MB 上限、附件传不上去。
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+
         // 默认 AI 通道：建议指向自建转发代理（Key 存代理侧），而不是把厂商 Key 打进 APK
         buildConfigField("String", "AI_BUILTIN_KEY", "\"${cfg("AI_BUILTIN_KEY")}\"")
         buildConfigField("String", "AI_BUILTIN_BASE", "\"${cfg("AI_BUILTIN_BASE")}\"")
