@@ -1,6 +1,7 @@
 package com.aiime.keyboard.ime
 
 import android.content.Context
+import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -60,6 +61,17 @@ internal class KeyboardView(private val host: Host) {
     companion object {
         /** 按下时键位缩到多小：足够明显，又不至于让键面上的字跟着糊掉 */
         private const val PRESS_SCALE = 0.94f
+
+        /**
+         * 魅族 Flyme 会在导航栏区域铺一层近黑的对比度底衬，键盘底行两角的
+         * 「123/符」「完成」正好压在底衬边上，视觉上像两块黑灰方块。
+         * 只在 Flyme 上把这两格的键帽画透明——点击/长按逻辑完全不动，
+         * 回车和数字符号入口照旧可用，只是看不见。
+         */
+        private val hideCornerKeys: Boolean by lazy {
+            val tag = "${android.os.Build.MANUFACTURER} ${android.os.Build.BRAND}".lowercase()
+            tag.contains("meizu") || tag.contains("flyme")
+        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -89,11 +101,17 @@ internal class KeyboardView(private val host: Host) {
                 )
                 setPadding(host.dp(spec.paddingDp), 0, host.dp(spec.paddingDp), 0)
             }
+            // 字母页底行的两个角键（123/符、完成）在 Flyme 上画透明。
+            // 用「这一行里有 123/符」来认底行，九键和全键盘都命中，
+            // 又不会误伤表情页/符号页同样带 Enter 的那一行。
+            val isLetterBottomRow = hideCornerKeys && spec.keys.any { it.label == "123/符" }
             spec.keys.forEach { key ->
                 if (key.action is KeyAction.Spacer) {
                     row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, key.weight))
                 } else {
-                    row.addView(buildKey(key))
+                    val invisibleCorner = isLetterBottomRow &&
+                        (key.action is KeyAction.ToSymbols || key.action is KeyAction.Enter)
+                    row.addView(buildKey(key, invisibleCorner))
                 }
             }
             b.keyboardPane.addView(row)
@@ -101,7 +119,7 @@ internal class KeyboardView(private val host: Host) {
         updateSemiSlot()
     }
 
-    private fun buildKey(spec: KeySpec): TextView {
+    private fun buildKey(spec: KeySpec, invisibleCorner: Boolean = false): TextView {
         val ctx = host.context()
         // 中英切换键要在一格里同时画「中 英 + 连线 + 当前高亮」，用自定义绘制
         val key: TextView = if (spec.action is KeyAction.ToggleChinese) {
@@ -121,18 +139,29 @@ internal class KeyboardView(private val host: Host) {
             includeFontPadding = false
             isClickable = true
             isFocusable = false
-            background = when {
-                spec.accent -> SkinDrawables.keyAccentInset(host.palette)
-                // 中英键要跟同一行其它键一个形状：中文态只是底色变浅强调色，
-                // 圆角不再按胶囊画，否则整排键里就它一个是椭圆
-                spec.action is KeyAction.ToggleChinese ->
-                    if (spec.highlight) SkinDrawables.keySoftInset(host.palette)
-                    else SkinDrawables.keyInset(host.palette)
-                spec.highlight -> SkinDrawables.pillAccentInset(host.palette)
-                else -> SkinDrawables.keyInset(host.palette)
+            background = if (invisibleCorner) {
+                // 键盘窗口本身透明，魅族助理(LauncherAssistantOverlayWindow)会在底行两角
+                // 画魔法棒/扫描图标。这两格要用底板色实心盖住，不能真透明——
+                // 否则图标会透过键帽冒出来，看着像两个没收掉的按钮。
+                val base = host.palette.surface
+                android.graphics.drawable.ColorDrawable(
+                    Color.rgb(Color.red(base), Color.green(base), Color.blue(base))
+                )
+            } else {
+                when {
+                    spec.accent -> SkinDrawables.keyAccentInset(host.palette)
+                    // 中英键要跟同一行其它键一个形状：中文态只是底色变浅强调色，
+                    // 圆角不再按胶囊画，否则整排键里就它一个是椭圆
+                    spec.action is KeyAction.ToggleChinese ->
+                        if (spec.highlight) SkinDrawables.keySoftInset(host.palette)
+                        else SkinDrawables.keyInset(host.palette)
+                    spec.highlight -> SkinDrawables.pillAccentInset(host.palette)
+                    else -> SkinDrawables.keyInset(host.palette)
+                }
             }
             setTextColor(
-                when {
+                if (invisibleCorner) Color.TRANSPARENT
+                else when {
                     spec.accent -> host.palette.onAccent
                     spec.highlight -> host.palette.accent
                     else -> host.palette.onSurface
