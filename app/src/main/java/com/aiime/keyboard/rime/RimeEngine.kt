@@ -65,8 +65,11 @@ object RimeEngine {
      * 47：两字行业词里挑出 7 个「同音日常词更常用」的（车床/车窗、绿电/旅店、乙烯/依稀、
      * 司仪/肆意、厨电/触电、钣金/搬进、样衣/洋溢）从 5e4 压到 3e4，让日常词留在第一位；
      * 其余 165 个两字词维持 5e4（多是医嘱/遗嘱、定金/订金 这类行业词更该靠前的情况）。
+     * 48：方案名说清输入方式——「26键」→「26键全拼」、「9键」→「9键全拼」。
+     * 长按中英键的方案列表里还混着各家的双拼和五笔，只写键数看不出哪个是全拼；
+     * 方案 id 不变（luna_pinyin / t9_pinyin），只改显示名，切换逻辑和布局映射不受影响。
      */
-    private const val ASSET_VERSION = 47
+    private const val ASSET_VERSION = 48
     private const val SCHEMA_VERSION = "1.0.0"
     /** 升级后词库首次部署偶发失败时最多自动补几次，避免永久卡在 FAILED。 */
     private const val MAX_AUTO_RETRY = 3

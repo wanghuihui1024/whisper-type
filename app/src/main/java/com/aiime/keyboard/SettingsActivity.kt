@@ -1,6 +1,7 @@
 package com.aiime.keyboard
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -14,6 +15,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.context.ScreenReaderService
@@ -115,6 +118,17 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        // targetSdk 35 起系统强制 edge-to-edge：状态栏/导航栏颜色 API 失效，
+        // 根布局背景会自动铺到系统栏后面。这里给根补上系统栏 insets padding，
+        // 避免顶部标题、底部内容被系统栏遮挡；低版本系统仍走 statusBarColor，行为不变。
+        if (Build.VERSION.SDK_INT >= 35) {
+            ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                v.setPadding(v.paddingLeft, bars.top, v.paddingRight, v.paddingBottom)
+                insets
+            }
+        }
         // 页面底色比卡片深一层，状态栏/导航栏跟着走，避免顶部出现一条白带
         val pageBg = ContextCompat.getColor(this, R.color.page_bg)
         window.statusBarColor = pageBg
@@ -1103,6 +1117,19 @@ class SettingsActivity : AppCompatActivity() {
                 renderPredict()
             }
         )
+        c.addView(FormUi.divider(this))
+        // 边打边补全会真的发请求，默认关；给个明确的开关，别让用户莫名多花 token
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_smart_compose),
+                getString(R.string.pref_smart_compose_sub),
+                Prefs.smartCompose
+            ) {
+                Prefs.smartCompose = it
+                renderPredict()
+            }
+        )
     }
 
     private fun renderContext() {
@@ -1158,6 +1185,124 @@ class SettingsActivity : AppCompatActivity() {
                 ).show()
             }
             .show()
+    }
+
+    /** 备份与恢复：导出（加密文本）或导入（解密恢复）账号、短语、词库学习数据 */
+    private fun showBackupDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.backup_title)
+            .setItems(
+                arrayOf(getString(R.string.backup_export), getString(R.string.backup_import))
+            ) { _, which ->
+                if (which == 0) showExportBackup() else showImportBackup()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun showExportBackup() {
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val p1 = android.widget.EditText(this).apply {
+            hint = getString(R.string.backup_password)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val p2 = android.widget.EditText(this).apply {
+            hint = getString(R.string.backup_password_again)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        container.addView(p1)
+        container.addView(p2)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.backup_export)
+            .setView(container)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.backup_do) { _, _ ->
+                val pw = p1.text.toString()
+                if (pw.length < 6 || pw != p2.text.toString()) {
+                    toast(getString(R.string.backup_pw_mismatch))
+                    return@setPositiveButton
+                }
+                doExport(pw)
+            }
+            .show()
+    }
+
+    private fun doExport(password: String) {
+        toast(getString(R.string.backup_exporting))
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { com.aiime.keyboard.data.BackupManager.export(this@SettingsActivity, password) }
+            }
+            result.onSuccess { payload ->
+                val clip = getSystemService(android.content.ClipboardManager::class.java)
+                clip?.setPrimaryClip(android.content.ClipData.newPlainText("AiImeBackup", payload))
+                toast(getString(R.string.backup_copied))
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, payload)
+                }
+                runCatching {
+                    startActivity(android.content.Intent.createChooser(send, getString(R.string.backup_share)))
+                }
+            }.onFailure { e ->
+                toast(getString(R.string.backup_failed, e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    private fun showImportBackup() {
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val payload = android.widget.EditText(this).apply {
+            hint = getString(R.string.backup_payload)
+            minLines = 3
+            // 备份文本通常几千字：不封顶的话 EditText 会按内容撑高，
+            // 把对话框顶出屏幕，下面的密码框就被挤没了。封 5 行、内部滚动。
+            maxLines = 5
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
+            setHorizontallyScrolling(false)
+            isVerticalScrollBarEnabled = true
+            overScrollMode = android.view.View.OVER_SCROLL_ALWAYS
+        }
+        val p1 = android.widget.EditText(this).apply {
+            hint = getString(R.string.backup_password)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        container.addView(payload)
+        container.addView(p1)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.backup_import)
+            .setView(container)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.backup_do) { _, _ ->
+                val txt = payload.text.toString().trim()
+                val pw = p1.text.toString()
+                if (txt.isEmpty() || pw.isEmpty()) {
+                    toast(getString(R.string.backup_need_input))
+                    return@setPositiveButton
+                }
+                doImport(txt, pw)
+            }
+            .show()
+    }
+
+    private fun doImport(payload: String, password: String) {
+        toast(getString(R.string.backup_importing))
+        scope.launch {
+            val err = withContext(Dispatchers.IO) {
+                com.aiime.keyboard.data.BackupManager.import(this@SettingsActivity, payload, password)
+            }
+            if (err == null) toast(getString(R.string.backup_import_ok)) else toast(err)
+        }
     }
 
     /** 汇总各通道的调用次数与 token 消耗 */
@@ -1225,6 +1370,16 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.settings_phrases_sub)
             ) {
                 showPhraseEditor()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.linkRow(
+                this,
+                getString(R.string.settings_backup),
+                getString(R.string.settings_backup_sub)
+            ) {
+                showBackupDialog()
             }
         )
         c.addView(FormUi.divider(this))

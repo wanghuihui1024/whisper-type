@@ -47,6 +47,8 @@ class ScreenReaderService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!Prefs.captureEnabled) return
         if (!AiImeService.isVisible) return
+        // 安全输入模式（密码框/银行支付应用）：暂停读屏，避免采集敏感界面
+        if (AiImeService.secureInput) return
         val pkg = event?.packageName?.toString().orEmpty()
         if (pkg.isEmpty() || pkg == packageName) return
         handler.removeCallbacks(scanTask)
@@ -56,6 +58,7 @@ class ScreenReaderService : AccessibilityService() {
     private fun scan() {
         if (!AiImeService.isVisible) return
         if (!Prefs.captureEnabled) return
+        if (AiImeService.secureInput) return
         val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
         val pkg = root.packageName?.toString().orEmpty()
         if (pkg.isEmpty() || pkg == packageName) return
@@ -80,6 +83,8 @@ class ScreenReaderService : AccessibilityService() {
      * 只在真的读不到时才走，正常应用（QQ、设置页）不截图。
      */
     private fun ocrFallback(pkg: String, label: String) {
+        // 安全输入模式下绝不截图 OCR（密码/验证码界面不能进 OCR）
+        if (AiImeService.secureInput) return
         // 面板（工具/上下文/账号/问 AI）画在输入法窗口里，截图会把面板自己的字当成聊天内容
         if (AiImeService.overlayOpen) return
         ScreenOcr.capture(this, pkg) { lines ->

@@ -40,7 +40,9 @@ object PredictMemory {
 
     fun init(context: Context) {
         if (::sp.isInitialized) return
-        sp = context.applicationContext.getSharedPreferences("aiime_predict_memory", Context.MODE_PRIVATE)
+        sp = SecurePrefs.openWithFallback(
+            context, "aiime_predict_memory_enc", "aiime_predict_memory"
+        )
         load()
     }
 
@@ -58,6 +60,16 @@ object PredictMemory {
                 }
             }
         }
+    }
+
+    /** 导出学习数据（整体 JSON 字符串），用于换机备份 */
+    fun exportRaw(): String = if (::sp.isInitialized) sp.getString("memory", "{}") ?: "{}" else "{}"
+
+    /** 覆盖导入学习数据并重载 */
+    fun importRaw(raw: String) {
+        if (!::sp.isInitialized) return
+        sp.edit().putString("memory", raw).apply()
+        load()
     }
 
     private fun save() {

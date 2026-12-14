@@ -218,6 +218,19 @@ object SkinDrawables {
 
     fun keyAccentInset(p: SkinPalette): Drawable = inset(keyAccent(p))
 
+    /**
+     * 选中态的键帽：圆角跟普通键一样是 9dp，只把底色换成浅强调色。
+     *
+     * 原来是按「胶囊」画的（999dp 圆角），放在中英切换键上就跟旁边的键不一样——
+     * 别的键都是小圆角方块，只有它一个圆成椭圆，看着像另一套控件。
+     */
+    fun keySoftInset(p: SkinPalette): Drawable = inset(
+        ripple(
+            p,
+            if (p.glass != GlassStyle.NONE) glassBody(p.accentSoft, 9f, p.stroke) else body(p.accentSoft, 9f)
+        )
+    )
+
     fun pillAccentInset(p: SkinPalette): Drawable = inset(
         ripple(
             p,

@@ -185,6 +185,28 @@
     <!-- 状态栏：系统没给截图能力（更新后无障碍服务没重新绑定） -->
     <string name="ctx_recap">读屏要重新开一次（新版加了截图识字） · 点此去开</string>
     <string name="kb_context_recap">新版要借系统的截图能力读微信，这需要把无障碍里「轻语 · 屏幕内容读取」关一次再打开。系统只在绑定服务时读一次配置，更新后不会自己刷新。</string>
+    <!-- 备份与恢复 -->
+    <string name="settings_backup">备份与恢复</string>
+    <string name="settings_backup_sub">导出/导入账号、短语与词库学习数据</string>
+    <string name="backup_title">备份与恢复</string>
+    <string name="backup_export">导出备份</string>
+    <string name="backup_import">恢复备份</string>
+    <string name="backup_password">备份密码（至少 6 位）</string>
+    <string name="backup_password_again">再次输入备份密码</string>
+    <string name="backup_do">确定</string>
+    <string name="backup_exporting">正在加密导出…</string>
+    <string name="backup_copied">已复制到剪贴板，可粘贴到新设备恢复</string>
+    <string name="backup_share">分享备份</string>
+    <string name="backup_failed">导出失败：%1$s</string>
+    <string name="backup_payload">把备份文本粘贴到这里</string>
+    <string name="backup_pw_mismatch">两次密码不一致或少于 6 位</string>
+    <string name="backup_need_input">请先粘贴备份文本，再填写备份密码</string>
+    <string name="backup_importing">正在恢复…</string>
+    <string name="backup_import_ok">恢复成功，账号与词库已导入</string>
+    <!-- 安全输入模式：密码/账号类输入框，或敏感应用（银行/支付）内的输入框 -->
+    <string name="ctx_secure">安全输入中 · 已暂停 AI 读屏与剪贴板</string>
+    <string name="kb_secure_title">安全输入模式</string>
+    <string name="kb_secure_hint">当前是密码、验证码或账号类输入框（或银行/支付应用），已暂停 AI 读屏、回复建议与剪贴板历史，避免泄露敏感信息。</string>
     <!-- 上下文面板：应用屏蔽读屏的解释 -->
     <string name="kb_context_blocked">「%1$s」没有把界面文字开放给无障碍服务，输入法一个字都拿不到。微信 8.0.52 之后一直是这个状态，不是权限没开、也不是还没扫到。要么换 QQ 之类的聊天软件，要么把对方的话手动打进输入框，再点「生成回复」。</string>
     <!-- 上下文面板：读取开关关着 -->
@@ -373,6 +395,8 @@
     <string name="pref_predict">上屏后联想</string>
     <string name="pref_predict_sub">打完一个字或词后，自动联想后续内容</string>
     <string name="pref_predict_count">联想条数</string>
+    <string name="pref_smart_compose">AI 边打边补全</string>
+    <string name="pref_smart_compose_sub">先在输入框打几个字上屏（或被回复的消息在屏幕上），打拼音停一下，候选行最左会出现 ✨ 续写。试用通道 45 秒才放一次，想跟手请换成自己的 Key</string>
     <string name="settings_context">上下文</string>
     <string name="settings_about">关于</string>
     <string name="settings_about_text">轻语输入法 %1$s\n本地优先的 AI 输入法：无障碍读屏 + 大模型生成回复。\n内置 21 家模型服务商，全部走 OpenAI 兼容接口；装好即有默认通道，也可以换成自己的 Key。</string>
@@ -392,7 +416,7 @@
     <!-- 魅族等 ROM 的夜间模式会在渲染层强制压暗应用，选了白天也发黑，只能从系统侧关 -->
     <string name="theme_forced_dark_hint">系统深色模式会强制压暗本应用：选了白天仍发黑，请到系统设置里关闭深色模式或调整它的定时时段</string>
 
-    <string name="settings_scheme">输入方案</string>    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘空格右侧的「中/英」键快速切换。选「9 键」会同时把键盘换成九宫格，换回其他方案恢复全键盘。</string>
+    <string name="settings_scheme">输入方案</string>    <string name="settings_scheme_hint">选中的方案在所有输入框生效；也可以长按键盘空格右侧的「中/英」键快速切换。选「9键全拼」会同时把键盘换成九宫格，换回其他方案恢复全键盘。</string>
     <string name="scheme_chinese_mode">中文输入</string>
     <string name="scheme_chinese_mode_sub">关闭后键盘只打英文，中文用上面的建议卡片</string>
     <string name="scheme_loading">词库准备中…</string>
@@ -410,7 +434,7 @@
     <string name="key_english">英</string>
     <string name="schema_panel_title">输入方案</string>
     <string name="schema_panel_empty">词库准备中，请稍候…</string>
-    <string name="schema_panel_hint">选「9 键」会同时把键盘换成九宫格；换回其他方案恢复全键盘。设置页的「输入方案」里能看每个方案的键位说明。</string>
+    <string name="schema_panel_hint">选「9键全拼」会同时把键盘换成九宫格；换回其他方案恢复全键盘。设置页的「输入方案」里能看每个方案的键位说明。</string>
     <string name="schema_switched">已切换到 %1$s</string>
     <string name="settings_ime_trouble">键盘不弹出？</string>
     <string name="settings_ime_trouble_sub">点这里按步骤排查（国产系统常见）</string>
@@ -496,7 +520,7 @@
     <string name="onboard_2_body">点「语音转文字」说话，识别结果自动上屏；支持粤语等方言（自动识别或手动指定），说完会整理标点、给出同音错字纠错候选。在设置里开启翻译后，整段话还能译成英语、日语、韩语或繁体中文。</string>
     <string name="onboard_2_key_note">语音转文字要走带语音模型的账号（如智谱 GLM、硅基流动），没配会一直识别失败</string>
     <string name="onboard_3_title">多种输入方式随你换</string>
-    <string name="onboard_3_body">拼音、双拼、五笔、九宫格都在本地出字，按键不上传服务器；手写识别走云端 OCR（百度手写或智谱视觉模型）。长按键盘空格右侧的「中/英」键即可换方案，选「9 键」键盘会一起变成九宫格。</string>
+    <string name="onboard_3_body">拼音、双拼、五笔、九宫格都在本地出字，按键不上传服务器；手写识别走云端 OCR（百度手写或智谱视觉模型）。长按键盘空格右侧的「中/英」键即可换方案，选「9键全拼」键盘会一起变成九宫格。</string>
     <string name="onboard_4_title">四步就能上手</string>
     <string name="onboard_4_body">前两步是启用 + 切换，没切换还是原键盘；后两步是填 Key、开权限，不配置模型 API key 也能打字。</string>
     <string name="onboard_step1_title">启用轻语输入法</string>

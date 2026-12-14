@@ -1,6 +1,6 @@
 schema:
   schema_id: t9_pinyin
-  name: "9键"
+  name: "9键全拼"
   version: '0.31'
   author:
   - 佛振 <chen.sst@gmail.com>

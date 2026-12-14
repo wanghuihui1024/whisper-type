@@ -46,17 +46,17 @@ if (wantsRelease && !hasReleaseKey) {
 
 android {
     namespace = "com.aiime.keyboard"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.aiime.keyboard"
         // 便于与手机上已安装的旧包共存排查：./gradlew assembleDebug -PdevSuffix=true
         if (project.hasProperty("devSuffix")) applicationIdSuffix = ".dev"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 35
         // 发版只改这两个数字：versionCode 必须递增，否则老版本收不到更新提示
-        versionCode = 15
-        versionName = "1.2.12"
+        versionCode = 16
+        versionName = "1.2.13"
         resourceConfigurations += listOf("zh", "en")
 
         // 只保留真机用得到的 ARM 两个 ABI。
@@ -136,6 +136,8 @@ dependencies {
     // 截图 OCR 兜底：微信 8.0.52+ 不给无障碍节点树，只能自己截图认字。
     // 中文识别用 bundled 版模型（离线、不走 Play 服务、无网络请求），代价是包体约 +20MB。
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    // API Key 等敏感配置的加密存储：EncryptedSharedPreferences（Keystore 加密，换机不可读）
+    implementation("androidx.security:security-crypto:1.0.0")
 
     // JVM 单元测试：只测不依赖 Android framework 的纯逻辑。
     // android.jar 里的 org.json 是空壳（方法直接抛 "not mocked"），要带真实实现。

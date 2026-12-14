@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import com.aiime.keyboard.Diag
+import com.aiime.keyboard.ime.AiImeService
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
@@ -53,6 +54,8 @@ object ScreenOcr {
         onLines: (List<String>) -> Unit
     ): Boolean {
         if (!supported) return false
+        // 双保险：安全输入模式（密码框/银行支付）下即使调用方漏判也不截图
+        if (AiImeService.secureInput) return false
         if (inFlight) return false
         val now = System.currentTimeMillis()
         if (now - lastAt < MIN_INTERVAL_MS) return false
@@ -62,14 +65,16 @@ object ScreenOcr {
         val callback = object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
                 ScreenContextStore.screenshotBlocked = false
-                val bitmap = runCatching {
+                val wrapped = runCatching {
                     result.hardwareBuffer?.let { buf ->
                         Bitmap.wrapHardwareBuffer(buf, result.colorSpace)
-                            ?.copy(Bitmap.Config.ARGB_8888, false)
                     }
                 }.getOrNull()
                 // HardwareBuffer 拿到后必须立刻还回去，否则截图管道会被拖住
                 runCatching { result.hardwareBuffer?.close() }
+                val bitmap = wrapped?.copy(Bitmap.Config.ARGB_8888, false)
+                // wrap 出来的只读共享位图，复制成可变图后立即释放，避免屏幕像素长期驻留内存
+                wrapped?.recycle()
                 if (bitmap == null) {
                     Diag.d("ocr screenshot empty pkg=$pkg")
                     inFlight = false
@@ -142,10 +147,13 @@ object ScreenOcr {
                 Diag.d("ocr pkg=$pkg raw=${raw.size} kept=${lines.size} tail=${lines.takeLast(3)}")
                 onLines(lines)
                 inFlight = false
+                // 屏幕像素只用这一次，识别完立即释放
+                bitmap.recycle()
             }
             .addOnFailureListener { e ->
                 Diag.e("ocr recognize failed pkg=$pkg", e)
                 inFlight = false
+                bitmap.recycle()
             }
     }
 }

@@ -17,6 +17,7 @@ Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 
 | 模型目录 | 按「默认 / 国内 / 海外 / 聚合·本地 / 自定义」分组，免费档有标签和筛选；装好即有默认通道，模型名、Base URL、语音模型都可改 |
 | 账号信息 | DeepSeek 走 `/user/balance`、OpenRouter 走 `/credits`，自定义端点兼容 `/me`（`username`/`balance`/`points` 等字段）；其余服务显示本地调用次数与模型名（官方未开放余额接口） |
 | 生成控制 | 建议条数 2–4、语气（自然/简洁/热情/幽默）、「显示键盘时自动生成」开关；另有上屏后联想（3–6 条，会记住选词习惯） |
+| AI 边打边补全 | 打拼音时停顿约 0.6 秒，按已上屏的前文让 AI 接一句，作为候选行最左边的 `✨` 格，点一下补上；输入框是空的时用读屏拿到的屏幕文字兜底；两次请求至少隔 4 秒（公共试用通道 45 秒，它限流），拿不到结果会显示 `✨ 通道忙`；默认关（会花 token），设置里可开 |
 | 语音输入 | 「语音转文字」录音上屏；识别语言可选自动/普通话/粤语/英语/日语/韩语；说完自动整理标点，并给出同音错字纠错候选；设置里可开启整段翻译（英语/日语/韩语/繁体中文）；支持「换行 / 空格 / 清空输入框 / 撤销」等语音指令 |
 | 问一下 AI | 工具面板里的多轮问答，支持流式输出、相册附图提问、思考过程开关；回答可直接插入输入框；对话记忆 30 分钟无互动自动过期，最多保留约 6 轮 |
 | 编辑工具 | 剪贴板历史（仅内存、退出即清，可置顶/删除）、全选/复制/粘贴/清空/光标左右移动/撤销；选中文字可让 AI 润色、缩短、扩写或改成正式语气 |
@@ -25,6 +26,7 @@ Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 
 | 设置入口 | 键盘顶部操作行的 `⚙` 随时进设置（模型、语音、手写、输入方案、外观、联想、按键反馈等）；长按顶部模型名也能进 |
 | 中文输入（全拼 / 双拼 / 五笔） | ✅ 内置 Rime 引擎，共 14 个方案：全拼（26 键）、双拼 8 种（自然码、搜狗、紫光、小鹤、微软、智能ABC、拼音加加、四通）、五笔 3 种（86、98、五笔·拼音混输），以及九宫格拼音、九宫格五笔；**设置页「输入方案」按类型分组、可折叠**，键盘顶部有候选栏，`中/英` 键切换中英，长按 `中/英` 键换方案 |
 | 键盘布局 | ✅ 全键盘 / 九宫格拼音 / 九宫格五笔（设置 → 键盘布局；选九宫格自动切到对应 Rime 方案，切回全键盘恢复原方案） |
+| 表情 | ✅ 字母页底行 `😊` 直达表情页，三行常用表情点一下上屏；「🔍 搜表情」按拼音 / 英文 / 中文别名匹配（xiao、heart、笑 都行），搜索页内嵌字母键盘可直接输入，选中即上屏并回到表情网格；退格按整颗 emoji 删，肤色、键帽、家庭组合不会删出半个 |
 | 皮肤 / 明暗 | ✅ 6 款皮肤（晴空、墨玉、青竹、暖沙，液态玻璃分「流光」「透明」两款子皮肤），每款自带白天 + 夜间两套配色；明暗可选「跟随系统 / 白天 / 夜间」，切换即时生效 |
 | 手写输入 | ✅ 优先走百度手写 OCR（设置 → 手写输入填 API Key / Secret Key）；没填百度 Key 时复用当前智谱通道的 Key 走视觉模型识别；两条都没有则不可用 |
 | 按键反馈 | ✅ 按键音（多种音色）与震动各自独立开关，强度滑条当场试听/感受，拖到 0 即关闭 |
@@ -67,11 +69,37 @@ app/src/main/java/com/aiime/keyboard/
 ├── ProcessTextActivity.kt       系统分享文本入口
 ├── UpgradeReceiver.kt           安装完成后的升级处理
 ├── ime/AiImeService.kt          输入法服务：键盘绘制、回复卡片、语音、手写、工具面板
+├── ime/SecureInput.kt           安全输入判定（密码框 / 银行支付包名），纯函数便于单测
+├── ime/SuggestionController.kt  建议卡片区：请求编排、占位/配置卡片渲染、就地改写
+├── ime/HandwritingPanel.kt      手写面板：画布、撤销/清空/识别、与键盘层互斥
+├── ime/AskPanel.kt              问 AI 面板：内嵌输入框、附图、思考/回答区与流式渲染
+├── ime/AskImageHolder.kt        两个提问面板共用的附图状态：选图、归属、草稿恢复、移除
+├── ime/ClipboardPanel.kt        剪贴板面板：历史卡片列表、点按粘贴、长按置顶/删除
+├── ime/EditToolsPanel.kt        编辑工具面板：问一下 AI、基础编辑六键、AI 改写四键
+├── ime/AskStreamPanel.kt        问 AI 的流式回答面板：思考折叠、正文流式、插入/关闭
+├── ime/CandidateBar.kt          候选栏：编码行/候选行/翻页/展开网格，与状态层的叠层互换
+├── ime/VoiceController.kt       语音输入：录音分段识别、边说边出字、纠错候选与标点整理
+├── ime/KeyboardView.kt          键面绘制与键位触摸：键帽装配、按下即出字、长按清空/锁大写、空格拖光标
+├── ime/CommitLearner.kt         上屏学习状态机：哪些词值得学、前文与空格标记、学出「前一词 → 本次词」
+├── ime/KeyboardLayouts.kt       各页键位数据（字母/九宫格/5 页符号/表情/表情搜索）
+├── ime/DeleteUnit.kt            退格单位：emoji 组合按整颗算，不删出半个代理对
+├── ime/EmojiQuery.kt            表情搜索词规则：只收文字数字、上限 20、退格删一个
+├── ime/SpacePolicy.kt           空格键该干什么：攒着待处理 / 中文组合态选首候选 / 直接打空格
+├── ime/DeleteStreak.kt          「长按 ⌫ 可清空」提示判定：1.5 秒内连删 6 下，只提示一次
+├── ime/HintGeometry.kt          引导气泡摆位：居中挂按钮下方、贴边夹回、三角跟随按钮中心
+├── ime/SmartCompose.kt          AI 边打边补全：停顿触发、节流、丢弃过期结果、结果清洗
+├── ime/ImePanel.kt              面板抽屉：开合动画、高度两档（贴内容/铺满）、淡出底图、统一对话框
+├── ime/CandidateGrid.kt         候选网格：整屏候选、翻页（先铺加载态再取字）、点选回调
+├── ime/UpdateBar.kt             版本更新条：静默检查节流、渲染新版本信息、跳转更新页
+├── ime/TextOps.kt               文本操作：全选/复制/粘贴/整段替换，尾部校验抽成纯函数 TextPatch
+├── ime/AccessGate.kt            无障碍权限引导：首启询问、主动引导、开完确认、待询问期间压住自动生成
+├── ime/StatusRail.kt            顶部两行状态：读到什么内容（含各种读不到的原因）、三帧模型轮播
 ├── context/ScreenReaderService.kt   无障碍服务（仅键盘可见时采集）
 ├── context/ScreenTextExtractor.kt   无障碍树 / OCR 结果 → 文本行（含噪声过滤）
 ├── context/ScreenOcr.kt             截图 + 本地 ML Kit OCR 兜底（微信等屏蔽读屏的应用）
 ├── context/ScreenContext.kt         上下文数据 + 内存单例
 ├── ai/AiClient.kt               OpenAI 兼容 HTTP 客户端 + 余额解析
+├── ai/StreamReader.kt           SSE 逐帧解码（思考/正文累积、先想后答切分）
 ├── ai/ReplyEngine.kt            回复 / 翻译 / 改写提示词构建与 JSON 解析
 ├── ai/AsrClient.kt              语音识别（ASR）客户端
 ├── ai/VoiceRecorder.kt          录音与波形反馈
@@ -88,11 +116,13 @@ app/src/main/java/com/aiime/keyboard/
 ├── data/ClipHistory.kt          剪贴板历史（仅内存，退出即清）
 ├── data/PhraseStore.kt          自定义短语
 ├── data/Updater.kt              版本检查 / 下载 / sha256 + 签名校验 / 拉起安装器
+├── data/BackupCrypto.kt         备份信封加解密（PBKDF2 + AES/GCM + Base64，纯 JVM）
 ├── rime/RimeEngine.kt           Rime 引擎封装、方案切换、九宫格联动
 ├── theme/Skin.kt                皮肤取色表：6 款皮肤（含液态玻璃 2 款子皮肤）× 白天/夜间
 ├── theme/SkinManager.kt         皮肤 + 明暗模式解析、变更通知（AppCompat 夜间模式同步）
 ├── theme/SkinDrawables.kt       按皮肤现画键盘背景（按键 / 胶囊 / 卡片 / 圆角底板）
 ├── ui/UpdatePrompt.kt           新版本弹窗 + 下载进度
+├── ui/ChipPool.kt               候选 chip 复用池与样式（拼音候选 / 联想 / 短语）
 ├── ui/SnapPager.kt              整页吸附的横向容器（引导页翻页用，无额外依赖）
 ├── ui/FormUi.kt                 表单行组件
 ├── ui/HandwritingView.kt         手写画板
@@ -165,6 +195,6 @@ UPDATE_MANIFEST_URL=https://gitee.com/junjie2048/whisper-type/raw/master/update.
 
 - 读屏依赖无障碍树。QQ 等主流聊天应用可用；微信 8.0.52+ 会把界面文字对无障碍隐藏，Android 11+ 由截图 OCR 兜底（需要系统授予无障碍截图能力，失败时按提示关闭再重开无障碍）；部分自绘界面（如游戏、Flutter 强绘制页）仍可能拿不到文字。
 - 键盘为英文/符号布局 + Rime 中文引擎（全拼 / 双拼 / 五笔 / 九宫格），中文也可以只用建议卡片或系统语音输入完成。Rime 集成细节见 [docs/RIME-INTEGRATION.md](docs/RIME-INTEGRATION.md)。
-- 账号密码/Key 明文存于应用私有 SharedPreferences，建议后续接入 EncryptedSharedPreferences。
+- 账号密码/Key 走 `SecurePrefs`（Keystore 主密钥 + EncryptedSharedPreferences，AES-SIV 键名 / AES-GCM 值），旧的明文文件首次读取时自动迁移并清空；个别 ROM 的 Keystore 不可用时退回明文，功能不受影响，日志里会记一行原因。备份文件本身用口令派生的密钥（PBKDF2 + AES-GCM）加密，导出和导入都要输同一密码。
 - 余额查询仅 DeepSeek（`/user/balance`）、OpenRouter（`/credits`）与兼容 `/me` 的自定义端点支持；豆包、WorkBuddy 等官方未开放余额接口，卡片显示本地调用统计。如你有可用接口，把 Base URL 指到带余额路径的服务即可自动读取。
 - 「问一下 AI」的多轮记忆与联想/候选词学习会保存在本机（对话记忆 30 分钟过期、最多约 6 轮）；剪贴板历史只在内存、退出即清。

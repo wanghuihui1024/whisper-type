@@ -26,18 +26,26 @@ object ClipHistory {
     private var listener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var manager: ClipboardManager? = null
 
+    /**
+     * 安全输入模式下暂停记录（密码/验证码/银行支付界面）。
+     * 由 AiImeService 在输入会话切换时置位，避免把敏感剪贴板内容写进历史。
+     */
+    @Volatile
+    var paused: Boolean = false
+
     /** 在输入法启动时挂一次监听，之后系统剪贴板变化会自动进历史 */
     fun attach(context: Context) {
         if (listener != null) return
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         manager = cm
         val l = ClipboardManager.OnPrimaryClipChangedListener {
+            if (paused) return@OnPrimaryClipChangedListener
             readCurrent(cm)?.let { add(it) }
         }
         cm.addPrimaryClipChangedListener(l)
         listener = l
-        // 挂上时先抓一次当前内容
-        readCurrent(cm)?.let { add(it) }
+        // 挂上时先抓一次当前内容（安全模式下不抓）
+        if (!paused) readCurrent(cm)?.let { add(it) }
     }
 
     fun detach() {

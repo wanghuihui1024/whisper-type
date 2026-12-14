@@ -8,10 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.util.Base64
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
 import android.os.Handler
@@ -56,16 +54,12 @@ import com.aiime.keyboard.ai.AiImage
 import com.aiime.keyboard.ai.AiMemory
 import com.aiime.keyboard.ai.AiTurn
 import com.aiime.keyboard.ai.PredictEngine
-import com.aiime.keyboard.ai.AsrClient
-import com.aiime.keyboard.ai.BaiduOcr
 import com.aiime.keyboard.ai.ReplyEngine
-import com.aiime.keyboard.ai.VoiceRecorder
 import com.aiime.keyboard.ai.ZhipuVisionOcr
 import com.aiime.keyboard.context.ScreenContext
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.CandidateMemory
-import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.ClipHistory
 import com.aiime.keyboard.data.ClipItem
 import com.aiime.keyboard.data.Phrase
@@ -74,11 +68,15 @@ import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.data.ProviderType
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.Updater
+import com.aiime.keyboard.data.EmojiSearch
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
-import com.aiime.keyboard.ui.HandwritingView
 import com.aiime.keyboard.theme.GlassStyle
 import com.aiime.keyboard.theme.SkinDrawables
+import com.aiime.keyboard.ui.ChipKind
+import com.aiime.keyboard.ui.ChipPool
+import com.aiime.keyboard.ui.ChipSpec
 import com.aiime.keyboard.theme.SkinManager
+import com.aiime.keyboard.theme.SkinPalette
 import com.aiime.keyboard.rime.PinyinGuess
 import com.aiime.keyboard.rime.RimeEngine
 import com.aiime.keyboard.ui.CjkFont
@@ -89,20 +87,15 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 「问一下 AI」的系统提示。多轮提醒必须写在这里：
  * 历史消息只是「上文」，不明确要求模型用它，追问照样会被当成全新问题答。
  */
-private const val ASK_SYSTEM =
+internal const val ASK_SYSTEM =
     "你是中文助手，回答简洁明确，不要客套话。" +
         "这是多轮对话：结合上文理解省略和指代（如「他」「那个」「这首歌」），" +
         "上文没有的信息不要编造；与上文无关的新问题正常回答即可。"
@@ -112,11 +105,6 @@ class AiImeService : InputMethodService() {
     companion object {
         @Volatile
         var instance: AiImeService? = null
-
-        /** 候选格类型：普通拼音候选 / 上屏后的联想 / 自定义短语 */
-        private const val CHIP_CANDIDATE = 0
-        private const val CHIP_PREDICT = 1
-        private const val CHIP_PHRASE = 2
 
         @Volatile
         var isVisible: Boolean = false
@@ -131,6 +119,21 @@ class AiImeService : InputMethodService() {
             overlayOpen = open
         }
 
+        /**
+         * 安全输入模式：当前输入框是密码/验证码/账号类，或所在应用是银行/支付等敏感应用。
+         * 此时暂停 AI 读屏、自动建议、剪贴板历史，避免把敏感信息交给模型或留在内存。
+         */
+        @Volatile
+        var secureInput: Boolean = false
+            private set
+
+        /**
+         * 判断当前输入框是否需要进入安全输入模式：密码类输入框，或敏感应用内的输入框。
+         * 判定逻辑在 [SecureInput]（纯函数，单测覆盖 inputType 矩阵），这里只做一次委托。
+         */
+        fun isSecureField(info: android.view.inputmethod.EditorInfo?): Boolean =
+            info != null && SecureInput.isSecure(info.inputType, info.packageName?.toString())
+
         /** 状态栏模型行每帧停留时长：短于 3 秒读者跟不上，长于 5 秒轮一圈要等太久 */
         private const val MODEL_FRAME_MS = 3500L
 
@@ -138,56 +141,22 @@ class AiImeService : InputMethodService() {
         private const val SHIFT_DOUBLE_TAP_MS = 320L
 
         /** 符号页数量（不含表情页）：翻页键上直接显示 x/5 */
-        private const val SYMBOL_PAGE_COUNT = 5
-
-        /**
-         * 语音转写标点修正的提示词。
-         * 核心约束是「只动标点、不动文字」，否则 delete+rewrite 会破坏用户内容。
-         */
-        private val PUNCT_SYSTEM_PROMPT = """
-            你是中文标点修正器。用户给你一段语音转写的文字，你只做一件事：整理标点。
-            规则：
-            1. 在自然断句处补上逗号、句号、问号、感叹号、顿号、分号、冒号
-            2. 修正明显用错的标点，删除重复多余的标点
-            3. 句末必须有句号、问号或感叹号之一
-            4. 绝对不要改动文字本身：不增字、不删字、不改字、不换同义词
-            5. 不要添加引号、括号、书名号这类需要成对判断的符号
-            6. 直接输出整理后的文字，不要任何解释、不要重复原文
-        """.trimIndent()
-
-        /**
-         * 语音纠错候选的提示词：比标点修正多一步「同音错字」。
-         * 语音识别容易把字听错（说「逗号」识别成「导航」），让模型结合上下文判断。
-         */
-        private val VOICE_FIX_PROMPT = """
-            你是中文语音输入的校正器。输入是一段语音识别出来的文字，可能有同音错字、错别字和缺失的标点。
-            你要做三件事：
-            1. 补全标点，句末必须有句号、问号或感叹号
-            2. 结合上下文改正明显的同音错字/错别字（例如把「导航」改成「逗号」这类被听错的词）
-            3. 删掉「嗯、啊、呃」这类没有意义的口头禅
-            约束：
-            - 拿不准的地方原样保留，绝不为了通顺而改写句子、换同义词、增删信息
-            - 只输出校正后的文字本身：不要解释、不要引号、不要额外换行
-        """.trimIndent()
     }
 
     private var binding: ViewKeyboardBinding? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
 
-    /** 当前面板是否「高度贴内容」模式（工具面板用），见 [openPanel] */
-    private var panelFitsContent = false
 
     /**
      * 状态栏第二行的轮播帧号。三个功能各用各的模型（AI / 语音 / 手写），
      * 一行装不下，就按 [MODEL_FRAME_MS] 逐帧轮。
      */
-    private var modelFrame = 0
 
     private val modelTick = object : Runnable {
         override fun run() {
             if (!isVisible) return
-            modelFrame++
+            rail.frame++
             updateAccountBar()
             handler.postDelayed(this, MODEL_FRAME_MS)
         }
@@ -197,6 +166,14 @@ class AiImeService : InputMethodService() {
     private var updateChecking = false
 
     private var page: Page = Page.LETTERS
+    /**
+     * 符号页当前分类。默认落在「中文」而不是「最近」：
+     * 第一次打开时最近还是空的，空屏比标点更让人不知道该点哪。
+     * 之后沿用上次停留的分类。
+     */
+    private var symbolGroup: SymbolGroup = SymbolGroup.fromId(Prefs.symbolGroup)
+    private var emojiSearching = false
+    private var emojiQuery = ""
     private var layout: String = Prefs.LAYOUT_QWERTY
     private var shift = false
     /** 大写锁定：连点两下 ⇧ 或长按 ⇧ 进入，再点一下退出。 */
@@ -212,24 +189,14 @@ class AiImeService : InputMethodService() {
     /** 上次构建键盘时用的皮肤签名；皮肤/模式变了就整块重建，避免残留旧配色 */
     private var builtSkin = ""
 
-    private var generating = false
-    private var lastSuggestedSignature: String? = null
-    private var suggestions: List<String> = emptyList()
-
     /** 上屏后的联想候选（由 PredictEngine 提供），与拼音候选是两套东西 */
     private var predictList: List<String> = emptyList()
 
-    /** 上屏学习：最近一次有效上屏的词，作为下一次上屏的前文 */
-    private var lastCommittedWord: String? = null
-
-    /** 两次上屏之间敲过空格：学到的联想词要带上这个空格 */
-    private var spaceBeforeNext = false
+    /** 上屏学习：记住上一个可学的词，判断这次要不要写一条联想 */
+    private val learner = CommitLearner()
 
     /** 左下角是否正显示分号（组合态）；只换这个键的文字，不再重建整块键盘 */
     private var semiSlotActive = false
-
-    /** 左下角那颗「⇧ / ;」键的视图引用 */
-    private var semiSlotView: TextView? = null
 
     /** Rime 部署期间攒下的按键，就绪后一次性补喂，避免拼音被当英文上屏 */
     private val pendingKeys = StringBuilder()
@@ -244,6 +211,15 @@ class AiImeService : InputMethodService() {
     /** 组合态里超过这个长度还没候选，就当废码丢掉；正常编码 <= 6，留一倍余量 */
     private val MAX_STALE_PREEDIT = 12
 
+    /** AI 边打边补全的系统提示：只要「接着写」的那半句，别的都不要 */
+    private val SMART_SYSTEM = """
+        你是中文输入法的续写引擎。用户正在一个输入框里打字，请你接着「已有内容」往下写半句到一句。
+        要求：
+        1. 只输出续写出来的文字，不要重复已有内容，不要解释，不要加引号或标点前缀；
+        2. 不超过 20 个汉字，宁可短一点；
+        3. 语气与已有内容一致；已有内容是英文时不要续写。
+    """.trimIndent()
+
     private fun flushPendingKeys() {
         if (pendingKeys.isEmpty()) return
         if (!RimeEngine.isReady) return
@@ -256,39 +232,8 @@ class AiImeService : InputMethodService() {
         buffered.forEach { onText(it.toString()) }
     }
 
-    private var hwPane: android.widget.FrameLayout? = null
-    private var hwView: HandwritingView? = null
-    private var hwRecognizing = false
-    private var hwButton: TextView? = null
-    private var askPane: android.widget.FrameLayout? = null
-    private var askInput: android.widget.EditText? = null
-    /** 面板顶部「已记住前 N 轮 · 点此新对话」提示行，无记忆时隐藏 */
-    private var askCtxView: TextView? = null
-    /** 面板版回答区：外框（限高可滚动）+ 文字。裸 TextView 会随内容无限长把键盘撑出屏幕 */
-    private var askAnswerBox: android.widget.ScrollView? = null
-    private var askAnswerView: TextView? = null
-    private var askInsertRow: LinearLayout? = null
-    /** 面板版思考过程：外框（限高可滚动）+ 文字 */
-    private var askPanelThinkBox: android.widget.ScrollView? = null
-    private var askPanelThink: TextView? = null
-    private var askPanelThinkExpanded = false
-    /** 本轮附图（base64 data URL）。只活内存里：发完/收起就清，不写记忆 */
-    private var askAttachedImage: String? = null
-    private var askImageButton: TextView? = null
-    private var askImagePreviewRow: LinearLayout? = null
-    private var askImagePreview: android.widget.ImageView? = null
-    /** 图片按钮归属：true=键盘内提问面板，false=宿主输入框那套流式面板 */
-    private var askImageTargetPanel = true
-    /** 流式面板的当前问题/账号：相册回来后要按同样的参数重发一次 */
-    private var askStreamQuestion = ""
-    private var askStreamProvider: Provider? = null
-    private var askStreamImageButton: TextView? = null
-    /** 去相册前先存下未发的问题，回来重建面板时还原 */
-    private var askPendingDraft: String? = null
-    /** 相册返回后输入视图可能已重建，等 onStartInputView 再恢复一次 */
-    private var askRestorePending = false
-    private val askBuffer = StringBuilder()
-    private var askAnswerText: String = ""
+    /** 本轮附图（base64 data URL）与两个面板间的归属，状态在 AskImageHolder 里 */
+    private val askImage: AskImageHolder by lazy { AskImageHolder(askImageHost) }
     private var askMode = false
 
     /**
@@ -334,25 +279,6 @@ class AiImeService : InputMethodService() {
             Diag.d("askCursor -> host: sel $oldSelStart/$oldSelEnd -> $newSelStart/$newSelEnd")
         }
     }
-    private var candidateBar: LinearLayout? = null
-    private var preeditView: TextView? = null
-    private var candidateRow: LinearLayout? = null
-    private var pageRow: LinearLayout? = null
-    private var prevPageBtn: TextView? = null
-    private var nextPageBtn: TextView? = null
-
-    /** 候选栏右侧的「展开为网格」按钮 */
-    private var gridBtnRef: TextView? = null
-    private var candidateScroll: android.widget.HorizontalScrollView? = null
-
-    /**
-     * 状态区（提示行 + 模型行）与候选栏的叠层容器。
-     * 两层用 alpha 切换，全程不动 visibility / 高度 / layoutParams，见 [SwapHost]。
-     */
-    private var swapHost: SwapHost? = null
-
-    /** 候选栏是否正占着「提示行 + 模型行」的位置（见 applyBarSwap） */
-    private var barSwapActive = false
 
     /** 最近一次上屏内容与时间，用于撤销 */
     private var undoText: String? = null
@@ -361,39 +287,9 @@ class AiImeService : InputMethodService() {
     /** 引导气泡等布局宽度的重试次数，见 showToolsHintOnce */
     private var toolsHintTries = 0
 
-    private enum class Page { LETTERS, SYMBOLS, SYMBOLS2, SYMBOLS3, SYMBOLS4, SYMBOLS5, EMOJI }
 
-    private sealed interface KeyAction {
-        data class Text(val value: String) : KeyAction
-        data object Shift : KeyAction
-        data object Delete : KeyAction
-        data object Enter : KeyAction
-        data object Space : KeyAction
-        data object ToSymbols : KeyAction
-        data object ToLetters : KeyAction
-        /** 表情页直达：以前要从符号页连点四次 » 才翻得到 */
-        data object ToEmoji : KeyAction
-        /** 符号页之间循环切换 */
-        data object NextSymbol : KeyAction
-        data object ToggleChinese : KeyAction
-        /** 占位：把整行往右推，模拟电脑键盘的阶梯错位 */
-        data object Spacer : KeyAction
-    }
-
-    private data class KeySpec(
-        val label: String,
-        val weight: Float = 1f,
-        val action: KeyAction,
-        val accent: Boolean = false,
-        val highlight: Boolean = false,
-        val textSize: Float = 21f
-    )
-
-    private data class RowSpec(val keys: List<KeySpec>, val paddingDp: Int = 0)
-
-    /** 键盘行高 / 候选行高，集中在这里调，改大小只动这两处 */
+    /** 键盘行高，集中在这里调，改大小只动这两处 */
     private val keyRowHeightDp = 42
-    private val candidateRowHeightDp = 32
 
     /**
      * 字符键（字母 / 数字 / 标点 / 表情）统一字号。
@@ -402,7 +298,6 @@ class AiImeService : InputMethodService() {
      * 收到 18sp 后上下各留出 3dp 呼吸位，整块键面的观感清爽很多，
      * 单手盲打时字母轮廓依然清晰。数字页、符号页一起跟着走，翻页时字重才不会忽大忽小。
      */
-    private val KEY_LABEL_SIZE = 18f
 
     /** 按下时键位缩到多小：足够明显，又不至于让键面上的字跟着糊掉 */
     private val PRESS_SCALE = 0.94f
@@ -497,7 +392,7 @@ class AiImeService : InputMethodService() {
         // 长内容面板（剪贴板列表 / AI 回答）按实际可用高度撑开内容，底部提示才贴得住。
         // 短面板（工具）走 fitContent，高度跟着内容走，不参与这套撑高逻辑。
         b.panelScroll.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            if (panelFitsContent) return@addOnLayoutChangeListener
+            if (panel.fitsContent) return@addOnLayoutChangeListener
             val target = v.height - v.paddingTop - v.paddingBottom
             if (target > 0 && b.panelContent.minimumHeight != target) {
                 b.panelContent.minimumHeight = target
@@ -505,11 +400,9 @@ class AiImeService : InputMethodService() {
         }
         b.btnKeyboard.setOnClickListener { toggleKeyboard() }
         b.btnHide.setOnClickListener { requestHideSelf(0) }
-        b.btnVoice.setOnClickListener { toggleVoiceInput() }
-        hwButton = b.btnHandwriting
-        b.btnHandwriting.setOnClickListener { toggleHandwriting() }
-        updateHandwritingButton(false)
-        setupVoiceHoldGesture(b)
+        b.btnVoice.setOnClickListener { voice.toggle() }
+        hw.bindEntry(b.btnHandwriting)
+        voice.setupHoldGesture(b.btnVoice)
         b.btnClip.setOnClickListener { showClipPanel() }
         b.root.post { updateContextBar(); updateAccountBar() }
         b.toolsHint.setOnClickListener { hideToolsHint(b) }
@@ -520,11 +413,11 @@ class AiImeService : InputMethodService() {
         // 气泡要等 btnTools 量完宽高才摆得准，所以放到下一帧
         b.root.post { showToolsHintOnce(b) }
         setupCandidateBar(b)
-        setupHandwritingPanel(b)
+        hw.setup(b.kbColumn, b.keyboardPane)
         setupAskPanel(b)
         renderKeyboard()
         updateMode()
-        showPlaceholder(contextPlaceholderHint(), contextHintAction())
+        showPlaceholder(rail.placeholderHint(), rail.hintAction())
         RimeEngine.prepareAsync(this) { ok ->
             Diag.d("rime prepare done ok=$ok")
             if (ok) flushPendingKeys()
@@ -601,10 +494,18 @@ class AiImeService : InputMethodService() {
         isVisible = true
         transparentImeWindow()
         Diag.d("onStartInputView viewShown=${isInputViewShown}")
+        // 安全输入模式：密码/账号类输入框或银行支付应用，暂停 AI 读屏、自动建议与剪贴板历史
+        secureInput = isSecureField(info)
+        ClipHistory.paused = secureInput
+        if (secureInput) {
+            ScreenContextStore.clear()
+            ScreenContextStore.keyboardTopY = 0
+            ScreenContextStore.draftHint = ""
+        }
         // 输入视图被重建过（换皮肤/换 App）时面板可能已经不在屏幕上，
         // 这时不能还认为文字要往面板里送，否则字会打进看不见的输入框。
         // 面板还在屏上的情况不动光标判定：交给 onUpdateSelection 判断宿主是否接管。
-        if (askMode && askPane?.visibility != View.VISIBLE) {
+        if (askMode && !ask.isOnScreen) {
             askMode = false
             askCursor = false
         }
@@ -617,8 +518,7 @@ class AiImeService : InputMethodService() {
         chinese = Prefs.chineseMode
         // 新的输入会话不继承上次的联想
         predictList = emptyList()
-        lastCommittedWord = null
-        spaceBeforeNext = false
+        learner.reset()
         layout = Prefs.keyboardLayout
         applyLayoutSchema()
         RimeEngine.prepareAsync(this) { ok -> if (ok) flushPendingKeys(); refreshCandidates() }
@@ -626,8 +526,8 @@ class AiImeService : InputMethodService() {
         ScreenContextStore.statusListener = {
             updateContextBar()
             // 建议模式下占位文案也是「读屏状态」的一部分，扫描结果变了要跟着换
-            if (!keyboardVisible && !generating) {
-                showPlaceholder(contextPlaceholderHint(), contextHintAction())
+            if (!keyboardVisible && !cards.generating) {
+                showPlaceholder(rail.placeholderHint(), rail.hintAction())
             }
         }
         semiSlotActive = false
@@ -637,8 +537,10 @@ class AiImeService : InputMethodService() {
         // 键盘刚弹出时无障碍事件多半已经发完了（切聊天页、点输入框都在键盘可见之前），
         // 不主动扫就只能等用户下一次打字，状态栏会一直挂着提示语。这里补两次：
         // 一次抢速度，一次等窗口/列表稳下来。
-        ScreenReaderService.requestScan(180)
-        ScreenReaderService.requestScan(650)
+        if (!secureInput) {
+            ScreenReaderService.requestScan(180)
+            ScreenReaderService.requestScan(650)
+        }
         // 新会话进来时面板必定是关着的；截图 OCR 靠这个标记避开面板自己的字
         markOverlay(false)
         // 截图 OCR 只认「键盘顶端以上」的区域，窗口量出位置后再把这根线告诉读屏服务
@@ -654,7 +556,7 @@ class AiImeService : InputMethodService() {
                     .getOrNull().orEmpty()
         }
         // 每次新会话从「AI 模型」这一帧起轮，用户先看到最常用的那个
-        modelFrame = 0
+        rail.frame = 0
         updateAccountBar()
         handler.removeCallbacks(modelTick)
         handler.postDelayed(modelTick, MODEL_FRAME_MS)
@@ -662,32 +564,30 @@ class AiImeService : InputMethodService() {
         refreshAccountQuietly()
         notifyAccessEnabled()
         // 从相册选图回来时输入视图可能被重建，等它稳下来把提问面板恢复回去
-        if (askRestorePending) {
+        if (askImage.hasRestorePending()) {
             handler.postDelayed({
-                if (!isVisible || !askRestorePending) return@postDelayed
-                askRestorePending = false
-                val draft = askPendingDraft ?: ""
-                askPendingDraft = null
-                openAskPanel(draft)
+                if (!isVisible) return@postDelayed
+                askImage.takeRestoreDraft()?.let { openAskPanel(it) }
             }, 150)
         }
         // 首次使用先问一次无障碍授权，问完这轮不自动生成（面板挡着，生成了也看不见）
         if (maybePromptAccessFirstRun()) return
-        if (Prefs.autoSuggest && !accPromptPending) {
+        if (Prefs.autoSuggest && !access.promptPending && !secureInput) {
             handler.postDelayed({ generate(manual = false) }, 700)
         }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         isVisible = false
+        secureInput = false
+        ClipHistory.paused = false
         markOverlay(false)
         ScreenContextStore.keyboardTopY = 0
         ScreenContextStore.draftHint = ""
         // 离开输入框（例如退出聊天页）后联想必须失效，
         // 否则下次进来会看到上一条消息末尾词的下文联想
         predictList = emptyList()
-        lastCommittedWord = null
-        spaceBeforeNext = false
+        learner.reset()
         ScreenContextStore.listener = null
         ScreenContextStore.statusListener = null
         handler.removeCallbacksAndMessages(null)
@@ -702,12 +602,9 @@ class AiImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(autoStopVoice)
-        handler.removeCallbacks(voiceTick)
-        voiceJob?.cancel()
+        voice.destroy()
         runCatching { deletePulse?.cancel() }
         deletePulse = null
-        recorder.cancel()
         scope.cancel()
         handler.removeCallbacksAndMessages(null)
         isVisible = false
@@ -741,919 +638,117 @@ class AiImeService : InputMethodService() {
      */
     override fun onEvaluateInputViewShown(): Boolean = true
 
-    // region 语音输入（录音 + 云端 ASR，边说边出字）
+    // region 语音输入（录音、分段识别、纠错与标点整理都在 VoiceController）
 
-    private val recorder = VoiceRecorder()
-    private var recognizing = false
-    private var voiceJob: Job? = null
-    private val asrMutex = Mutex()
+    private val voice: VoiceController by lazy { VoiceController(voiceHost) }
 
-    /** 本轮录音已经上屏的字数，用于状态行反馈 */
-    private var voiceChars = 0
-
-    /** 本轮语音已上屏的原文，标点修正后要整段替换它 */
-    private val voiceCommitted = StringBuilder()
-
-    /** 语音状态提示文本；非空时占用候选栏编码行，优先于拼音/联想显示 */
-    private var voiceStatus: String? = null
-    private var voiceDots = 0
-
-    /** 本轮语音识别最后一次失败原因；收尾时用它替换「没听清」，别让真原因被盖掉 */
-    private var lastAsrError: String? = null
-
-    /** 错误提示的展示截止时间；在此之前录音/识别状态不许覆盖状态行 */
-    private var voiceErrorUntil = 0L
-
-    /** 错误提示展示时长：占着候选栏太久会挡住打字，2 秒够读完原因 */
-    private val VOICE_ERROR_SHOW_MS = 2_000L
-
-    // region 语音：波形反馈 / 说完自动结束（对标微信输入法）
-
-    /** 音量柱状图字符，从静音到最大 */
-    private val VOICE_BARS = "▁▂▃▄▅▆▇█"
-
-    /** 最近几帧音量，用来画一条滚动的波形 */
-    private val levelHistory = ArrayDeque<Float>()
-
-    /** 本轮是否已经开口说过话；没说过不自动结束，避免误触秒退 */
-    private var voiceSpoke = false
-
-    /** 静音起点；0 表示当前不是静音状态 */
-    private var quietSince = 0L
-
-    /** 当前是否处于「按住说话」手势中（松手即结束） */
-    private var holdActive = false
-
-    /** AI 纠错建议文本；非空时候选栏显示「用修正版 / 保留原文」供选择 */
-    private var voiceFix: String? = null
-
-    /** 说完停顿这么久就自动收尾上屏 */
-    private val VOICE_END_SILENCE_MS = 2_200L
-
-    // endregion
-
-    /** 说话音量下限；实测本机归一化音量说话时约 2e-4 ~ 5e-3，阈值必须按这个量级设 */
-    private val VOICE_SPEAK_LEVEL = 4e-4f
-
-    /** 低于这个值算停顿 */
-    private val VOICE_QUIET_LEVEL = 3e-4f
-
-    private val voiceTick = object : Runnable {
-        override fun run() {
-            if (recorder.isRecording) {
-                val now = System.currentTimeMillis()
-                val lv = recorder.level
-                if (lv > VOICE_SPEAK_LEVEL) {
-                    voiceSpoke = true
-                    quietSince = 0L
-                }
-                levelHistory.addLast(lv)
-                while (levelHistory.size > 7) levelHistory.removeFirst()
-
-                // 说完停顿即自动结束，省掉再点一次麦克风
-                if (voiceSpoke && lv <= VOICE_QUIET_LEVEL) {
-                    if (quietSince == 0L) quietSince = now
-                    if (now - quietSince >= VOICE_END_SILENCE_MS) {
-                        quietSince = 0L
-                        finishVoiceInput()
-                        return
-                    }
-                }
-
-                // 报错提示的展示窗口内不刷录音状态，否则 ⚠ 行 200ms 就被冲掉，
-                // 用户只看到「没听清」，真正的原因（余额不足等）根本看不到
-                if (System.currentTimeMillis() >= voiceErrorUntil) {
-                    val sec = (recorder.elapsedMs / 1000).toInt()
-                    // 波形按 0~5e-3 映射到 8 档，适配本机的低音量量级
-                    val wave = levelHistory.joinToString("") {
-                        VOICE_BARS[(it / 5e-3f * 7f).toInt().coerceIn(0, 7)].toString()
-                    }
-                    voiceStatus = buildString {
-                        append("%d:%02d ".format(sec / 60, sec % 60))
-                        append(wave)
-                        if (voiceChars > 0) append(" · 已上屏 $voiceChars 字")
-                        else if (quietSince > 0) append(" · 停顿中")
-                    }
-                    applyVoiceStatus()
-                }
-                handler.postDelayed(this, 200)
-            } else if (recognizing) {
-                if (System.currentTimeMillis() >= voiceErrorUntil) {
-                    voiceDots = (voiceDots + 1) % 4
-                    voiceStatus = "正在识别" + ".".repeat(voiceDots)
-                    applyVoiceStatus()
-                }
-                handler.postDelayed(this, 400)
-            }
+    private val voiceHost: VoiceController.Host = object : VoiceController.Host {
+        override fun context() = this@AiImeService
+        override val scope: CoroutineScope get() = this@AiImeService.scope
+        override fun toast(text: String) = this@AiImeService.toast(text)
+        override fun string(id: Int, vararg args: Any) =
+            if (args.isEmpty()) getString(id) else getString(id, *args)
+        override fun openSettings(scrollTo: String) =
+            this@AiImeService.openSettings(scrollTo = scrollTo)
+        override fun keyboardVisible() = this@AiImeService.keyboardVisible
+        override fun showStatusLine(text: String) {
+            // 键盘收起、候选栏还没建的时候不要动视图层
+            if (this@AiImeService.keyboardVisible) bar.showStatusLine(text)
         }
+        override fun refreshCandidates() = this@AiImeService.refreshCandidates()
+        override fun commit(text: String) = this@AiImeService.commit(text)
+        override fun sendEnter() = this@AiImeService.sendEnter()
+        override fun clearAllText() = this@AiImeService.clearAllText()
+        override fun undoLastCommit() = this@AiImeService.undoLastCommit()
+        override fun editingInPanel() = this@AiImeService.editingInPanel()
+        override fun insertIntoAskInput(text: String) =
+            this@AiImeService.insertIntoAskInput(text)
+        override fun askText() = ask.input?.text?.toString()
+        override fun askCursor() = ask.input?.selectionEnd ?: 0
+        override fun replaceInAskInput(len: Int, text: String) =
+            this@AiImeService.replaceInAskInput(len, text)
+        override fun renderAskPanel() = this@AiImeService.renderAskPanel()
+        override fun inputConnection() = currentInputConnection
+        override fun voiceIcon() = binding?.btnVoice
+        override fun accentColor() = pal.accent
+        override fun mutedColor() = pal.muted
     }
 
-    /** 只刷新编码行，不重建候选，避免每 250ms 抖动 */
-    private fun applyVoiceStatus() {
-        val text = voiceStatus ?: return
-        // 候选栏没建好（或键盘已收起）就别动，避免在无视图状态下切层
-        candidateBar ?: return
-        val preedit = preeditView ?: return
-        if (!keyboardVisible) return
-        applyBarSwap(true)
-        preedit.visibility = View.VISIBLE
-        preedit.text = text
-    }
-
-    // region AI 请求期间的进度提示
-
-    /** 是否正在等 AI 回复 */
-    private var askBusy = false
-
-    /** 在编码行上跑「AI 正在思考···」，让几秒的等待有可见反馈 */
-    private val askTick = object : Runnable {
-        override fun run() {
-            if (!askBusy) return
-            voiceDots = (voiceDots + 1) % 4
-            voiceStatus = "AI 正在思考" + ".".repeat(voiceDots)
-            applyVoiceStatus()
-            handler.postDelayed(this, 350)
-        }
-    }
-
-    private fun setAskBusy(on: Boolean) {
-        if (on) {
-            askBusy = true
-            voiceDots = 0
-            handler.removeCallbacks(askTick)
-            handler.post(askTick)
-        } else {
-            askBusy = false
-            handler.removeCallbacks(askTick)
-            clearVoiceStatus()
-            refreshCandidates()
-        }
-    }
-
-    // endregion
-
-    private fun clearVoiceStatus() {
-        handler.removeCallbacks(voiceTick)
-        voiceStatus = null
-    }
-
-    private fun toggleVoiceInput() {
-        if (recognizing) {
-            toast(getString(R.string.voice_recognizing))
-            return
-        }
-        if (recorder.isRecording) {
-            finishVoiceInput()
-            return
-        }
-        startVoiceInput()
-    }
-
-    /** 开始一轮语音输入；权限/服务未就绪时给出提示并返回 false */
-    private fun startVoiceInput(): Boolean {
-        if (recognizing || recorder.isRecording) return false
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            toast(getString(R.string.voice_need_permission))
-            openAppSettings()
-            return false
-        }
-        if (Prefs.activeProvider()?.ready != true) {
-            toast(getString(R.string.voice_need_provider))
-            // 账号都不可用：去「模型服务」区块补账号，语音区块里没有添加入口
-            openSettings(scrollTo = SETTINGS_ANCHOR_MODEL)
-            return false
-        }
-        // 账号能聊天 ≠ 能转写：DeepSeek / Kimi 这类只有文本模型，得先把语音模型配上
-        if (Prefs.asrProvider() == null) {
-            val who = Prefs.activeProvider()?.name.orEmpty()
-            toast(getString(R.string.voice_need_asr_model, who))
-            // 缺的是语音模型：落到「语音输入」区块，那有语音模型行 + 缺配提示
-            openSettings(scrollTo = SETTINGS_ANCHOR_VOICE)
-            return false
-        }
-        if (!recorder.start()) {
-            toast(getString(R.string.voice_record_failed))
-            return false
-        }
-        updateVoiceIcon()
-        voiceChars = 0
-        voiceFix = null
-        voiceCommitted.setLength(0)
-        voiceDots = 0
-        voiceSpoke = false
-        quietSince = 0L
-        lastAsrError = null
-        // 上一轮的失败提示窗口必须清掉，否则新录音前几秒被旧 voiceErrorUntil 压着不刷新
-        voiceErrorUntil = 0L
-        levelHistory.clear()
-        handler.removeCallbacks(voiceTick)
-        handler.post(voiceTick)
-        handler.removeCallbacks(autoStopVoice)
-        handler.postDelayed(autoStopVoice, 30_000)
-        startChunkLoop()
+    /**
+     * 面板输入框里的局部替换：删掉光标左侧 len 个字符、写入 text、把光标挪到新文本末尾。
+     * 语音纠错/翻译/撤销都走这里，保证和面板自己的编辑行为一致。
+     */
+    private fun replaceInAskInput(len: Int, text: String): Boolean {
+        val edit = ask.input ?: return false
+        val editable = edit.text ?: return false
+        val cur = edit.selectionEnd.coerceIn(0, editable.length)
+        if (cur < len) return false
+        editable.replace(cur - len, cur, text)
+        edit.setSelection(cur - len + text.length)
+        renderAskPanel()
         return true
     }
 
-    /**
-     * 麦克风「按住说话」：按住 180ms 进入对讲模式，松手即结束；
-     * 短按仍走原来的点击切换（点击开始 → 点击结束），两种习惯都支持。
-     */
-    private fun setupVoiceHoldGesture(b: ViewKeyboardBinding) {
-        val holdStart = Runnable {
-            if (startVoiceInput()) holdActive = true
-        }
-        b.btnVoice.setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    v.isPressed = true
-                    handler.postDelayed(holdStart, 180)
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    v.isPressed = false
-                    handler.removeCallbacks(holdStart)
-                    if (holdActive) {
-                        holdActive = false
-                        if (recorder.isRecording) finishVoiceInput()
-                    } else {
-                        // 短按：交给 OnClickListener 走点击切换
-                        v.performClick()
-                    }
-                    true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    v.isPressed = false
-                    holdActive = false
-                    handler.removeCallbacks(holdStart)
-                    true
-                }
-                else -> false
-            }
-        }
-    }
-
-    /**
-     * 录音期间的分段循环：攒够一小段（且在停顿处）就送去识别，
-     * 结果直接追加到输入框，实现「边说边出字」。
-     */
-    private fun startChunkLoop() {
-        voiceJob?.cancel()
-        voiceJob = scope.launch(Dispatchers.IO) {
-            var lastCutAt = System.currentTimeMillis()
-            while (recorder.isRecording) {
-                delay(150)
-                val waited = System.currentTimeMillis() - lastCutAt
-                val quiet = recorder.level < VOICE_QUIET_LEVEL
-                // 有停顿就切（抄近自然断句）；一直不停顿则 4.5 秒硬切
-                val shouldCut = (waited >= 1800 && quiet) || waited >= 4500
-                if (shouldCut) {
-                    lastCutAt = System.currentTimeMillis()
-                    recorder.takeChunk()?.let { transcribeChunk(it) }
-                }
-            }
-        }
-    }
-
-    /** 识别一小段 PCM 并追加上屏；用 Mutex 保证多段之间顺序不乱 */
-    private suspend fun transcribeChunk(pcm: ByteArray) {
-        val provider = Prefs.asrProvider()
-        if (provider == null) {
-            val active = Prefs.activeProvider()
-            showVoiceError(
-                if (active?.ready != true) "没有可用的 AI 服务，请到设置里配置"
-                else "语音识别模型未配置，请到设置里配置后再用"
-            )
-            return
-        }
-        asrMutex.withLock {
-            val result = runCatching {
-                AsrClient.transcribe(
-                    provider,
-                    VoiceRecorder.toWav(pcm),
-                    PredictMemory.hotWords(30),
-                    Prefs.voiceLanguage
-                )
-            }
-            val text = result.getOrNull()
-            if (!text.isNullOrBlank()) {
-                val cleaned = stripFillers(stripEmoji(text))
-                withContext(Dispatchers.Main) {
-                    // 先判整句指令（「换行」这类），再做标点词替换
-                    if (!tryVoiceCommand(cleaned)) {
-                        val styled = applySpokenPunct(cleaned)
-                        if (isMeaningful(styled)) appendVoiceText(styled)
-                    }
-                }
-            } else if (result.isFailure) {
-                // 失败原因要显示出来，否则用户只看到「点了没反应」。
-                // 但本轮已经识别出字了，末尾那段的失败就别再弹提示吓人。
-                if (voiceChars == 0) {
-                    showVoiceError(result.exceptionOrNull()?.message ?: "语音识别失败")
-                } else {
-                    Diag.d("voice chunk fail (ignored): ${result.exceptionOrNull()?.message}")
-                }
-            }
-        }
-    }
-
-    /**
-     * 去口癖：删掉句首/句间孤立的「嗯、啊、呃、唔、哦、诶」。
-     *
-     * 只处理前后有停顿（标点或空格）的语气词，不动句中实义用法，
-     * 免得把「啊」这种感叹词或者正常词误删。
-     */
-    /**
-     * 去掉语音模型附带的表情/符号标记。
-     *
-     * SenseVoice 这类模型会在转写末尾追加情感标签（😊😡），直接上屏会变成乱码一样的存在，
-     * 用户还得手动删。中文都在 BMP 内，清掉代理对不会误伤正文。
-     */
-    private fun stripEmoji(s: String): String =
-        s.replace(
-            Regex("[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[\\u2600-\\u27BF\\uFE00-\\uFE0F\\u200D\\u20E3]"),
-            ""
-        ).replace(Regex("[ \\t]{2,}"), " ").trim()
-
-    private fun stripFillers(s: String): String {
-        var t = s.trim()
-        t = t.replace(Regex("^(嗯+|啊+|呃+|唔+|哦+|诶+|唉+|呀+)[，,、\\s]*"), "")
-        // 句中语气词连同其后的标点一起删，否则会留下「，，」这种双标点
-        t = t.replace(
-            Regex("(?<=[，,。！？、,.!?\\s])(嗯+|啊+|呃+|唔+|哦+|诶+|唉+)[，,。！？、,.!?\\s]*"),
-            ""
-        )
-        return t.trim()
-    }
-
-    /** 语音说标点：说「逗号」直接出「，」，不用切到符号面板 */
-    private fun applySpokenPunct(s: String): String {
-        if (s.isEmpty()) return s
-        var t = s
-        SPOKEN_PUNCT.forEach { (word, mark) -> t = t.replace(word, mark) }
-        // 替换可能制造连续标点（「，逗号，」→「，，，」），合并掉
-        t = t.replace(Regex("([，。！？、：；])\\1+"), "$1")
-        // 句首的孤立标点没有意义
-        t = t.replace(Regex("^[，,。！？、：；\\s]+"), "")
-        return t
-    }
-
-    private val SPOKEN_PUNCT = listOf(
-        "逗号" to "，",
-        "句号" to "。",
-        "问号" to "？",
-        "感叹号" to "！",
-        "叹号" to "！",
-        "顿号" to "、",
-        "冒号" to "：",
-        "分号" to "；",
-        "省略号" to "……"
-    )
-
-    /** 在候选栏编码行短暂显示语音失败原因（余额不足 / 网络 / 超时等） */
-    private fun showVoiceError(msg: String) {
-        handler.post {
-            lastAsrError = msg
-            val until = System.currentTimeMillis() + VOICE_ERROR_SHOW_MS
-            voiceErrorUntil = until
-            voiceStatus = "⚠ " + msg
-            applyVoiceStatus()
-            handler.postDelayed({
-                // 时间戳比对才知道是不是「本条」提示到期：期间又失败/又开录音会刷新 until，
-                // 旧的延时就不能再动状态行。
-                if (System.currentTimeMillis() >= until) {
-                    voiceStatus = null
-                    // 不能用 applyVoiceStatus()——它开头 `voiceStatus ?: return`，
-                    // null 时直接返回，preedit 会一直挂着这条旧提示、候选层也回不来。
-                    // 必须走完整刷新，让编码行/候选恢复成当前输入状态。
-                    refreshCandidates()
-                }
-            }, VOICE_ERROR_SHOW_MS)
-        }
-    }
-
-    /**
-     * 语音指令：说完要执行动作而不是上屏。
-     *
-     * 只认完整短句（去掉标点后整段匹配），不做包含匹配，
-     * 否则用户正常说「删除这个文件」会被误当成删除指令。
-     */
-    private fun tryVoiceCommand(text: String): Boolean {
-        val t = text.replace(Regex("[\\s，。！？、,.!?]"), "")
-        val action: (() -> Unit)? = when (t) {
-            "换行", "回车", "下一行" -> ({ sendEnter() })
-            "空格" -> ({ commit(" ") })
-            "清空输入框", "全部删掉", "全部删除", "全删" -> ({ clearAllText() })
-            "删除刚才那句", "删掉刚才那句", "撤销" -> ({ undoLastCommit() })
-            else -> null
-        }
-        if (action == null) return false
-        Diag.d("voice command: $t")
-        action()
-        return true
-    }
-
-    /**
-     * 过滤噪声段：纯噪声会被识别成 "######" 之类，
-     * 要求至少含一个汉字/字母/数字，避免往输入框里塞垃圾。
-     */
-    private fun isMeaningful(text: String): Boolean = text.any { it.isLetterOrDigit() }
-
-    /**
-     * 语音写字的落点：问 AI 面板开着时写进面板输入框，否则写进宿主 App。
-     *
-     * 面板里键盘打字本来就走 commit() → insertIntoAskInput()，语音必须跟它一致；
-     * 之前这里直接 commitText 到 currentInputConnection，光标明明在面板输入框里，
-     * 文字却跑到微信等宿主输入框，就是因为漏了这个分支。
-     */
-    private fun commitVoice(text: String) {
-        if (editingInPanel()) insertIntoAskInput(text) else currentInputConnection?.commitText(text, 1)
-    }
-
-    /** 取当前编辑目标的全文与光标位置；面板与宿主的差异都收在这里 */
-    private fun voiceTarget(): Pair<String, Int>? {
-        if (editingInPanel()) {
-            val t = askInput?.text?.toString() ?: return null
-            val cur = (askInput?.selectionEnd ?: t.length).coerceIn(0, t.length)
-            return t to cur
-        }
-        val ic = currentInputConnection ?: return null
-        val et = runCatching {
-            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-        }.getOrNull() ?: return null
-        val full = et.text?.toString().orEmpty()
-        val cur = if (et.selectionEnd in 1..full.length) et.selectionEnd else full.length
-        return full to cur
-    }
-
-    /** 把光标左侧 len 个字符替换成 text；返回是否真的替换了 */
-    private fun replaceBeforeCursor(len: Int, text: String): Boolean {
-        if (editingInPanel()) {
-            val edit = askInput ?: return false
-            val editable = edit.text ?: return false
-            val cur = edit.selectionEnd.coerceIn(0, editable.length)
-            if (cur < len) return false
-            editable.replace(cur - len, cur, text)
-            edit.setSelection(cur - len + text.length)
-            renderAskPanel()
-            return true
-        }
-        val ic = currentInputConnection ?: return false
-        return runCatching {
-            ic.beginBatchEdit()
-            ic.deleteSurroundingText(len, 0)
-            ic.commitText(text, 1)
-            ic.endBatchEdit()
-            true
-        }.getOrDefault(false)
-    }
-
-    /** 语音结果直接插入，不触发联想，避免打断正在进行的下一段识别 */
-    private fun appendVoiceText(text: String) {
-        Diag.d("voice chunk=\"${text}\", len=${text.length}")
-        commitVoice(text)
-        voiceCommitted.append(text)
-        voiceChars += text.length
-        voiceStatus = if (recorder.isRecording) {
-            val sec = (recorder.elapsedMs / 1000).toInt()
-            "● 录音中 %d:%02d · 已上屏 %d 字".format(sec / 60, sec % 60, voiceChars)
-        } else {
-            null
-        }
-        if (voiceStatus != null) applyVoiceStatus()
-    }
-
-    /** 停止录音 → 识别最后一段 → 收尾 */
-    private fun finishVoiceInput() {
-        handler.removeCallbacks(autoStopVoice)
-        handler.removeCallbacks(voiceTick)
-        val tail = recorder.stop()
-        updateVoiceIcon()
-        recognizing = true
-        voiceDots = 0
-        handler.post(voiceTick)
-        scope.launch {
-            // 收最后一段：不论成功、失败还是卡住，界面状态必须在 finally 里复位，
-            // 否则用户会一直停在「正在识别」，图标也点不动。
-            try {
-                withTimeoutOrNull(25_000) {
-                    runCatching { voiceJob?.join() }
-                    if (tail != null) transcribeChunk(tail)
-                } ?: Diag.d("voice tail timeout")
-            } catch (e: Exception) {
-                Diag.d("voice tail fail: ${e.javaClass.simpleName}: ${e.message}")
-            } finally {
-                recognizing = false
-                updateVoiceIcon()
-                clearVoiceStatus()
-                refreshCandidates()
-                Diag.d("voice finish: chars=$voiceChars, status cleared")
-            }
-            val produced = voiceChars
-            if (produced == 0) {
-                // 有明确失败原因（余额不足 / Key 无效 / 超时…）就照实说，
-                // 别用「没听清」盖掉——用户会以为是自己没说话
-                toast(lastAsrError ?: getString(R.string.voice_no_result))
-                clearVoiceStatus()
-                return@launch
-            }
-            // 标点/翻译是锦上添花，放到状态复位之后再做，且限时，
-            // 不能因为它慢就把键盘锁在「正在识别」。
-            withTimeoutOrNull(10_000) {
-                if (Prefs.voiceTranslateEnabled) translateVoicePass() else proposeVoiceFix()
-            }
-        }
-    }
-
-    /**
-     * 语音纠错候选（对标微信输入法）：识别完不自动改写，而是算出修正版放进候选栏，
-     * 用户点一下才替换，避免模型自作主张改坏原文。
-     */
-    private suspend fun proposeVoiceFix() {
-        if (!Prefs.voiceFixSuggest) return
-        val raw = voiceCommitted.toString()
-        if (raw.length < 4) return
-        val provider = Prefs.activeProvider() ?: return
-        if (!provider.ready) return
-
-        val fixed = withContext(Dispatchers.IO) {
-            runCatching {
-                AiClient.chat(
-                    provider = provider,
-                    system = VOICE_FIX_PROMPT,
-                    user = raw,
-                    maxTokens = (raw.length * 2 + 64).coerceAtMost(2000),
-                    temperature = 0.05
-                ).trim()
-            }.getOrNull()
-        } ?: return
-
-        if (fixed.isEmpty() || fixed == raw) return
-        // 长度突变说明模型在自由发挥，宁可不用
-        if (fixed.length > raw.length * 2 + 20 || fixed.length < raw.length / 3) {
-            Diag.d("voice fix skipped: raw=${raw.length} fixed=${fixed.length}")
-            return
-        }
-        voiceFix = fixed
-        Diag.d("voice fix ready: ${raw.length} -> ${fixed.length}")
-        refreshCandidates()
-    }
-
-    /** 应用纠错建议：只在原文没被用户改动过时才替换 */
-    private fun applyVoiceFix(fix: String) {
-        val raw = voiceCommitted.toString()
-        voiceFix = null
-        if (raw.isEmpty()) {
-            refreshCandidates()
-            return
-        }
-        val (full, cursor) = voiceTarget() ?: run {
-            refreshCandidates()
-            return
-        }
-        if (cursor < raw.length || full.length < cursor) {
-            refreshCandidates()
-            return
-        }
-        if (full.substring(cursor - raw.length, cursor) != raw) {
-            toast(getString(R.string.voice_fix_skipped))
-            refreshCandidates()
-            return
-        }
-        if (replaceBeforeCursor(raw.length, fix)) {
-            Diag.d("voice fix applied: ${raw.length} -> ${fix.length}")
-            voiceChars = fix.length
-            voiceCommitted.setLength(0)
-            voiceCommitted.append(fix)
-        } else {
-            Diag.e("voice fix apply failed", null)
-        }
-        refreshCandidates()
-    }
-
-    /**
-     * 整段标点修正：把本轮语音上屏的文字交给 LLM 整理标点，再原位置替换。
-     *
-     * 为什么放在结束后而不是每段实时做：
-     * 分段识别时每段只有半句，缺乏上下文，实时加标点既慢又不准；
-     * 等整段说完再处理，模型能看到完整语义，质量高得多。
-     */
-    /**
-     * 边说边译：说完一整段后，把整段替换成译文。
-     * 翻译放在收尾而不是每段实时做——分段翻译会丢上下文，
-     * 而且每段多一次调用，延迟会明显拖慢「边说边出字」。
-     */
-    private suspend fun translateVoicePass() {
-        val raw = voiceCommitted.toString()
-        if (raw.length < 2) return
-        val provider = Prefs.activeProvider() ?: return
-        if (!provider.ready) return
-        val target = Prefs.voiceTranslateTarget
-        if (target.isBlank()) return
-
-        val translated = withContext(Dispatchers.IO) {
-            runCatching { ReplyEngine.translate(provider, raw, target) }.getOrNull()
-        } ?: return
-        if (translated.isBlank() || translated == raw) return
-        if (translated.length > raw.length * 6 + 40) return
-
-        val (full, cursor) = voiceTarget() ?: return
-        if (cursor < raw.length || full.length < cursor) return
-        if (full.substring(cursor - raw.length, cursor) != raw) return
-
-        if (replaceBeforeCursor(raw.length, translated)) {
-            Diag.d("voice translated: ${raw.length} -> ${translated.length}")
-            voiceChars = translated.length
-            voiceCommitted.setLength(0)
-            voiceCommitted.append(translated)
-        } else {
-            Diag.e("translate apply failed", null)
-        }
-    }
-
-    private suspend fun applyPunctuationPass() {
-        val raw = voiceCommitted.toString()
-        if (raw.length < 4) return
-        val provider = Prefs.activeProvider() ?: return
-        if (!provider.ready) return
-
-        val fixed = withContext(Dispatchers.IO) {
-            runCatching {
-                AiClient.chat(
-                    provider = provider,
-                    system = PUNCT_SYSTEM_PROMPT,
-                    user = raw,
-                    maxTokens = (raw.length * 2 + 64).coerceAtMost(2000),
-                    temperature = 0.05
-                ).trim()
-            }.getOrNull()
-        } ?: return
-
-        // 模型偶尔会顺手改字或加解释，长度差太多就放弃，宁可不改也不能弄坏原文
-        if (fixed.isEmpty()) return
-        if (fixed.length > raw.length * 2 + 20 || fixed.length < raw.length / 3) {
-            Diag.d("punct skipped: raw=${raw.length} fixed=${fixed.length}")
-            return
-        }
-        if (fixed == raw) return
-
-        // 替换前先确认「语音文本还在原处、没被用户改过」，
-        // 否则按长度删除会误删用户手动输入的内容
-        val (full, cursor) = voiceTarget() ?: return
-        if (cursor < raw.length || full.length < cursor) return
-        if (full.substring(cursor - raw.length, cursor) != raw) {
-            Diag.d("punct skipped: 文本已被用户改动")
-            return
-        }
-
-        if (replaceBeforeCursor(raw.length, fixed)) {
-            Diag.d("punct applied: ${raw.length} -> ${fixed.length}")
-            voiceChars = fixed.length
-            voiceCommitted.setLength(0)
-            voiceCommitted.append(fixed)
-        } else {
-            Diag.e("punct apply failed", null)
-        }
-    }
-
-    private val autoStopVoice = Runnable {
-        if (recorder.isRecording) finishVoiceInput()
-    }
-
-    private fun updateVoiceIcon() {
-        val icon = binding?.btnVoice ?: return
-        val active = recorder.isRecording || recognizing
-        icon.setTextColor(
-            if (active) pal.accent else pal.muted
-        )
-    }
-
-    private fun openAppSettings() {
-        runCatching {
-            startActivity(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", packageName, null)
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
-    }
-
     // endregion
+    // region 键盘绘制（键帽装配与触摸在 KeyboardView）
 
-    // region 键盘绘制
+    private val kb by lazy { KeyboardView(kbHost) }
+
+    private val kbHost: KeyboardView.Host = object : KeyboardView.Host {
+        override fun context() = this@AiImeService
+        override fun dp(v: Int) = this@AiImeService.dp(v)
+        override val palette: SkinPalette get() = pal
+        override fun chinese() = this@AiImeService.chinese
+        override fun rows() = keyboardRows()
+        override fun rowHeightPx() =
+            dp(if (page == Page.LETTERS && layout != Prefs.LAYOUT_QWERTY) 52 else keyRowHeightDp)
+        override fun tapFeedback(v: View) = this@AiImeService.tapFeedback(v)
+        override fun onKey(action: KeyAction) = this@AiImeService.onKey(action)
+        override fun clearAllText() = this@AiImeService.clearAllText()
+        override fun moveCursor(steps: Int) = this@AiImeService.moveCursor(steps)
+        override fun refreshCandidates() = this@AiImeService.refreshCandidates()
+        override fun showSchemaPanel() = this@AiImeService.showSchemaPanel()
+        override fun lockShift() {
+            shift = true
+            shiftLock = true
+            applyShiftVisual()
+            refreshCandidates()
+        }
+        override fun shift() = this@AiImeService.shift
+        override fun shiftLock() = this@AiImeService.shiftLock
+        override fun semiSlotActive() = semiSlotActive
+    }
 
     private fun renderKeyboard() {
         val b = binding ?: run { Diag.e("renderKeyboard: binding=null"); return }
-        b.keyboardPane.removeAllViews()
-        deleteKeyView = null
-        semiSlotView = null
-        val rows = when (page) {
-            Page.LETTERS -> if (layout == Prefs.LAYOUT_QWERTY) letterRows() else t9Rows()
-            Page.SYMBOLS -> symbolRows()
-            Page.SYMBOLS2 -> symbolRows2()
-            Page.SYMBOLS3 -> symbolRows3()
-            Page.SYMBOLS4 -> symbolRows4()
-            Page.SYMBOLS5 -> symbolRows5()
-            Page.EMOJI -> emojiRows()
-        }
-        val rowHeight = dp(if (page == Page.LETTERS && layout != Prefs.LAYOUT_QWERTY) 52 else keyRowHeightDp)
-        rows.forEach { spec ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    rowHeight
-                )
-                setPadding(dp(spec.paddingDp), 0, dp(spec.paddingDp), 0)
-            }
-            spec.keys.forEach { key ->
-                if (key.action is KeyAction.Spacer) {
-                    row.addView(
-                        View(this),
-                        LinearLayout.LayoutParams(0, 1, key.weight)
-                    )
-                } else {
-                    row.addView(buildKey(key))
-                }
-            }
-            b.keyboardPane.addView(row)
-        }
-        updateSemiSlot()
+        kb.render(b, kbHost.rows(), kbHost.rowHeightPx())
         Diag.d("renderKeyboard done $page")
     }
 
-    private fun buildKey(spec: KeySpec): TextView {
-        // 中英切换键要在一格里同时画「中 英 + 连线 + 当前高亮」，用自定义绘制
-        val key: TextView = if (spec.action is KeyAction.ToggleChinese) {
-            LangKeyView(this).apply {
-                chinese = this@AiImeService.chinese
-                palette = this@AiImeService.pal
-            }
+    /** 当前页要画的键位数据；怎么铺成键帽在 [KeyboardView] */
+    private fun keyboardRows(): List<RowSpec> = when (page) {
+        Page.LETTERS -> if (layout == Prefs.LAYOUT_QWERTY) {
+            KeyboardLayouts.letterRows(shift, chinese, enterLabel())
         } else {
-            TextView(this)
+            KeyboardLayouts.t9Rows(chinese, enterLabel())
         }
-        key.apply {
-            // 不留 margin：留白交给背景的 InsetDrawable，整格都是可点区域
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, spec.weight)
-            gravity = Gravity.CENTER
-            text = spec.label
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, spec.textSize)
-            includeFontPadding = false
-            isClickable = true
-            isFocusable = false
-            background = when {
-                spec.accent -> SkinDrawables.keyAccentInset(pal)
-                spec.highlight -> SkinDrawables.pillAccentInset(pal)
-                else -> SkinDrawables.keyInset(pal)
-            }
-            setTextColor(
-                when {
-                        spec.accent -> pal.onAccent
-                        spec.highlight -> pal.accent
-                        else -> pal.onSurface
-                    }
-            )
-        }
-        if (spec.action is KeyAction.Shift) semiSlotView = key
-        if (spec.action is KeyAction.Delete) deleteKeyView = key
-        // 无障碍点击（TalkBack）走这条；手指触摸在 ACTION_DOWN 里就已经出字，不会落到这里
-        key.setOnClickListener {
-            tapFeedback(it)
-            onKey(tapActionOf(spec))
-        }
-        when (spec.action) {
-            // 空格要保留点按出空格 + 长按拖光标，中英键长按是切方案，都不能按下即触发
-            is KeyAction.Space -> setupSpaceCursorDrag(key)
-            is KeyAction.ToggleChinese -> key.setOnLongClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                showSchemaPanel()
-                true
-            }
-            else -> bindPressToType(key, spec)
-        }
-        return key
-    }
-
-    /**
-     * 键位触摸：按下（ACTION_DOWN）即出字，不等抬起。
-     *
-     * 原来走 setOnClickListener，要等手指抬起才响应，有两个毛病：
-     * 一是每一下都比主流输入法慢半拍，打字像隔着层棉花；
-     * 二是抬起前手指只要滑出 touchSlop，整次点击就被取消 —— 快速连打时
-     * 手指出字后顺势滑向下一键，这一次按键就整颗丢了。
-     *
-     * 现在 DOWN 阶段直接出字并吃掉这次触摸：滑动只影响视觉回弹，不影响输入。
-     */
-    private fun bindPressToType(key: TextView, spec: KeySpec) {
-        // 长按语义：⌫ 清空整个输入框（和改造前一致，走的是长按而不是抬起后的 click），
-        // ⇧ 长按直接锁大写，比连点两下好按
-        var held = false
-        val longPress: Runnable? = when (spec.action) {
-            is KeyAction.Delete -> Runnable {
-                if (held) {
-                    key.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    clearAllText()
-                }
-            }
-            is KeyAction.Shift -> Runnable {
-                // 组合态下这格是分号，长按不该把大写锁打开
-                if (held && !semiSlotActive) {
-                    key.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    shift = true
-                    shiftLock = true
-                    applyShiftVisual()
-                    refreshCandidates()
-                }
-            }
-            else -> null
-        }
-        val longPressDelay = ViewConfiguration.getLongPressTimeout().toLong()
-        key.setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    held = true
-                    // 手动置 pressed：消费掉事件后 View 自己不再更新状态，涟漪得自己踢一脚
-                    v.isPressed = true
-                    v.scaleX = PRESS_SCALE
-                    v.scaleY = PRESS_SCALE
-                    tapFeedback(v)
-                    onKey(tapActionOf(spec))
-                    longPress?.let { handler.postDelayed(it, longPressDelay) }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    held = false
-                    longPress?.let { handler.removeCallbacks(it) }
-                    v.isPressed = false
-                    v.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(90)
-                        .setInterpolator(android.view.animation.DecelerateInterpolator())
-                        .start()
-                    true
-                }
-                else -> true
-            }
+        Page.SYMBOLS -> KeyboardLayouts.symbolRows(symbolGroup, Prefs.recentSymbols)
+        Page.EMOJI -> if (emojiSearching) {
+            KeyboardLayouts.emojiSearchRows(emojiQuery, emojiSearchResults(), chinese, enterLabel())
+        } else {
+            KeyboardLayouts.emojiRows(chinese, enterLabel())
         }
     }
 
-    /** 左下角那个键在组合态下变成「;」，点它要出分号而不是切 shift。 */
-    private fun tapActionOf(spec: KeySpec): KeyAction =
-        if (spec.action is KeyAction.Shift && semiSlotActive) KeyAction.Text(";") else spec.action
+    /** 键帽装配与触摸在 KeyboardView；组合态换分号位时由它直接改那一格 */
+    private fun updateSemiSlot() = kb.updateSemiSlot()
 
-    /**
-     * 按键反馈：震动 + 按键音，强弱都由用户在设置里调（见 KeyFeedback）。
-     * 两个开关独立，用户可以只要其中一个。
-     */
+    private fun applyShiftVisual() = kb.applyShiftVisual()
+
     private fun tapFeedback(v: View) {
         KeyFeedback.tap(v.context)
     }
 
-    /**
-     * 空格键拖拽移动光标。
-     * 按下不消费事件（保留正常点击出空格），滑过阈值后接管并阻止这次上屏。
-     */
-    private fun setupSpaceCursorDrag(key: TextView) {
-        val threshold = dp(6).toFloat()
-        var downX = 0f
-        var lastX = 0f
-        var dragging = false
-
-        key.setOnTouchListener { v, event ->
-            when (event.action) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX
-                    lastX = event.rawX
-                    dragging = false
-                    false
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    if (!dragging) {
-                        if (Math.abs(event.rawX - downX) < threshold) return@setOnTouchListener false
-                        dragging = true
-                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    }
-                    val delta = event.rawX - lastX
-                    val steps = (delta / dp(9)).toInt()
-                    if (steps != 0) {
-                        moveCursor(steps)
-                        lastX += steps * dp(9)
-                    }
-                    true
-                }
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    val wasDragging = dragging
-                    dragging = false
-                    // 拖动过就不让这次触摸落到 onClick，避免多出一个空格
-                    wasDragging
-                }
-                else -> false
-            }
-        }
-    }
 
     private fun canUndoNow(): Boolean =
         undoText != null && System.currentTimeMillis() - undoAt < 3000
@@ -1666,16 +761,7 @@ class AiImeService : InputMethodService() {
         // 面板里的内容不受 undoText 管理（commit() 早就 return 掉了），
         // 语音指令「撤销」只能按已上屏的语音文本回退
         if (editingInPanel()) {
-            val raw = voiceCommitted.toString()
-            if (raw.isEmpty()) return
-            val (full, cursor) = voiceTarget() ?: return
-            if (cursor < raw.length || full.length < cursor) return
-            if (full.substring(cursor - raw.length, cursor) != raw) return
-            if (replaceBeforeCursor(raw.length, "")) {
-                voiceCommitted.setLength(0)
-                voiceChars = 0
-                Diag.d("undo ask voice: ${raw.length}")
-            }
+            voice.undoInPanel()
             return
         }
         val text = undoText ?: return
@@ -1706,6 +792,7 @@ class AiImeService : InputMethodService() {
         }.onFailure { Diag.e("undo failed", it) }
     }
 
+
     /** 按字符移动光标，越界自动夹紧 */
     private fun moveCursor(steps: Int) {
         val ic = currentInputConnection ?: return
@@ -1723,15 +810,6 @@ class AiImeService : InputMethodService() {
         }
     }
 
-    /**
-     * 左下角那个键：还没开始输入时是 ⇧，一旦开始组合就把位置让给分号。
-     * 双拼打 ing 要按分号，字母区腾不出稳定位置，借这个不常用的键最划算。
-     *
-     * 这里固定按 ⇧ 建键，组合态只改这一格的文字和点击语义（见 [updateSemiSlot]），
-     * 不能再靠重建整块键盘去换字——重建会拆掉正在按的键，正是丢键的来源之一。
-     */
-    private fun shiftSlotKey(width: Float = 1.3f): KeySpec =
-        KeySpec("⇧", width, KeyAction.Shift, highlight = shift, textSize = 17f)
 
     /**
      * ⇧ 的三态：关 → 一次性大写 → 锁定大写 → 关。
@@ -1768,51 +846,7 @@ class AiImeService : InputMethodService() {
         if (!semiSlotActive) applyShiftVisual()
     }
 
-    /** 组合态开始/结束时，只把左下角那格在 ⇧ 和 ; 之间换掉。 */
-    private fun updateSemiSlot() {
-        val key = semiSlotView ?: return
-        if (semiSlotActive) {
-            key.text = ";"
-            key.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
-            // 这格此刻是分号，不该再带着大小写的底色
-            key.background = SkinDrawables.keyInset(pal)
-            key.setTextColor(pal.onSurface)
-        } else {
-            key.text = "⇧"
-            key.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            applyShiftVisual()
-        }
-    }
 
-    /**
-     * 只改 ⇧ 这一格的样子，不重建键盘。
-     * 键面字母固定大写之后，这里就是唯一能看出「现在会不会打大写」的地方：
-     * 锁定用实心强调色，一次性用浅色胶囊，关着就是普通键。
-     */
-    private fun applyShiftVisual() {
-        val key = semiSlotView ?: return
-        key.background = when {
-            shiftLock -> SkinDrawables.keyAccentInset(pal)
-            shift -> SkinDrawables.pillAccentInset(pal)
-            else -> SkinDrawables.keyInset(pal)
-        }
-        key.setTextColor(
-            when {
-                shiftLock -> pal.onAccent
-                shift -> pal.accent
-                else -> pal.onSurface
-            }
-        )
-    }
-
-    /**
-     * 字母键：键面恒为大写，跟 iOS / Gboard 以及自家九宫格的 ABC 字母组一致。
-     * 注意键位是在建键盘时一次性生成的，[KeyAction.Text] 里只放小写字母原文；
-     * 上屏时再按当时的 shift 决定大小写（见 [onKey]），否则大小写会被烘死在键位上，
-     * 切换 shift 不重建键盘就永远打大写。
-     */
-    private fun charKey(c: Char): KeySpec =
-        KeySpec(c.uppercaseChar().toString(), 1f, KeyAction.Text(c.toString()), textSize = KEY_LABEL_SIZE)
 
     private fun enterLabel(): String {
         val options = currentInputEditorInfo?.imeOptions ?: 0
@@ -1832,40 +866,6 @@ class AiImeService : InputMethodService() {
         return type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
     }
 
-    /** 九宫格：2-9 每键对应一组字母，按键直接喂数字码给 Rime 的 t9_pinyin / t9_wubi 方案。 */
-    private fun t9Rows(): List<RowSpec> {
-        fun digitKey(digit: String, letters: String, size: Float = 15f): KeySpec {
-            val label = if (letters.isEmpty()) digit else "$digit\n$letters"
-            return KeySpec(label, 1f, KeyAction.Text(digit), textSize = size)
-        }
-        return listOf(
-            RowSpec(listOf(
-                KeySpec("，", 1f, KeyAction.Text(","), textSize = 18f),
-                digitKey("2", "ABC"),
-                digitKey("3", "DEF")
-            )),
-            RowSpec(listOf(
-                digitKey("4", "GHI"),
-                digitKey("5", "JKL"),
-                digitKey("6", "MNO")
-            )),
-            RowSpec(listOf(
-                digitKey("7", "PQRS"),
-                digitKey("8", "TUV"),
-                digitKey("9", "WXYZ")
-            )),
-            RowSpec(listOf(
-                KeySpec("空格", 1f, KeyAction.Space, textSize = 13f),
-                KeySpec("", 1f, KeyAction.ToggleChinese, highlight = chinese),
-                KeySpec("⌫", 1f, KeyAction.Delete, textSize = 17f)
-            )),
-            RowSpec(listOf(
-                KeySpec("123", 1f, KeyAction.ToSymbols, textSize = 13f),
-                KeySpec(".", 1f, KeyAction.Text("."), textSize = 18f),
-                KeySpec(enterLabel(), 1f, KeyAction.Enter, accent = true, textSize = 13f)
-            ))
-        )
-    }
 
     /** 设置页改了布局/方案后，下一次刷新立刻跟上，不用等重新弹键盘。 */
     private fun syncLayoutIfNeeded() {
@@ -1898,185 +898,9 @@ class AiImeService : InputMethodService() {
         }
     }
 
-    /**
-     * 全键盘：四行都按 10 格等分，键宽才会上下对齐。
-     *
-     * 第二行不再放撇号（符号页里有），改成两侧各 0.5 的留白，跟 iOS / 搜狗 / 微信一致；
-     * 第三行 ⇧、⌫ 各 1.5，正好补满 10 格。以前三行分别是 10 / 10.5 / 9.6 格，
-     * 字母宽窄差 5%，底行还差 10%，一眼就能看出不齐。
-     */
-    private fun letterRows(): List<RowSpec> = listOf(
-        RowSpec("qwertyuiop".map { charKey(it) }),
-        RowSpec(
-            listOf(KeySpec("", 0.5f, KeyAction.Spacer)) +
-                "asdfghjkl".map { charKey(it) } +
-                listOf(KeySpec("", 0.5f, KeyAction.Spacer))
-        ),
-        RowSpec(
-            listOf(shiftSlotKey(1.5f)) + "zxcvbnm".map { charKey(it) } + listOf(
-                KeySpec("⌫", 1.5f, KeyAction.Delete, textSize = 19f)
-            )
-        ),
-        RowSpec(bottomRowKeys())
-    )
 
-    /**
-     * 字母页底行，合计 10 格。
-     *
-     * 去掉常驻的「；」（符号页第 1 屏就有，而且组合态它已经会顶替左下角 ⇧），
-     * 把空间让给空格和表情直达：空格 3.95 格 ≈ 39.5%，和微信键盘差不多。
-     * 逗号句号的键面跟着中英切换走，中文模式显示「，」「。」，
-     * 否则键面写着 "." 实际打出「。」，用户会以为自己打的是英文句点。
-     */
-    private fun bottomRowKeys(): List<KeySpec> = listOf(
-        KeySpec("123", 1.1f, KeyAction.ToSymbols, textSize = 16f),
-        KeySpec("😊", 0.85f, KeyAction.ToEmoji, textSize = 18f),
-        KeySpec(punctLabel(","), 0.85f, KeyAction.Text(","), textSize = 20f),
-        KeySpec("空格", 3.95f, KeyAction.Space, textSize = 15f),
-        KeySpec(punctLabel("."), 0.85f, KeyAction.Text("."), textSize = 20f),
-        // 中英切换贴在空格右侧，键面由 LangKeyView 自己画
-        KeySpec("", 1.1f, KeyAction.ToggleChinese, highlight = chinese),
-        KeySpec(enterLabel(), 1.3f, KeyAction.Enter, accent = true, textSize = 15f)
-    )
 
-    /** 逗号/句号键面：中文模式显示全角，跟实际输出一致。 */
-    private fun punctLabel(halfShape: String): String = when {
-        !chinese -> halfShape
-        halfShape == "," -> "，"
-        else -> "。"
-    }
 
-    /** 表情页：常用 emoji，点一下直接上屏 */
-    private fun emojiRows(): List<RowSpec> {
-        val faces = listOf("😀", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😅", "😭")
-        val hands = listOf("👍", "👎", "👏", "🙏", "💪", "🤝", "✌️", "👌", "🫶", "🤞")
-        val misc = listOf("❤️", "💔", "🔥", "⭐", "🎉", "🎁", "☕", "🌙", "☀️", "🍀")
-        return listOf(
-            RowSpec(faces.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE) }),
-            RowSpec(hands.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE) }),
-            RowSpec(misc.map { KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE) }),
-            symbolBottomRow(backToSymbolsKey())
-        )
-    }
-
-    /**
-     * 符号页统一底部行：ABC / 空格 / 回车 + 翻页键，合计 10 格，跟字母页等宽。
-     *
-     * 翻页键上直接写「第几页/共几页」，替代原来的「»」：以前只能一路点着翻，
-     * 翻到第几屏全凭记忆，找表情要连点四次。
-     */
-    private fun symbolBottomRow(nav: KeySpec? = null): RowSpec = RowSpec(
-        listOf(
-            KeySpec("ABC", 1.3f, KeyAction.ToLetters, textSize = 15f),
-            KeySpec(punctLabel(","), 0.9f, KeyAction.Text(","), textSize = 20f),
-            KeySpec("空格", 4.5f, KeyAction.Space, textSize = 15f),
-            KeySpec(punctLabel("."), 0.9f, KeyAction.Text("."), textSize = 20f),
-            nav ?: nextSymbolKey(),
-            KeySpec(enterLabel(), 1.5f, KeyAction.Enter, accent = true, textSize = 15f)
-        )
-    )
-
-    /** 翻页键：键面即页码，点一下翻下一页。 */
-    private fun nextSymbolKey(): KeySpec = KeySpec(
-        "${symbolPageIndex()}/$SYMBOL_PAGE_COUNT", 0.9f, KeyAction.NextSymbol, textSize = 13f
-    )
-
-    private fun symbolPageIndex(): Int = when (page) {
-        Page.SYMBOLS -> 1
-        Page.SYMBOLS2 -> 2
-        Page.SYMBOLS3 -> 3
-        Page.SYMBOLS4 -> 4
-        Page.SYMBOLS5 -> 5
-        else -> 1
-    }
-
-    /** 表情页的翻页键换成返回箭头，点一下回符号首页。 */
-    private fun backToSymbolsKey(): KeySpec =
-        KeySpec("‹", 0.9f, KeyAction.ToSymbols, textSize = 17f)
-
-    /**
-     * 符号页 1：中文标点。原来第一屏是 1-0 和 @#$，中文标点要再翻一屏，
-     * 但数字已经有 123 入口，标点才是点「符号」时最想找的东西。
-     */
-    private fun symbolRows(): List<RowSpec> = listOf(
-        RowSpec(listOf("，", "。", "？", "！", "、", "；", "：", "\u201C", "\u201D", "…").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-        }),
-        RowSpec(
-            listOf("（", "）", "《", "》", "【", "】", "「", "」", "·").map {
-                KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-            } + listOf(KeySpec("⌫", 1f, KeyAction.Delete, textSize = 19f))
-        ),
-        RowSpec(listOf("—", "～", "‘", "’", "￥", "＄", "％", "＃", "＆", "＊").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-        }),
-        symbolBottomRow()
-    )
-
-    /** 符号页 2：数字与西文符号（原来符号页 1 的内容，行宽对齐到 10 格）。 */
-    private fun symbolRows2(): List<RowSpec> = listOf(
-        RowSpec("1234567890".map { KeySpec(it.toString(), 1f, KeyAction.Text(it.toString()), textSize = KEY_LABEL_SIZE) }),
-        RowSpec(listOf("@", "#", "$", "%", "&", "*", "-", "+", "=", "/").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-        }),
-        RowSpec(
-            listOf("(", ")", "[", "]", "{", "}", "<", ">").map {
-                KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-            } + listOf(KeySpec("⌫", 2f, KeyAction.Delete, textSize = 19f))
-        ),
-        symbolBottomRow()
-    )
-
-    /** 符号页 3：括号 / 书名号。原页 2 里第三个只剩 9 个键、右边空一列，这里补齐。 */
-    private fun symbolRows3(): List<RowSpec> = listOf(
-        RowSpec(listOf("〈", "〉", "『", "』", "〔", "〕", "〖", "〗", "\u301D", "\u301E").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-        }),
-        RowSpec(
-            listOf("‘", "’", "‹", "›", "«", "»", "～", "·").map {
-                KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-            } + listOf(KeySpec("⌫", 2f, KeyAction.Delete, textSize = 19f))
-        ),
-        // 首键是全角空格：直接拿全角空格当键面等于画一个空键，看着像少了一个键，
-        // 所以键面用 U+2423 的「␣」，上屏仍然是全角空格。
-        RowSpec(
-            listOf(KeySpec("␣", 1f, KeyAction.Text("\u3000"), textSize = KEY_LABEL_SIZE)) +
-                listOf("♪", "♫", "☀", "☁", "★", "☆", "✓", "✗", "→").map {
-                    KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-                }
-        ),
-        symbolBottomRow()
-    )
-
-    /** 符号页 4：罗马数字 + 圈号 + 全角数字 */
-    private fun symbolRows4(): List<RowSpec> = listOf(
-        RowSpec(listOf("Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-        }),
-        RowSpec(listOf("ⅰ", "ⅱ", "ⅲ", "ⅳ", "ⅴ", "ⅵ", "ⅶ", "ⅷ", "ⅸ", "ⅹ").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-        }),
-        RowSpec(listOf("①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-        }),
-        symbolBottomRow()
-    )
-
-    /** 符号页 5：数学运算 / 箭头 / 货币 / 单位。第一行原来有 11 个键，比别的行窄 10%。 */
-    private fun symbolRows5(): List<RowSpec> = listOf(
-        RowSpec(listOf("±", "×", "÷", "≠", "≤", "≥", "≈", "∞", "√", "∑").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-        }),
-        RowSpec(
-            listOf("∫", "→", "←", "↑", "↓", "↔", "↕", "⇒").map {
-                KeySpec(it, 1f, KeyAction.Text(it), textSize = KEY_LABEL_SIZE)
-            } + listOf(KeySpec("⌫", 2f, KeyAction.Delete, textSize = 19f))
-        ),
-        RowSpec(listOf("￥", "€", "£", "¢", "₩", "₽", "₹", "°", "℃", "℉").map {
-            KeySpec(it, 1f, KeyAction.Text(it), textSize = 19f)
-        }),
-        symbolBottomRow()
-    )
 
     // endregion
 
@@ -2093,7 +917,7 @@ class AiImeService : InputMethodService() {
                 RimeEngine.clearComposition()
                 refreshCandidates()
             }
-            askInput?.setText("")
+            ask.input?.setText("")
             renderAskPanel()
             return
         }
@@ -2133,11 +957,61 @@ class AiImeService : InputMethodService() {
         refreshCandidates()
     }
 
-
     private fun onKey(action: KeyAction) {
         // 一开始打字就把引导气泡收走：它压在键位上，别挡着敲字
         binding?.let { hideToolsHint(it) }
+        if (emojiSearching && page == Page.EMOJI) {
+            when (action) {
+                is KeyAction.Text -> { onEmojiSearchText(action.value); return }
+                is KeyAction.EmojiPick -> {
+                    // 选中就上屏，然后退回表情网格：搜索只为了找这一个
+                    onText(action.value)
+                    emojiSearching = false
+                    emojiQuery = ""
+                    renderKeyboard()
+                    return
+                }
+                KeyAction.Delete -> { onEmojiSearchDelete(); return }
+                KeyAction.EmojiSearch -> return
+                KeyAction.EmojiSearchClear -> {
+                    emojiSearching = false
+                    emojiQuery = ""
+                    renderKeyboard()
+                    return
+                }
+                KeyAction.Space -> {
+                    emojiSearching = false
+                    emojiQuery = ""
+                    renderKeyboard()
+                    onSpace()
+                    return
+                }
+                KeyAction.Enter -> {
+                    emojiSearching = false
+                    emojiQuery = ""
+                    renderKeyboard()
+                }
+                KeyAction.ToLetters -> {
+                    emojiSearching = false
+                    emojiQuery = ""
+                    page = Page.LETTERS
+                    renderKeyboard()
+                    return
+                }
+                is KeyAction.ToSymbols -> {
+                    emojiSearching = false
+                    emojiQuery = ""
+                    page = Page.SYMBOLS
+                    action.group?.let { symbolGroup = it }
+                    renderKeyboard()
+                    return
+                }
+                KeyAction.Noop -> return
+                else -> Unit
+            }
+        }
         when (action) {
+            is KeyAction.EmojiPick -> onText(action.value)
             is KeyAction.Text -> {
                 // 大小写在按下的这一刻才定：键位是建键盘时生成的，不能提前烘死
                 val raw = action.value
@@ -2147,6 +1021,8 @@ class AiImeService : InputMethodService() {
                     raw
                 }
                 onText(text)
+                // 符号页按下的符号记进「最近使用」，下次进符号页直接就在第一屏
+                if (page == Page.SYMBOLS) rememberSymbol(text)
                 // 一次性大写只作用于这一格字母，标点、符号不消耗它
                 if (text.length == 1 && text[0].isLetter()) consumeOneShotShift()
             }
@@ -2170,8 +1046,17 @@ class AiImeService : InputMethodService() {
                 }
                 sendEnter()
             }
-            KeyAction.ToSymbols -> {
+            is KeyAction.ToSymbols -> {
                 page = Page.SYMBOLS
+                val target = action.group
+                if (target != null) {
+                    // 「123」这类带方向的入口：直接落到它对应的分类，并记住
+                    symbolGroup = target
+                    Prefs.symbolGroup = target.name
+                } else if (symbolGroup == SymbolGroup.RECENT && Prefs.recentSymbols.isEmpty()) {
+                    // 最近一屏还空着就别停在那儿，直接给中文标点
+                    symbolGroup = SymbolGroup.CHINESE
+                }
                 renderKeyboard()
             }
             KeyAction.ToLetters -> {
@@ -2182,19 +1067,19 @@ class AiImeService : InputMethodService() {
                 page = Page.EMOJI
                 renderKeyboard()
             }
-            KeyAction.NextSymbol -> {
-                val target = when (page) {
-                    Page.SYMBOLS -> Page.SYMBOLS2
-                    Page.SYMBOLS2 -> Page.SYMBOLS3
-                    Page.SYMBOLS3 -> Page.SYMBOLS4
-                    Page.SYMBOLS4 -> Page.SYMBOLS5
-                    // 表情有自己的直达键，循环翻页回到标点首页就好
-                    else -> Page.SYMBOLS
+            is KeyAction.SymbolTab -> {
+                // 「表情」不是字符网格，点了直接整页切到表情页；
+                // 其余分类照旧改当前分类并重画符号页
+                if (action.group == SymbolGroup.EMOJI) {
+                    emojiSearching = false
+                    emojiQuery = ""
+                    page = Page.EMOJI
+                    renderKeyboard()
+                } else {
+                    symbolGroup = action.group
+                    Prefs.symbolGroup = action.group.name
+                    renderKeyboard()
                 }
-                Diag.d("nextSymbol $page -> $target")
-                page = target
-                renderKeyboard()
-                Diag.d("nextSymbol rendered $page")
             }
             KeyAction.ToggleChinese -> {
                 chinese = !chinese
@@ -2213,15 +1098,63 @@ class AiImeService : InputMethodService() {
                 refreshCandidates()
             }
             KeyAction.Spacer -> Unit
+            KeyAction.EmojiSearch -> {
+                emojiSearching = true
+                emojiQuery = ""
+                renderKeyboard()
+            }
+            KeyAction.EmojiSearchClear -> Unit
+            KeyAction.Noop -> Unit
         }
     }
 
-    /** 字母/标点：中文模式先喂给 Rime，未被吞掉才原样上屏。 */
+    /** 表情搜索：只接受字母/数字（拼音/英文关键词），追加后重渲染。 */
+    private fun onEmojiSearchText(text: String) {
+        val next = EmojiQuery.append(emojiQuery, text)
+        if (next == emojiQuery) return
+        emojiQuery = next
+        renderKeyboard()
+    }
+
+    private fun onEmojiSearchDelete() {
+        val next = EmojiQuery.dropLast(emojiQuery)
+        if (next == emojiQuery) return
+        emojiQuery = next
+        renderKeyboard()
+    }
+
+    private fun emojiSearchResults(): List<String> = EmojiSearch.search(emojiQuery, limit = 30)
+
+    /**
+     * 记一个「最近使用」符号：插到最前、去重、最多 30 个。
+     * 只在符号页里记，字母、表情、候选词都不算。
+     */
+    private fun rememberSymbol(symbol: String) {
+        if (symbol.isEmpty() || symbol.length > 2) return
+        val list = Prefs.recentSymbols.toMutableList()
+        list.remove(symbol)
+        list.add(0, symbol)
+        Prefs.recentSymbols = list.take(30)
+    }
+
     private fun onText(text: String) {
         binding?.let { hideToolsHint(it) }
         // emoji 是代理对，逐 char 喂给 Rime 只会被当成乱码，直接上屏
         if (text.any { it.isSurrogate() }) {
             commit(text)
+            return
+        }
+        // 符号页的每个键都是「字面字符」，不该过拼音引擎。
+        // 数字送进 Rime 会被当成编码攒进组合串（候选栏一直显示拼音状态、字不落进输入框），
+        // 罗马数字 Ⅰ Ⅱ Ⅹ 这类字母键更会被当成拼音开头。所以这里直接上屏：
+        // 组合态先把手里的拼音结掉，再落这个字符，避免半截编码留在引擎里。
+        if (page == Page.SYMBOLS) {
+            if (RimeEngine.isComposing()) {
+                RimeEngine.commitComposition()
+                RimeEngine.takeCommit()?.let { commit(it) }
+            }
+            commit(text)
+            refreshCandidates()
             return
         }
         // 引擎未就绪（部署中或上次部署失败）：先把字母攒起来。
@@ -2285,40 +1218,43 @@ class AiImeService : InputMethodService() {
         val tBar = System.nanoTime()
         refreshCandidates()
         Perf.mark("ui.bar", tBar)
+        // 边打边补全：组合态里停一下就去问下一句怎么接（节流、丢弃都交给 SmartCompose）。
+        // 判组合态不能用 isComposing()——脏串时它常是 false，rawInput() 才靠得住。
+        val rawComposing = if (chinese) RimeEngine.rawInput() else ""
+        smart.onTyping(rawComposing)
     }
 
     private fun onSpace() {
-        // 引擎还没就绪：空格先记下来，等 flush 时按正常空格语义选首候选
-        if (pendingKeys.isNotEmpty()) {
-            pendingKeys.append(' ')
-            refreshCandidates()
-            return
-        }
-        if (chinese && RimeEngine.isReady && RimeEngine.isComposing()) {
-            val comp = RimeEngine.composition()
-            // 候选顺序被「上次选过的词」重排过：空格必须跟上屏时看到的第一项一致，
-            // 不然用户看着「你」在第一，空格却上屏了 Rime 原本的第一
-            val pickCode = RimeEngine.rawInput()
-            val top = if (comp != null) orderCandidates(comp.candidates, pickCode).firstOrNull() else null
-            // 空格不算一次「选择」：记忆里的次数只统计用户手动点选，
-            // 否则连按空格会把记忆里的词次数刷上天，再选别的也压不下去
-            if (top != null && top.pageIndex > 0) {
-                RimeEngine.selectOnPage(top.pageIndex)
-            } else {
-                RimeEngine.input(RimeEngine.KEY_SPACE)
+        when (SpacePolicy.decide(
+            pendingNotEmpty = pendingKeys.isNotEmpty(),
+            chinese = chinese,
+            engineReady = RimeEngine.isReady,
+            composing = RimeEngine.isComposing()
+        )) {
+            // 引擎还没就绪：空格先记下来，等 flush 时按正常空格语义选首候选
+            SpacePolicy.Act.BUFFER -> {
+                pendingKeys.append(' ')
+                refreshCandidates()
             }
-            RimeEngine.takeCommit()?.let { commit(it) }
-            refreshCandidates()
-        } else {
-            commit(" ")
+            SpacePolicy.Act.PICK_TOP -> {
+                val comp = RimeEngine.composition()
+                // 候选顺序被「上次选过的词」重排过：空格必须跟上屏时看到的第一项一致，
+                // 不然用户看着「你」在第一，空格却上屏了 Rime 原本的第一
+                val pickCode = RimeEngine.rawInput()
+                val top = if (comp != null) orderCandidates(comp.candidates, pickCode).firstOrNull() else null
+                // 空格不算一次「选择」：记忆里的次数只统计用户手动点选，
+                // 否则连按空格会把记忆里的词次数刷上天，再选别的也压不下去
+                if (top != null && top.pageIndex > 0) {
+                    RimeEngine.selectOnPage(top.pageIndex)
+                } else {
+                    RimeEngine.input(RimeEngine.KEY_SPACE)
+                }
+                RimeEngine.takeCommit()?.let { commit(it) }
+                refreshCandidates()
+            }
+            SpacePolicy.Act.PLAIN -> commit(" ")
         }
     }
-
-    /** 只从汉字上屏里学习联想，避免拼音散字/标点/语音长句污染用户习惯。 */
-    private fun isLearnableWord(s: String): Boolean =
-        s.length in 1..8 && s.all { ch ->
-            ch in '\u3400'..'\u9fff' || ch in '\uF900'..'\uFAFF'
-        }
 
     private fun commit(text: String) {
         // 光标在面板输入框里就写面板，否则写宿主——不能只看面板开没开
@@ -2346,26 +1282,12 @@ class AiImeService : InputMethodService() {
             undoText = null
         }
 
-        if (!chinese) {
-            lastCommittedWord = null
-            spaceBeforeNext = false
-        } else if (blank) {
-            // 空格只是分隔符：不清掉前文，并让下一次学到的候选带上它
-            if (text.isNotEmpty()) spaceBeforeNext = true
-        } else {
-            val word = text.trim()
-            if (isLearnableWord(word)) {
-                val prev = lastCommittedWord
-                if (prev != null && prev != word && isLearnableWord(prev)) {
-                    val learned = if (spaceBeforeNext && !word.startsWith(" ")) " $word" else word
-                    val tRec = System.nanoTime()
-                    PredictEngine.record(prev, learned)
-                    Perf.mark("commit.record", tRec)
-                    Diag.d("predict learn '$prev' -> '$learned'")
-                }
-                lastCommittedWord = word
-                spaceBeforeNext = false
-            }
+        // 学习规则（前文、空格标记、什么词值得学）全在 CommitLearner 里，这里只管写盘
+        learner.onCommit(text, chinese)?.let { learn ->
+            val tRec = System.nanoTime()
+            PredictEngine.record(learn.prev, learn.next)
+            Perf.mark("commit.record", tRec)
+            Diag.d("predict learn '${learn.prev}' -> '${learn.next}'")
         }
 
         // 上屏后触发下文联想（开关控制）
@@ -2377,27 +1299,23 @@ class AiImeService : InputMethodService() {
         } else {
             predictList = emptyList()
         }
+        // 前文变了，之前那条续写就对不上了
+        smart.clear()
     }
 
     // 「长按可清空」提示：连续删除达到阈值才提醒一次
-    private var deleteStreak = 0
-    private var deleteStreakAt = 0L
+    private val deleteStreak = DeleteStreak()
     private var clearHintPending = false
 
-    /** 删除键的视图引用，用于提示时做脉冲高亮 */
-    private var deleteKeyView: TextView? = null
     private var deletePulse: android.animation.ObjectAnimator? = null
 
     private fun countDeleteForHint() {
-        val now = System.currentTimeMillis()
-        if (now - deleteStreakAt > 1500) deleteStreak = 0
-        deleteStreak++
-        deleteStreakAt = now
-        if (deleteStreak >= 6 && !clearHintPending && !Prefs.clearHintShown) {
-            clearHintPending = true
-            Prefs.clearHintShown = true
-            showClearHint()
-        }
+        // 键盘不可见、或者已经提示过，都别消耗这次机会
+        val canHint = !Prefs.clearHintShown && keyboardVisible
+        if (!deleteStreak.tick(System.currentTimeMillis(), canHint)) return
+        clearHintPending = true
+        Prefs.clearHintShown = true
+        showClearHint()
     }
 
     /**
@@ -2406,12 +1324,8 @@ class AiImeService : InputMethodService() {
      * 候选栏就在键盘正上方，比屏幕中部的 Toast 更容易被看到。
      */
     private fun showClearHint() {
-        candidateBar ?: return
-        val preedit = preeditView ?: return
         if (!keyboardVisible) return
-        applyBarSwap(true)
-        preedit.visibility = View.VISIBLE
-        preedit.text = getString(R.string.hint_long_press_delete)
+        bar.showStatusLine(getString(R.string.hint_long_press_delete))
         pulseDeleteKey()
         handler.postDelayed({
             if (binding != null) {
@@ -2426,7 +1340,7 @@ class AiImeService : InputMethodService() {
      * 只给文字提示的话，用户不一定注意到该按哪个键。
      */
     private fun pulseDeleteKey() {
-        val key = deleteKeyView ?: return
+        val key = kb.deleteKeyView() ?: return
         if (!key.isAttachedToWindow) return
         deletePulse?.cancel()
         key.background = SkinDrawables.keyAccentInset(pal)
@@ -2480,53 +1394,10 @@ class AiImeService : InputMethodService() {
             ic.commitText("", 1)
         } else {
             val before = runCatching { ic.getTextBeforeCursor(32, 0) }.getOrNull()
-            ic.deleteSurroundingText(emojiSafeUnitsBefore(before, 1), 0)
+            ic.deleteSurroundingText(DeleteUnit.unitsBefore(before, 1), 0)
         }
         refreshCandidates()
     }
-
-    private val ZWJ = 0x200D
-
-    /**
-     * 退格要删「一个字」，不是「一个 char」。
-     *
-     * deleteSurroundingText(1) 删的是一个 UTF-16 单元，emoji 是代理对，删一半只会留下
-     * 半个字符（真机上表现为按一下没反应，得连按两下才干净）。所以按码点往前数：
-     * 代理对算 2，肤色/变体选择符/键帽跟着主字符一起删，家庭和职业类 ZWJ 组合整串删掉。
-     */
-    private fun emojiSafeUnitsBefore(text: CharSequence?, fallback: Int): Int {
-        if (text.isNullOrEmpty()) return fallback
-        var i = text.length
-        var units = 0
-        while (i > 0) {
-            // 尾部的修饰符先吃掉（VS16、肤色、键帽、标签字符）
-            while (i > 0 && isEmojiModifier(Character.codePointBefore(text, i))) {
-                val cp = Character.codePointBefore(text, i)
-                val c = Character.charCount(cp)
-                i -= c
-                units += c
-            }
-            if (i == 0) break
-            val cp = Character.codePointBefore(text, i)
-            val c = Character.charCount(cp)
-            i -= c
-            units += c
-            // 「人 + ZWJ + 人」这种连写：继续往前吃一个零宽连接符和它前面的人
-            if (i > 0 && Character.codePointBefore(text, i) == ZWJ) {
-                i -= 1
-                units += 1
-                continue
-            }
-            break
-        }
-        return units.coerceAtLeast(fallback)
-    }
-
-    private fun isEmojiModifier(cp: Int): Boolean =
-        cp == 0x20E3 ||                       // 键帽组合符
-            cp in 0xFE00..0xFE0F ||           // 变体选择符（❤️ 这类）
-            cp in 0x1F3FB..0x1F3FF ||         // 肤色
-            cp in 0xE0020..0xE007F           // 旗帜的标签字符
 
     private fun sendEnter() {
         // 光标在面板里：回车＝换行，不能走宿主的 editor action（会把微信消息直接发出去）
@@ -2543,105 +1414,41 @@ class AiImeService : InputMethodService() {
 
     // region 建议
 
-    private fun generate(manual: Boolean, skipAccessCheck: Boolean = false) {
-        val b = binding ?: return
-        if (generating) return
-        val provider = Prefs.activeProvider()
-        if (provider == null || !provider.ready) {
-            showSetupPrompt()
-            if (manual) toast(getString(R.string.toast_need_key))
-            return
-        }
-        // 手动点「重新生成」时检查可用性：没授权就引导，授权了但当前页没内容就提醒
-        if (manual && !skipAccessCheck) {
-            if (!ScreenReaderService.isEnabled(this)) {
-                promptScreenAccess(
-                    onProceed = { generate(manual = true, skipAccessCheck = true) }
-                )
-                return
-            }
-            if (ScreenContextStore.current == null) {
-                val blocked = ScreenContextStore.lastEmptyLabel
-                toast(
-                    if (blocked != null) getString(R.string.kb_context_blocked_toast, blocked)
-                    else getString(R.string.kb_need_context)
-                )
-            }
-        }
-        val ctx = ScreenContextStore.current
-        if (ctx == null && !manual) {
-            showPlaceholder(contextPlaceholderHint(), contextHintAction())
-            return
-        }
-        val draft = currentInputConnection?.getTextBeforeCursor(120, 0)?.toString()?.trim().orEmpty()
+    /** 建议卡片：请求编排与渲染在 [SuggestionController]，这里只保留长按菜单（它要弹输入法自己的面板） */
+    private val cards by lazy { SuggestionController(this, suggestionHost, scope) }
 
-        Diag.d("generate manual=$manual provider=${provider.name}/${provider.model} lines=${ctx?.lines?.size ?: 0} draft=${draft.take(30)}")
-        lastSuggestedSignature = ctx?.signature
-        generating = true
-        b.progress.visibility = View.VISIBLE
-        showPlaceholder(getString(R.string.kb_generating))
-
-        scope.launch {
-            val result = runCatching {
-                ReplyEngine.suggest(provider, ctx, draft, Prefs.suggestCount, Prefs.tone)
-            }
-            generating = false
-            b.progress.visibility = View.GONE
-            result.onSuccess { list ->
-                Diag.d("suggest ${list.size}: ${list.joinToString(" | ")}")
-                suggestions = list
-                renderSuggestions(list)
-            }.onFailure { e ->
-                Diag.e("generate failed", e)
-                val msg = when (e) {
-                    is AiException -> e.message
-                    else -> e.message ?: "未知错误"
-                }
-                // 公共试用通道没有配额保障，被限流时要说清楚换哪条路，而不是甩一串 503
-                val hint = if (provider.id == Prefs.ID_TRIAL && msg != null &&
-                    (msg.contains("503") || msg.contains("429") || msg.contains("limit"))
-                ) {
-                    "\n\n试用 AI 正在限流。去「设置 → 模型服务商」配一个自己的模型，" +
-                        "智谱 GLM 的 Flash 档免费，填个 Key 就能用。"
-                } else {
-                    ""
-                }
-                showPlaceholder(getString(R.string.toast_generate_failed, msg.toString()) + hint)
-            }
-        }
+    private val suggestionHost = object : SuggestionController.Host {
+        override val palette: SkinPalette get() = pal
+        override fun dp(v: Int): Int = this@AiImeService.dp(v)
+        override fun string(id: Int, vararg args: Any): String =
+            if (args.isEmpty()) getString(id) else getString(id, *args)
+        override fun toast(text: String) = this@AiImeService.toast(text)
+        override fun list(): LinearLayout? = binding?.suggestList
+        override fun progress(): View? = binding?.progress
+        override fun tapFeedback(v: View) = this@AiImeService.tapFeedback(v)
+        override fun pick(text: String) = commit(text)
+        override fun replyActions(v: TextView) = showReplyActions(v)
+        override fun openSettings() = this@AiImeService.openSettings()
+        override fun draft(): String =
+            currentInputConnection?.getTextBeforeCursor(120, 0)?.toString()?.trim().orEmpty()
+        override fun promptAccess(onProceed: () -> Unit) = promptScreenAccess(onProceed)
+        override fun accessEnabled(): Boolean = ScreenReaderService.isEnabled(this@AiImeService)
+        override fun contextPlaceholderHint(): String = rail.placeholderHint()
+        override fun contextHintAction(): (() -> Unit)? = rail.hintAction()
+        override fun isSecureInput(): Boolean = secureInput
+        override fun panelText(text: String, color: Int, sizeSp: Float): TextView =
+            this@AiImeService.panelText(text, color, sizeSp)
     }
 
-    private fun renderSuggestions(list: List<String>) {
-        val b = binding ?: return
-        b.suggestList.removeAllViews()
-        list.forEach { text -> b.suggestList.addView(chipView(text)) }
-    }
+    private fun generate(manual: Boolean, skipAccessCheck: Boolean = false) =
+        cards.generate(manual, skipAccessCheck)
 
-    // 短语候选已并入候选复用池（见 bindChips / styleChip，kind = CHIP_PHRASE）
+    private fun renderSuggestions(list: List<String>) = cards.show(list)
 
-    private fun chipView(text: String): TextView = TextView(this).apply {
-        this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-        setTextColor(pal.onSurface)
-        background = SkinDrawables.chip(pal)
-        gravity = Gravity.CENTER_VERTICAL
-        maxLines = 3
-        ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(6) }
-        setOnClickListener {
-            tapFeedback(it)
-            commit(this.text.toString())
-        }
-        setOnLongClickListener {
-            showReplyActions(this)
-            true
-        }
-    }
+    private fun showPlaceholder(text: String, onClick: (() -> Unit)? = null) =
+        cards.placeholder(text, onClick)
 
+    private fun showSetupPrompt() = cards.setupPrompt()
     /** 回复候选的长按菜单：复制，或按不同方向重写这一条 */
     private fun showReplyActions(view: TextView) {
         showPanelDialog(
@@ -2671,95 +1478,7 @@ class AiImeService : InputMethodService() {
     }
 
     /** 就地把这一条回复替换成改写版；失败保持原样 */
-    private fun rewriteChip(view: TextView, instruction: String) {
-        val provider = Prefs.activeProvider() ?: return
-        if (!provider.ready) {
-            toast(getString(R.string.voice_need_provider))
-            return
-        }
-        val original = view.text.toString()
-        view.alpha = 0.5f
-        scope.launch {
-            val result = runCatching {
-                ReplyEngine.rewrite(provider, original, instruction)
-            }.getOrNull()
-            view.alpha = 1f
-            if (!result.isNullOrBlank()) view.text = result
-            else toast(getString(R.string.voice_failed))
-        }
-    }
-
-    /**
-     * 候选区占位文字。
-     *
-     * @param onClick 非空时在下面补一行可点的「去开启」。原来这里只有一段灰字说明，
-     *                写完「点上方状态栏」就没下文了，用户还是找不到入口；另外说明文字
-     *                会被 2 行截断，带入口的这种放宽到 4 行。
-     */
-    private fun showPlaceholder(text: String, onClick: (() -> Unit)? = null) {
-        val b = binding ?: return
-        b.suggestList.removeAllViews()
-        b.progress.visibility = if (generating) View.VISIBLE else View.GONE
-        b.suggestList.addView(TextView(this).apply {
-            this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(pal.muted)
-            setPadding(dp(4), dp(8), dp(8), dp(8))
-            maxLines = if (onClick == null) 2 else 4
-            ellipsize = TextUtils.TruncateAt.END
-        })
-        if (onClick != null) {
-            b.suggestList.addView(panelText(getString(R.string.kb_go_enable), pal.accent, 12f).apply {
-                setPadding(dp(4), 0, dp(8), dp(6))
-                isClickable = true
-                setOnClickListener { onClick() }
-            })
-        }
-    }
-
-    /**
-     * 新用户还没有可用模型时，给一张能点的卡片。
-     * 只写一行灰字的话，没人知道该去哪儿填 Key —— 键盘上没有别的设置入口。
-     */
-    private fun showSetupPrompt() {
-        val b = binding ?: return
-        b.suggestList.removeAllViews()
-        b.progress.visibility = View.GONE
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = SkinDrawables.cardClick(pal)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            isClickable = true
-            setOnClickListener { openSettings() }
-        }
-        card.addView(TextView(this).apply {
-            text = getString(R.string.kb_setup_title)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(pal.onSurface)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-        })
-        card.addView(TextView(this).apply {
-            text = getString(R.string.kb_setup_body)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(pal.muted)
-            setLineSpacing(dp(2).toFloat(), 1f)
-            setPadding(0, dp(5), 0, 0)
-        })
-        card.addView(TextView(this).apply {
-            text = getString(R.string.kb_setup_also)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            setTextColor(pal.muted)
-            setPadding(0, dp(5), 0, 0)
-        })
-        card.addView(TextView(this).apply {
-            text = getString(R.string.kb_setup_action)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(pal.accent)
-            setPadding(0, dp(9), 0, 0)
-        })
-        b.suggestList.addView(card)
-    }
+    private fun rewriteChip(view: TextView, instruction: String) = cards.rewrite(view, instruction)
 
     // endregion
 
@@ -2853,7 +1572,7 @@ class AiImeService : InputMethodService() {
             sha256 = ""
         )
         Updater.cachedLatest = fake
-        handler.post { renderUpdateBar(b, fake) }
+        handler.post { update.render(fake) }
         Diag.d("debug update bar shown ${fake.displayName}")
     }
 
@@ -2864,7 +1583,7 @@ class AiImeService : InputMethodService() {
      * 只写日志等于什么都看不到，排布局问题只能靠 run-as 读文件。
      */
     fun debugDumpBar() {
-        val bar = candidateBar ?: return
+        if (!bar.isReady()) return
         val lines = StringBuilder()
         // 顺便打出「重排后」的候选顺序，验证记忆有没有把上次选的字提到第一位
         RimeEngine.composition()?.let { comp ->
@@ -2874,15 +1593,7 @@ class AiImeService : InputMethodService() {
                 .append(ordered.take(8).joinToString("|") { "${it.text}@${it.pageIndex}" })
                 .append('\n')
         }
-        val kids = (0 until bar.childCount).joinToString(" | ") { i ->
-            val c = bar.getChildAt(i)
-            "#$i ${c.javaClass.simpleName} vis=${c.visibility} h=${c.height}"
-        }
-        lines.append("BAR vis=${bar.visibility} h=${bar.height} [$kids] ")
-            .append("swapActive=$barSwapActive hostH=${swapHost?.height} ")
-            .append("rowKids=${candidateRow?.childCount} pageRowVis=${pageRow?.visibility} ")
-            .append("preeditVis=${preeditView?.visibility} preedit='${preeditView?.text}' ")
-            .append("scrollVis=${candidateScroll?.visibility}")
+        lines.append("BAR ${bar.debugState()}")
             .append('\n')
         // 顶部两行状态栏：确认提示行拿到的宽度够、没被省略号吃掉
         val sb = binding
@@ -2895,9 +1606,7 @@ class AiImeService : InputMethodService() {
             // 密度和两块层的实测高度：换布局后核对「48dp 是否真的等于两块内容之和」
             lines.append(
                 "GEOM density=${resources.displayMetrics.density} " +
-                    "swapTop=${swapHost?.top} swapH=${swapHost?.height} " +
-                    "stateH=${swapHost?.getChildAt(0)?.height} " +
-                    "barH=${swapHost?.getChildAt(1)?.height} " +
+                    bar.debugGeometry() + " " +
                     "rootH=${sb.root.height} kbH=${sb.kbColumn.height}\n"
             )
         }
@@ -2905,642 +1614,148 @@ class AiImeService : InputMethodService() {
         runCatching { java.io.File(filesDir, "bar.txt").writeText(lines.toString()) }
     }
 
-    // region 问 AI 面板（输入框放在键盘里，不弹对话框）
+    // region 问 AI 面板（视图与流式渲染在 AskPanel，这里只管图片中转与收编）
 
-    private fun setupAskPanel(b: ViewKeyboardBinding) {
-        val pane = android.widget.FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            visibility = View.GONE
-            setBackgroundColor(pal.surface)
-        }
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-        }
+    private val ask by lazy { AskPanel(this, askHost, scope) }
 
-        column.addView(
-            panelText(getString(R.string.ask_ai_dialog_hint), pal.muted, 11f).apply {
-                setPadding(0, 0, 0, dp(6))
-            }
-        )
-
-        // 记忆提示行：有上文时才出现，点了立刻开新对话
-        val ctxLine = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextColor(pal.accent)
-            setPadding(0, 0, 0, dp(4))
-            visibility = View.GONE
-            setOnClickListener {
-                AiMemory.clear()
-                renderAskCtx()
-                toast(getString(R.string.ask_ai_ctx_cleared))
-            }
+    private val askHost = object : AskPanel.Host {
+        override val palette: SkinPalette get() = pal
+        override fun dp(v: Int): Int = this@AiImeService.dp(v)
+        override fun string(id: Int, vararg args: Any): String =
+            if (args.isEmpty()) getString(id) else getString(id, *args)
+        override fun toast(text: String) = this@AiImeService.toast(text)
+        override fun button(label: String, accent: Boolean, onClick: () -> Unit): TextView =
+            hwButton(label, accent, onClick)
+        override fun buttonParams(weight: Float): LinearLayout.LayoutParams = btnParams(weight)
+        override fun text(text: String, color: Int, sizeSp: Float): TextView =
+            panelText(text, color, sizeSp)
+        override fun setAskMode(on: Boolean) {
+            askMode = on
+            if (!on) askCursor = false
         }
-        column.addView(ctxLine)
-        askCtxView = ctxLine
-
-        // 真可编辑的输入框：点一下能放光标、能选中，键盘输入按光标位置插入
-        val question = android.widget.EditText(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTextColor(pal.onSurface)
-            setHintTextColor(pal.muted)
-            hint = getString(R.string.ask_ai_hint)
-            background = SkinDrawables.field(pal)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            minHeight = dp(40)
-            maxLines = 3
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            isSingleLine = false
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setShowSoftInputOnFocus(false)
-            setSelectAllOnFocus(false)
-            // 用户点了这个框＝光标就在这儿：上屏/删除都改投面板
-            setOnTouchListener { _, e ->
-                if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-                    askCursor = true
-                    askCursorGuardAt = System.currentTimeMillis()
-                }
-                false // 返回 false，交给 EditText 自己处理点击/光标
-            }
-            // 真拿到焦点时再确认一次（是否触发取决于机型的输入法窗口焦点策略）
-            setOnFocusChangeListener { _, has -> if (has) askCursor = true }
+        override fun markCursorFocus() {
+            askCursor = true
+            askCursorGuardAt = System.currentTimeMillis()
         }
-        column.addView(question, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(2) })
-
-        // 附图预览：有图才出现，点一下就移除，避免用户不知道怎么撤销
-        val previewRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-            setPadding(dp(2), dp(6), dp(2), 0)
-            setOnClickListener { clearAskImage() }
+        override fun commitText(text: String) {
+            currentInputConnection?.commitText(text, 1)
         }
-        val thumb = android.widget.ImageView(this).apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-            background = SkinDrawables.key(pal)
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        override fun clearComposition() = RimeEngine.clearComposition()
+        override fun refreshCandidates() {
+            this@AiImeService.refreshCandidates()
         }
-        previewRow.addView(thumb)
-        previewRow.addView(panelText(getString(R.string.ask_ai_image_added), pal.muted, 11.5f)
-            .apply { setPadding(dp(8), 0, 0, 0) })
-        column.addView(previewRow)
-        askImagePreviewRow = previewRow
-        askImagePreview = thumb
-
-        val buttons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(6), 0, 0)
+        override fun postUi(block: () -> Unit) {
+            handler.post { block() }
         }
-        buttons.addView(hwButton(getString(R.string.hw_clear)) {
-            askInput?.setText("")
-            renderAskPanel()
-        }, btnParams(1f))
-        buttons.addView(hwButton(getString(R.string.hw_close)) {
-            closeAskPanel()
-        }, btnParams(1f))
-        askImageButton = hwButton(getString(R.string.ask_ai_image)) {
-            startAskImagePick(true)
-        }.also { buttons.addView(it, btnParams(1f)) }
-        // 四个按钮同权重：都是同级操作，主次靠颜色区分（发送用强调色），不靠宽度
-        buttons.addView(hwButton(getString(R.string.ask_ai_send), accent = true) {
-            sendAskQuestion()
-        }, btnParams(1f))
-        column.addView(buttons)
-
-        // 思考过程：流式时在这里滚动灰色推理文字，答完折叠成一行
-        val thinkBox = android.widget.ScrollView(this).apply {
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(110)
-            )
-            isFillViewport = false
-            setPadding(dp(2), dp(8), dp(2), 0)
-            // 面板不是满高容器，靠限高兜住，不然几千字推理能把键盘挤出屏幕
-            isVerticalScrollBarEnabled = true
+        override fun imageUrl(): String? = askImage.url
+        override fun clearImage(silent: Boolean) = clearAskImage(silent)
+        override fun startImagePick() = startAskImagePick(true)
+        override fun renderImage() {
+            askImageHost.refreshIndicators()
         }
-        val thinkText = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(pal.muted)
-            setLineSpacing(dp(2).toFloat(), 1f)
-            setOnClickListener { toggleAskPanelThink() }
-        }
-        thinkBox.addView(thinkText, android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-        column.addView(thinkBox)
-        askPanelThinkBox = thinkBox
-        askPanelThink = thinkText
-
-        // 回答区：固定上限 + 内部滚动。正文动辄几千字，裸 TextView 会随内容无限长，
-        // 把整个键盘（pane 是 WRAP_CONTENT）顶出屏幕，超出部分没有滚动容器就完全滑不动。
-        // 上限按可用键盘高度留一部分，短回答 WRAP_CONTENT 跟着内容走，不留空白。
-        val answerBox = android.widget.ScrollView(this).apply {
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            isFillViewport = false
-            // 留一条滚动条当视觉提示，用户才知道下面还有内容能滑
-            isVerticalScrollBarEnabled = true
-            scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
-        }
-        val answer = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(pal.onSurface)
-            setPadding(dp(2), dp(8), dp(2), dp(2))
-        }
-        answerBox.addView(answer, android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-        column.addView(answerBox)
-        askAnswerBox = answerBox
-
-        val insertRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            visibility = View.GONE
-        }
-        insertRow.addView(hwButton(getString(R.string.ask_ai_insert), accent = true) {
-            val text = askAnswerText
-            if (text.isNotBlank()) {
-                val ic = currentInputConnection
-                closeAskPanel()
-                ic?.commitText(text, 1)
-            }
-        }, btnParams(1f))
-        column.addView(insertRow)
-
-        pane.addView(column)
-        askPane = pane
-        askInput = question
-        askAnswerView = answer
-        askInsertRow = insertRow
-
-        val idx = b.kbColumn.indexOfChild(b.keyboardPane)
-        b.kbColumn.addView(pane, if (idx >= 0) idx else b.kbColumn.childCount)
+        override fun safeUnitsBefore(text: CharSequence?, fallback: Int) =
+            DeleteUnit.unitsBefore(text, fallback)
     }
+
+    private fun setupAskPanel(b: ViewKeyboardBinding) = ask.setup(b.kbColumn, b.keyboardPane)
 
     private fun openAskPanel(prefill: String = "") {
-        val b = binding ?: return
-        val pane = askPane ?: return
-        askMode = true
-        // 相册选图时面板可能还没建好/已收起，取回寄存在那儿的图
-        AiImage.takePending()?.let { onAskImagePicked(it) }
-        askInput?.setText(prefill)
-        askAnswerText = ""
-        askBusy = false
-        resetAskThink()
-        renderAskImage()
-        renderAskPanel()
-        renderAskCtx()
-        askInput?.requestFocus()
-        askInput?.setSelection(prefill.length)
-        // 打开面板时光标就落在面板输入框里，上屏目标跟着切过来
-        askCursor = true
-        askCursorGuardAt = System.currentTimeMillis()
-        pane.visibility = View.VISIBLE
-        // 键盘要留着：面板自己不能打字，用户还得用下面的键盘输入问题
-        RimeEngine.clearComposition()
-        refreshCandidates()
+        // 相册选图时面板可能还没建好/已收起，取回寄存在那儿的图。
+        // 这种情况 AskImageHolder 已经拿着草稿把面板开好了，别再拿 prefill 覆盖它。
+        AiImage.takePending()?.let {
+            onAskImagePicked(it)
+            if (askImage.hasRestorePending()) return
+        }
+        ask.open(prefill)
     }
 
-    /** 记忆提示行：有上文就显示「已记住前 N 轮 · 点此新对话」，没有就隐藏。 */
-    private fun renderAskCtx() {
-        val turns = AiMemory.userTurns()
-        askCtxView?.apply {
-            visibility = if (turns > 0) View.VISIBLE else View.GONE
-            if (turns > 0) text = getString(R.string.ask_ai_ctx_active, turns)
-        }
-    }
+    private fun closeAskPanel() = ask.close()
 
-    private fun closeAskPanel() {
-        askMode = false
-        askCursor = false
-        askRestorePending = false
-        askPendingDraft = null
-        askJob?.cancel()
-        askBusy = false
-        askInput?.setText("")
-        askAnswerText = ""
-        askAnswerBox?.apply {
-            layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
-            layoutParams = layoutParams
-            scrollTo(0, 0)
-            visibility = View.GONE
-        }
-        clearAskImage(silent = true)
-        resetAskThink()
-        askPane?.visibility = View.GONE
-        // 面板里可能留下了未上屏的组合串，收起时一并清掉
-        RimeEngine.clearComposition()
-        refreshCandidates()
-    }
+    private fun renderAskCtx() = ask.renderCtx()
+
+    private fun renderAskPanel() = ask.render()
+
+    private fun sendAskQuestion() = ask.send()
+
+    private fun insertIntoAskInput(text: String) = ask.insert(text)
+
+    private fun deleteFromAskInput() = ask.delete()
 
     /** Service 拿不到相册的 onActivityResult，借透明 Activity 中转 */
     private fun startAskImagePick(panel: Boolean) {
-        askImageTargetPanel = panel
-        if (panel) askPendingDraft = askInput?.text?.toString()
-        runCatching {
-            startActivity(Intent(this, ImagePickActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
-        }.onFailure { toast(getString(R.string.ask_ai_image_fail)) }
+        askImage.start(panel)
     }
 
-    /** 相册回传图片：返回 true 表示键盘面板已接手 */
-    fun onAskImagePicked(dataUrl: String): Boolean {
-        askAttachedImage = dataUrl
-        renderAskImage()
-        if (!askImageTargetPanel) {
-            val p = askStreamProvider ?: Prefs.activeProvider()
-            if (p != null && p.ready) {
-                val q = askStreamQuestion.ifBlank { getString(R.string.ask_ai_image_prompt) }
-                startAsk(q, p, resend = true)
-            }
-        } else {
-            // 不管旧面板在不在，都强制回到提问面板：跨 App 选图后输入视图可能被重建
-            askRestorePending = true
-            val draft = askPendingDraft ?: ""
-            askPendingDraft = null
-            openAskPanel(draft)
+    private val askImageHost: AskImageHolder.Host = object : AskImageHolder.Host {
+        override fun launchPicker() {
+            runCatching {
+                startActivity(Intent(this@AiImeService, ImagePickActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+            }.onFailure { toast(getString(R.string.ask_ai_image_fail)) }
         }
-        toast(getString(R.string.ask_ai_image_added))
+
+        override fun panelDraft(): String = ask.input?.text?.toString().orEmpty()
+
+        override fun openPanel(draft: String) = openAskPanel(draft)
+
+        override fun resendWithImage(provider: Provider) {
+            val q = askStream.lastQuestion().ifBlank { getString(R.string.ask_ai_image_prompt) }
+            askStream.resend(q, provider)
+        }
+
+        override fun lastOrActiveProvider(): Provider? =
+            askStream.lastProvider() ?: Prefs.activeProvider()
+
+        override fun refreshIndicators() {
+            ask.refreshImageIndicator()
+            askStream.refreshImageButton()
+        }
+
+        override fun toast(resId: Int) = this@AiImeService.toast(getString(resId))
+    }
+
+    /** 相册回传图片：交给 AskImageHolder，它按目标面板决定是开面板还是重发 */
+    fun onAskImagePicked(dataUrl: String): Boolean {
+        askImage.accepted(dataUrl)
         return true
     }
 
-    private fun clearAskImage(silent: Boolean = false) {
-        askAttachedImage = null
-        renderAskImage()
-        if (!silent) toast(getString(R.string.ask_ai_image_removed))
-    }
-
-    /** 两个提问面板的图片按钮和缩略图共用一份状态 */
-    private fun renderAskImage() {
-        val has = askAttachedImage != null
-        askImageButton?.apply {
-            text = getString(R.string.ask_ai_image) + if (has) " ✓" else ""
-            setTextColor(if (has) pal.accent else pal.onSurface)
-        }
-        askStreamImageButton?.apply {
-            text = getString(R.string.ask_ai_image) + if (has) " ✓" else " +"
-            setTextColor(if (has) pal.accent else pal.onSurface)
-        }
-        askImagePreviewRow?.visibility = if (has) View.VISIBLE else View.GONE
-        if (has) {
-            runCatching {
-                val bytes = Base64.decode(
-                    askAttachedImage.orEmpty().substringAfter(",", ""), Base64.NO_WRAP
-                )
-                askImagePreview?.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
-            }
-        } else {
-            askImagePreview?.setImageBitmap(null)
-        }
-    }
-
-    /** 清掉面板版思考区，避免下次打开看到上一次的推理 */
-    private fun resetAskThink() {
-        askPanelThinkExpanded = false
-        askPanelThink?.tag = null
-        askPanelThink?.text = ""
-        askPanelThinkBox?.visibility = View.GONE
-        setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
-
-    private fun renderAskPanel() {
-        askInput?.hint = getString(R.string.ask_ai_hint)
-        val hasAnswer = askAnswerText.isNotBlank()
-        // 思考区已经在显示「正在思考…」了，回答区就别再来一条同样的占位
-        val thinkShowing = askPanelThinkBox?.visibility == View.VISIBLE
-        val showPlaceholder = askBusy && !hasAnswer && !thinkShowing
-        val showAnswer = hasAnswer || showPlaceholder
-        askAnswerBox?.visibility = if (showAnswer) View.VISIBLE else View.GONE
-        askAnswerView?.text = when {
-            hasAnswer -> askAnswerText
-            showPlaceholder -> getString(R.string.ask_ai_thinking)
-            else -> ""
-        }
-        if (showAnswer) {
-            fitAskAnswerBoxHeight()
-            if (hasAnswer) followAskAnswerBottom()
-        }
-        askInsertRow?.visibility = if (hasAnswer && !askBusy) View.VISIBLE else View.GONE
-    }
-
-    /**
-     * 回答区高度跟内容自适应：短回答 WRAP_CONTENT 不留白，超过上限就限高并交给内部滚动。
-     * 上限取屏幕高度的 1/4（钳在 150~280dp），任何机型都不会把键盘撑出屏幕。
-     */
-    private fun fitAskAnswerBoxHeight() {
-        val box = askAnswerBox ?: return
-        val tv = askAnswerView ?: return
-        box.post {
-            if (askAnswerText.isBlank()) {
-                // 占位或已清空：高度跟内容走，别留下一次限高的空白
-                if (box.layoutParams.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
-                    box.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
-                    box.layoutParams = box.layoutParams
-                }
-                return@post
-            }
-            val w = box.width - box.paddingLeft - box.paddingRight
-            if (w <= 0) return@post
-            tv.measure(
-                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-            )
-            val dm = resources.displayMetrics
-            val screenDp = dm.heightPixels.toFloat() / dm.density
-            val maxPx = dp((screenDp * 0.25f).toInt().coerceIn(150, 280))
-            val need = tv.measuredHeight + box.paddingTop + box.paddingBottom
-            val target = minOf(need, maxPx)
-            if (box.layoutParams.height != target) {
-                box.layoutParams.height = target
-                box.layoutParams = box.layoutParams
-            }
-        }
-    }
-
-    /** 流式回答变长时贴底；用户已经手动上滑看历史就不抢滚动位置。 */
-    private fun followAskAnswerBottom() {
-        val box = askAnswerBox ?: return
-        box.post {
-            val tv = askAnswerView ?: return@post
-            val atBottom = box.scrollY + box.height >= tv.height - dp(24)
-            if (atBottom) box.fullScroll(View.FOCUS_DOWN)
-        }
-    }
-
-    /** 往面板输入框的光标处插入文字（支持替换选中内容）。 */
-    private fun insertIntoAskInput(text: String) {
-        val edit = askInput ?: return
-        val editable = edit.text ?: return
-        val start = edit.selectionStart.coerceAtLeast(0)
-        val end = edit.selectionEnd.coerceAtLeast(0)
-        val from = minOf(start, end)
-        val to = maxOf(start, end)
-        editable.replace(from, to, text)
-        edit.setSelection(from + text.length)
-        renderAskPanel()
-    }
-
-    /** 退格：有选区删选区，否则删光标前一个字符。 */
-    private fun deleteFromAskInput() {
-        val edit = askInput ?: return
-        val editable = edit.text ?: return
-        val start = edit.selectionStart.coerceAtLeast(0)
-        val end = edit.selectionEnd.coerceAtLeast(0)
-        val from = minOf(start, end)
-        val to = maxOf(start, end)
-        if (from != to) {
-            editable.delete(from, to)
-            edit.setSelection(from)
-        } else if (from > 0) {
-            val n = emojiSafeUnitsBefore(editable.subSequence(0, from), 1)
-            editable.delete(from - n, from)
-            edit.setSelection(from - n)
-        }
-        renderAskPanel()
-    }
-
-    private fun sendAskQuestion() {
-        if (askBusy) return
-        val image = askAttachedImage
-        var q = askInput?.text?.toString()?.trim().orEmpty()
-        if (q.isEmpty()) {
-            // 只有图片也能问：贴图时文字不是必填
-            if (image == null) {
-                toast(getString(R.string.hw_empty))
-                return
-            }
-            q = getString(R.string.ask_ai_image_prompt)
-        }
-        val provider = Prefs.activeProvider() ?: return
-        if (!provider.ready) {
-            toast(getString(R.string.voice_need_provider))
-            return
-        }
-        // 有图就换视觉模型；同一个 Key 和 Base URL 不变
-        val imageModel = if (image == null) "" else AiClient.visionModel(provider, Prefs.askVisionModel)
-        askBusy = true
-        askAnswerText = ""
-        val showThinking = Prefs.askShowThinking
-        // 点发送立刻把思考区亮出来，别让人盯着空面板等
-        askPanelThinkExpanded = false
-        askPanelThink?.tag = null
-        askPanelThink?.text = if (showThinking) getString(R.string.ask_ai_thinking) else ""
-        askPanelThinkBox?.visibility = if (showThinking) View.VISIBLE else View.GONE
-        setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
-        renderAskPanel()
-
-        askJob?.cancel()
-        askJob = scope.launch {
-            var lastUiAt = 0L
-            var lastThink = ""
-            // 历史 + 本轮提问一起发：模型看得到上文，才答得懂「他」「那个」这类追问
-            // 图片只放进本轮：历史记忆里不存 base64，否则后续每轮都被撑爆
-            val turns = AiMemory.snapshot() + AiTurn(
-                "user", q, image?.let { listOf(it) } ?: emptyList()
-            )
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    AiClient.streamChat(
-                        provider,
-                        ASK_SYSTEM,
-                        turns,
-                        maxTokens = 500,
-                        temperature = 0.6,
-                        thinking = showThinking,
-                        imageModel = imageModel
-                    ) { think, content ->
-                        lastThink = think
-                        val now = android.os.SystemClock.uptimeMillis()
-                        if (now - lastUiAt >= 150) {
-                            lastUiAt = now
-                            handler.post { renderAskPanelStream(think, content) }
-                        }
-                    }
-                }
-            }
-            askBusy = false
-            val answer = result.getOrNull()
-            if (answer.isNullOrBlank()) {
-                val msg = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
-                    ?: getString(R.string.voice_failed)
-                renderAskPanelFinal(lastThink, msg)
-                toast(msg)
-            } else {
-                askAnswerText = answer
-                renderAskPanelFinal(lastThink, answer)
-                // 成功了才记账：历史里不留失败重试的残句
-                AiMemory.add("user", q)
-                AiMemory.add("assistant", answer)
-                // 输入框让出来，用户接着打字追问；失败时才保留原问题方便重试
-                askInput?.setText("")
-                clearAskImage(silent = true)
-                renderAskCtx()
-            }
-            renderAskPanel()
-        }
-    }
-
-    /** 面板版流式中间态：思考文字固定高度滚动跟随，正文实时进回答区 */
-    private fun renderAskPanelStream(think: String, content: String) {
-        if (think.isNotBlank()) {
-            askPanelThinkBox?.visibility = View.VISIBLE
-            val tail = if (think.length > 700) "…" + think.takeLast(700) else think
-            askPanelThink?.text = getString(R.string.ask_ai_thinking_label) + "\n" + tail
-            fitAskThinkBoxHeight()
-            askPanelThinkBox?.let { box -> box.post { box.fullScroll(View.FOCUS_DOWN) } }
-        }
-        if (content.isNotBlank()) askAnswerText = content
-        renderAskPanel()
-    }
-
-    /** 面板版收尾：思考区折叠成一行，答案定格 */
-    private fun renderAskPanelFinal(think: String, answer: String) {
-        if (think.isNotBlank()) {
-            askPanelThinkExpanded = false
-            askPanelThink?.apply {
-                tag = think.trim()
-                text = getString(R.string.ask_ai_thinking_done) + " · " + getString(R.string.ask_ai_thinking_expand)
-            }
-            askPanelThinkBox?.visibility = View.VISIBLE
-            setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
-        } else {
-            // 带图提问走视觉模型，通常没有思考文本；发送时的「正在思考…」占位必须收掉
-            askPanelThinkExpanded = false
-            askPanelThink?.apply {
-                tag = null
-                text = ""
-            }
-            askPanelThinkBox?.visibility = View.GONE
-        }
-        askAnswerText = answer
-    }
-
-    private fun setAskThinkBoxHeight(px: Int) {
-        askPanelThinkBox?.layoutParams?.let { lp ->
-            if (lp.height != px) {
-                lp.height = px
-                askPanelThinkBox?.layoutParams = lp
-            }
-        }
-    }
-
-    /**
-     * 思考区高度按内容自适应，只有超过 [maxPx] 才收住并允许滚动。
-     * 固定高度会让短思考下面拖一片空白，正是「展开后中间空一大块」的原因。
-     */
-    private fun fitAskThinkBoxHeight(maxPx: Int = dp(110)) {
-        val box = askPanelThinkBox ?: return
-        val tv = askPanelThink ?: return
-        box.post {
-            val w = box.width - box.paddingLeft - box.paddingRight
-            if (w <= 0) return@post
-            tv.measure(
-                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-            )
-            val need = tv.measuredHeight + box.paddingTop + box.paddingBottom
-            setAskThinkBoxHeight(if (need > maxPx) maxPx else need)
-        }
-    }
-
-    private fun toggleAskPanelThink() {
-        val v = askPanelThink ?: return
-        val full = v.tag as? String
-        if (full.isNullOrBlank()) return
-        askPanelThinkExpanded = !askPanelThinkExpanded
-        if (askPanelThinkExpanded) {
-            fitAskThinkBoxHeight()
-        } else {
-            setAskThinkBoxHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        v.text = getString(R.string.ask_ai_thinking_done) +
-            if (askPanelThinkExpanded) {
-                " · " + getString(R.string.ask_ai_thinking_collapse) + "\n" + full
-            } else {
-                " · " + getString(R.string.ask_ai_thinking_expand)
-            }
-    }
+    private fun clearAskImage(silent: Boolean = false) = askImage.clear(silent)
 
     // endregion
+    // region 手写（视图树在 HandwritingPanel）
 
-    // region 手写
+    private val hw by lazy { HandwritingPanel(this, handwritingHost, scope) }
 
-    private fun setupHandwritingPanel(b: ViewKeyboardBinding) {
-        val pane = android.widget.FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            visibility = View.GONE
-            setBackgroundColor(pal.surface)
+    private val handwritingHost = object : HandwritingPanel.Host {
+        override val palette: SkinPalette get() = pal
+        override fun dp(v: Int): Int = this@AiImeService.dp(v)
+        override fun string(id: Int, vararg args: Any): String =
+            if (args.isEmpty()) getString(id) else getString(id, *args)
+        override fun button(label: String, accent: Boolean, onClick: () -> Unit): TextView =
+            hwButton(label, accent, onClick)
+        override fun toast(text: String) = this@AiImeService.toast(text)
+        override fun openKeySettings() = openSettings(scrollTo = SETTINGS_ANCHOR_HW)
+        override fun commit(text: String) {
+            this@AiImeService.commit(text)
         }
-        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-        val hint = TextView(this).apply {
-            text = getString(R.string.hw_hint)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextColor(pal.muted)
-            setPadding(dp(12), dp(6), dp(12), dp(2))
+        override fun setKeyboardLayerVisible(visible: Boolean) {
+            binding?.keyboardPane?.visibility = if (visible) View.VISIBLE else View.GONE
         }
-        val canvas = HandwritingView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(190)
-            ).apply {
-                marginStart = dp(12)
-                marginEnd = dp(12)
-                topMargin = dp(6)
-            }
-            onStrokesChanged = { }
+        override fun onBarSwap(showBar: Boolean) = applyBarSwap(showBar)
+        override fun refreshCandidates() {
+            this@AiImeService.refreshCandidates()
         }
-        val buttons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(8), 0)
-        }
-        buttons.addView(hwButton(getString(R.string.hw_undo)) {
-            canvas.undo()
-        }, btnParams(1f))
-        buttons.addView(hwButton(getString(R.string.hw_clear)) {
-            canvas.clear()
-        }, btnParams(1f))
-        buttons.addView(hwButton(getString(R.string.hw_close)) {
-            toggleHandwriting(false)
-        }, btnParams(1f))
-        buttons.addView(hwButton(getString(R.string.hw_recognize), accent = true) {
-            recognizeHandwriting()
-        }, btnParams(1f))
-
-        column.addView(hint)
-        column.addView(canvas)
-        column.addView(buttons)
-        pane.addView(column, android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM
-        ))
-
-        hwPane = pane
-        hwView = canvas
-        val idx = b.kbColumn.indexOfChild(b.keyboardPane)
-        b.kbColumn.addView(pane, if (idx >= 0) idx else b.kbColumn.childCount)
     }
 
-    /** 面板底部按钮的统一布局参数：等分宽度 + 左右 4dp 间距。 */
+    private fun toggleHandwriting(
+        show: Boolean = !hw.isShowing,
+        skipConfigCheck: Boolean = false
+    ) = hw.toggle(show, skipConfigCheck)
+
+    // endregion
+    /** 面板底部按钮的统一布局参数：等分宽度 + 左右 4dp 间距（手写面板与问 AI 面板共用）。 */
     private fun btnParams(weight: Float = 1f) =
         LinearLayout.LayoutParams(0, dp(36), weight).apply {
             marginStart = dp(4)
@@ -3552,9 +1767,7 @@ class AiImeService : InputMethodService() {
             text = label
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             gravity = Gravity.CENTER
-            setTextColor(
-                if (accent) pal.onAccent else pal.onSurface
-            )
+            setTextColor(if (accent) pal.onAccent else pal.onSurface)
             background = if (accent) SkinDrawables.keyAccent(pal) else SkinDrawables.key(pal)
             layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
                 // 同色按钮靠太近会粘成一块，留 8dp 让边界清楚
@@ -3566,721 +1779,166 @@ class AiImeService : InputMethodService() {
                 onClick()
             }
         }
+    /** 手写可用的视觉模型：复用智谱通道（百度 AK/SK 优先，那条路不走模型） */
+    private fun handwritingVisionProvider(): Provider? =
+        HandwritingPanel.visionProvider(Prefs.activeProvider())
 
-    /** 手写按钮要能一眼看出当前在不在手写模式：选中态用强调色胶囊 + 文本「手写中」。 */
-    private fun updateHandwritingButton(active: Boolean) {
-        val btn = hwButton ?: return
-        btn.text = getString(if (active) R.string.hw_entry_active else R.string.hw_entry)
-        btn.setTextColor(
-            if (active) pal.accent else pal.muted
-        )
-        btn.background = if (active) SkinDrawables.hwActive(pal) else null
-    }
+    // region 候选栏（视图与渲染在 CandidateBar）
 
-    /**
-     * 手写有两条路：百度 OCR（AK/SK），或复用当前智谱通道的 Key 走视觉模型。
-     * 百度优先——用户专门配过 AK/SK 就说明他要走那条；没配才用 AI 通道兜底。
-     */
-    private fun handwritingProvider(): Provider? = Prefs.activeProvider()?.takeIf {
-        it.ready && it.apiKey.isNotBlank() &&
-            (it.type == ProviderType.ZHIPU || it.baseUrl.contains("bigmodel.cn", ignoreCase = true))
-    }
+    private val bar by lazy { CandidateBar(barHost, chips) }
 
-    private fun handwritingReady(): Boolean {
-        if (Prefs.handwritingAk.isNotBlank() && Prefs.handwritingSk.isNotBlank()) return true
-        if (handwritingProvider() != null) return true
-        toast(getString(R.string.hw_need_key))
-        openSettings(scrollTo = SETTINGS_ANCHOR_HW)
-        return false
-    }
-
-    private fun toggleHandwriting(
-        show: Boolean = hwPane?.visibility != View.VISIBLE,
-        skipConfigCheck: Boolean = false
-    ) {
-        val b = binding ?: return
-        val pane = hwPane ?: return
-        if (show && !skipConfigCheck && !handwritingReady()) return
-        pane.visibility = if (show) View.VISIBLE else View.GONE
-        updateHandwritingButton(show)
-        b.keyboardPane.visibility = if (show) View.GONE else View.VISIBLE
-        if (show) {
-            // 候选栏所在的整层让位给状态行（不再改 visibility：改 visibility 会触发 relayout，
-            // 而且候选栏在 SwapHost 里是常驻层，藏掉会留下 alpha 切换状态不一致）
-            applyBarSwap(false)
-            hwView?.clear()
-        } else {
+    private val barHost = object : CandidateBar.Host {
+        override val palette: SkinPalette get() = pal
+        override fun context() = this@AiImeService
+        override fun dp(v: Int) = this@AiImeService.dp(v)
+        override fun string(id: Int, vararg args: Any) =
+            if (args.isEmpty()) getString(id) else getString(id, *args)
+        override fun color(id: Int) = ContextCompat.getColor(this@AiImeService, id)
+        override fun tapFeedback(v: View) = this@AiImeService.tapFeedback(v)
+        override fun commit(text: String) = this@AiImeService.commit(text)
+        override fun keyboardVisible() = this@AiImeService.keyboardVisible
+        override fun chinese() = this@AiImeService.chinese
+        override fun layoutId() = layout
+        override fun pendingKeysText() = pendingKeys.toString()
+        override fun flushPendingKeys() = this@AiImeService.flushPendingKeys()
+        override fun clearHintPending() = clearHintPending
+        override fun voiceStatus() = voice.status
+        override fun voiceFix() = voice.fix
+        override fun applyVoiceFix(fix: String) = voice.applyFix(fix)
+        override fun dropVoiceFix() = voice.dropFix()
+        override fun predictList() = predictList
+        override fun clearPredict() {
+            predictList = emptyList()
+        }
+        override fun smartSuggestion(): String? = smart.suggestion
+        override fun smartPending(): Boolean = smart.pending
+        override fun smartBusy(): Boolean = smart.busy
+        override fun applySmartCompose() {
+            val text = smart.take() ?: return
+            commit(text)
             refreshCandidates()
         }
+        override fun showGrid() = showCandidateGrid()
+        override fun syncSemiSlot(composing: Boolean) {
+            // 组合开始/结束时左下角要在 ⇧ 和 ; 之间切换：只改这一格，不重建键盘
+            val wantSemi = keyboardVisible && chinese && !shift && composing
+            if (wantSemi != semiSlotActive) {
+                semiSlotActive = wantSemi
+                updateSemiSlot()
+            }
+        }
     }
 
-    private fun recognizeHandwriting() {
-        val canvas = hwView ?: return
-        if (hwRecognizing) return
-        if (canvas.isEmpty()) {
-            toast(getString(R.string.hw_empty))
-            return
+    private fun setupCandidateBar(b: ViewKeyboardBinding) = bar.setup(b)
+
+    // region AI 边打边补全
+
+    /** 续写建议的调度器；请求、节流、丢弃过期结果都在里面，这里只接上系统资源 */
+    private val smart: SmartCompose by lazy { SmartCompose(smartHost) }
+
+    /** 停一下再问用的定时器；重排前先撤掉上一次 */
+    private var smartTask: (() -> Unit)? = null
+    private val smartTick = Runnable { smartTask?.invoke() }
+
+    private val smartHost: SmartCompose.Host = object : SmartCompose.Host {
+        override fun enabled(): Boolean =
+            Prefs.smartCompose && !secureInput && Prefs.activeProvider()?.ready == true
+
+        override fun minIntervalMs(): Long =
+            // 试用通道同一 IP 45 秒才放一次，按 4 秒去问只会每次拿到 402；
+            // 自己的 Key 没有这个限制，保持跟手
+            if (Prefs.activeProvider()?.type == ProviderType.TRIAL) 45_000L
+            else SmartCompose.MIN_INTERVAL_MS
+
+        override fun contextBefore(): String {
+            val before = runCatching {
+                currentInputConnection?.getTextBeforeCursor(240, 0)?.toString()
+            }.getOrNull().orEmpty()
+            // 组合串（拼音/preedit）也挂在光标前，续写要看的是真正上屏的中文，
+            // 末尾那串字母与分隔符要抹掉
+            val typed = before.replace(Regex("[A-Za-z'’ ]+$"), "").trim()
+            if (typed.length >= SmartCompose.MIN_CONTEXT) return typed.takeLast(200)
+            // 聊天输入框本来就是空的，对方的话在屏幕上——只在输入框里找前文，
+            // 就等于「第一次用永远不出补全」。所以这里用读屏拿到的可见文字兜底。
+            // 草稿那几行要剔掉，否则模型会把用户正打的字当成上文再复述一遍。
+            val ctx = ScreenContextStore.current ?: return typed
+            val draft = ctx.draft.trim()
+            val screen = ctx.lines
+                .filter { l -> l.isNotBlank() && (draft.isEmpty() || l.trim() != draft) }
+                .takeLast(6)
+                .joinToString(" ")
+                .trim()
+            // 屏幕上也几乎没字（纯空白页）就别问，模型只会瞎编
+            if (screen.length < SmartCompose.MIN_CONTEXT) return typed
+            return (typed + " " + screen).trim().takeLast(200)
         }
-        if (!handwritingReady()) {
-            toggleHandwriting(false)
-            return
+
+        override fun request(context: String, done: (String?) -> Unit) {
+            val p = Prefs.activeProvider()
+            if (p == null || !p.ready) {
+                done(null)
+                return
+            }
+            // 网络请求不能占主线程：候选栏是按键路径上的东西，卡住就是打字卡住
+            Thread {
+                val raw = runCatching {
+                    AiClient.chat(
+                        p,
+                        SMART_SYSTEM,
+                        "已有内容：$context",
+                        maxTokens = 40,
+                        temperature = 0.9
+                    )
+                }.getOrNull()
+                handler.post { done(raw) }
+            }.apply { isDaemon = true }.start()
         }
-        val baiduReady = Prefs.handwritingAk.isNotBlank() && Prefs.handwritingSk.isNotBlank()
-        val ak = Prefs.handwritingAk
-        val sk = Prefs.handwritingSk
-        val visionProvider = if (baiduReady) null else handwritingProvider()
-        hwRecognizing = true
-        toast(getString(R.string.hw_recognizing))
-        val bitmap = canvas.exportBitmap()
-        scope.launch {
-            val result = runCatching {
-                if (visionProvider != null) ZhipuVisionOcr.recognize(visionProvider, bitmap)
-                else BaiduOcr.recognize(ak, sk, bitmap)
-            }
-            hwRecognizing = false
-            result.onSuccess { text ->
-                if (text.isBlank()) {
-                    toast(getString(R.string.hw_failed, "没识别出文字"))
-                    return@onSuccess
-                }
-                commit(text)
-                canvas.clear()
-                toggleHandwriting(false)
-            }.onFailure { e ->
-                Diag.e("handwriting failed", e)
-                toast(getString(R.string.hw_failed, e.message ?: "未知错误"))
-            }
+
+        override fun onChanged(text: String?) {
+            if (keyboardVisible) refreshCandidates()
+        }
+
+        override fun schedule(delayMs: Long, task: () -> Unit) {
+            smartTask = task
+            handler.removeCallbacks(smartTick)
+            handler.postDelayed(smartTick, delayMs)
+        }
+
+        override fun cancelScheduled() {
+            handler.removeCallbacks(smartTick)
+            smartTask = null
         }
     }
 
     // endregion
 
-    // region 候选栏
-
-    private fun setupCandidateBar(b: ViewKeyboardBinding) {
-        // 换肤 / 系统切深浅色都会整块重建输入视图，候选 chip 池必须先清空，
-        // 否则池里的 TextView 还挂在上一棵树的 candidateRow 上（详见 resetChipPool）。
-        resetChipPool()
-        // 候选栏 = 两行：上行是用户敲出来的编码，下行是对应的候选 + 翻页/展开。
-        //
-        // 为什么是两行：用户要一眼看清「我敲的是什么码、对应哪些候选」，挤成一行时
-        // 编码和候选互相抢宽度，长编码直接把候选挤没了。
-        // 但整块高度被状态区钉死（提示行 ≈24dp + 模型行 24dp = 48dp）——
-        // 高度一旦随内容变，输入法窗口就会 resize，那是掉帧的主要来源。
-        // 所以两行只能压进 48dp：编码 16dp + 候选 32dp，候选字号相应缩到 15sp。
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            // 上下不要 padding：16 + 32 = 48 正好等于容器高度，多 1dp 就会把候选行裁掉
-            setPadding(dp(12), 0, dp(6), 0)
-            // 尺寸由 SwapHost.onMeasure 精确指定（永远等于状态层高度），这里给 MATCH_PARENT 即可。
-            // 候选栏自己不再持有「高度」，也就没有可以被改写的 layoutParams.height。
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            // 注意：这里刻意不设 GONE。候选栏从头到尾都在树上、永远可见，
-            // 空闲时只是 alpha = 0 被状态层盖住。切层时零 relayout 的关键就在这里。
-        }
-        // ── 第 1 行：编码 ───────────────────────────────────────────────
-        // 外面套一个固定 16dp 的容器：preeditView 自己仍按 GONE / VISIBLE 切（原有逻辑不动），
-        // 但整行高度不跟着变，于是候选行的纵向位置在整个打字过程中完全不动，不会跳。
-        val preeditRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(16)
-            )
-        }
-        preeditView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(pal.muted)
-            maxLines = 1
-            // 编码从左边开始敲，超长截断时保留右端（最新那个键）
-            ellipsize = TextUtils.TruncateAt.START
-            // 不加 maxWidth：这一行是整条独占的（342dp），宽松到能放下 28 个 12sp 汉字宽度。
-            // 旧单行布局留的 maxWidth=120dp 会让 `nihaoshijie` 只显示成「…o sang chan che」，
-            // 长按删除提示「提示：长按删除键可一次清空输入框」也会被砍掉最关键的前半句。
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            setPadding(dp(2), 0, dp(4), 0)
-            visibility = View.GONE
-        }
-        preeditRow.addView(
-            preeditView,
-            // 宽度铺满整行：TextView 自己有 ellipsize=START，超长会自然从头部截断
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        bar.addView(preeditRow)
-        // ── 第 2 行：候选横滚 + 翻页/展开 ───────────────────────────────
-        val candidateRowHost = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(candidateRowHeightDp)
-            )
-        }
-        candidateRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(candidateRowHeightDp)
-            )
-        }
-        // 候选按内容宽度排，放不下就横向滚动。
-        // 等分几份会把整句候选裁成两个字，看着是「今天」，点下去上屏一整句。
-        val scroll = android.widget.HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(
-                0,
-                dp(candidateRowHeightDp),
-                1f
-            )
-        }
-        scroll.addView(candidateRow)
-        candidateScroll = scroll
-        candidateRowHost.addView(scroll)
-        val rowWrap = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(candidateRowHeightDp)
-            )
-        }
-        // 撤销不再挂在候选栏：上屏后没有候选时它会独占一行，
-        // 让候选区看起来「留了一行空白」，改到编辑工具面板里
-        prevPageBtn = pageButton("‹") {
-            if (RimeEngine.pagePrev()) refreshCandidates(pageTurn = true, forward = false)
-        }
-        nextPageBtn = pageButton("›") {
-            if (RimeEngine.pageNext()) refreshCandidates(pageTurn = true, forward = true)
-        }
-        rowWrap.addView(prevPageBtn)
-        rowWrap.addView(nextPageBtn)
-        // 候选多的时候给一个「展开」，把键盘区域铺成候选网格
-        val gridBtn = pageButton("⌄") { showCandidateGrid() }.apply { visibility = View.GONE }
-        rowWrap.addView(gridBtn)
-        gridBtnRef = gridBtn
-        pageRow = rowWrap
-        candidateRowHost.addView(rowWrap)
-        bar.addView(candidateRowHost)
-        candidateBar = bar
-        // 先把候选格建好：第一次组合的那一帧不再现场 new TextView，见 prewarmChips 注释
-        candidateRow?.let { prewarmChips(it, 10) }
-
-        // ── 装配 SwapHost：状态层（第 0 层）+ 候选层（第 1 层） ─────────
-        // 把 hintRow / modelRow 从 statusBar 里摘出来，装进一个纵向容器当状态层。
-        // 摘的是 View 对象本身、id 没变、树也还是同一棵（statusBar 的后代），
-        // 所以 ViewBinding 的 b.hintRow / b.modelRow 引用继续有效，不用改任何调用点。
-        val stateLayer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            // 容器自己不吃点击，交给子 View（accText 的单击/长按要照常工作）
-            isClickable = false
-            isFocusable = false
-        }
-        val hintIndex = b.statusBar.indexOfChild(b.hintRow)
-        if (b.hintRow.parent === b.statusBar) b.statusBar.removeView(b.hintRow)
-        if (b.modelRow.parent === b.statusBar) b.statusBar.removeView(b.modelRow)
-        stateLayer.addView(
-            b.hintRow,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-        stateLayer.addView(
-            b.modelRow,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        val host = SwapHost(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-        // 第 0 层：状态层，wrap_content —— 它的自然高度就是 SwapHost 的高度
-        host.addView(
-            stateLayer,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-        // 第 1 层：候选栏，match_parent —— 高度被 onMeasure 强制成第 0 层的高度
-        host.addView(
-            bar,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        // 插回 statusBar 里 hintRow 原来的位置（updateBar 之后、actionRow 之前），
-        // 这样顶部三行的视觉顺序保持不变。
-        val insertAt = when {
-            hintIndex < 0 -> b.statusBar.childCount
-            hintIndex > b.statusBar.childCount -> b.statusBar.childCount
-            else -> hintIndex
-        }
-        b.statusBar.addView(
-            host,
-            insertAt,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-        swapHost = host
-        // 新建的视图里状态区是可见的，标记跟着复位，否则下一次 applyBarSwap 会以为已经换过了。
-        // 顺手把两层 alpha 对齐一次：状态层 1、候选层 0。
-        barSwapActive = false
-        host.showLayer(0)
-    }
-
-
     private fun refreshCandidates(pageTurn: Boolean = false, forward: Boolean = true) {
         // 打点包一层：内部有 6 个 return，逐个加 mark 容易漏，这里用 wrapper 保证覆盖全部分支。
         val tAll = System.nanoTime()
-        refreshCandidatesInner(pageTurn, forward)
+        bar.refresh(pageTurn, forward)
         Perf.mark("ui.refresh", tAll)
     }
 
-    private fun refreshCandidatesInner(pageTurn: Boolean, forward: Boolean) {
-        val bar = candidateBar ?: return
-        val row = candidateRow ?: return
-        val preedit = preeditView ?: return
-        // 默认不露「展开」，只有拼音候选多的时候才在下面那个分支里打开
-        gridBtnRef?.visibility = View.GONE
+    private fun applyBarSwap(showBar: Boolean) = bar.applySwap(showBar)
 
-        // 整条候选栏只读一次引擎快照：preedit + 当前页候选 + 页码。
-        // 原来这里 isComposing()、composition() 各读一遍，onText 里的诊断日志再读两遍，
-        // 一次按键要过 5~6 次 JNI（每次都把整页候选连同注释序列化回来），
-        // 快速连打时主线程就被这些重复读取堵住了，手感就是「卡一下」。
-        val tCtx = System.nanoTime()
-        val comp = if (RimeEngine.isReady) RimeEngine.composition() else null
-        val composing = comp != null && comp.preedit.isNotEmpty()
-        Perf.mark("rime.ctx", tCtx)
+    /** 候选栏是否正占着状态区的位置（诊断日志用） */
+    private val barSwapActive get() = bar.swapActive
 
-        // 组合开始/结束时左下角要在 ⇧ 和 ; 之间切换：只改这一格，不重建键盘。
-        // 重建会把正在按的键连同触屏目标一起拆掉，快速连打时就会出现「按键了没反应」。
-        val wantSemi = keyboardVisible && chinese && !shift && composing
-        if (wantSemi != semiSlotActive) {
-            semiSlotActive = wantSemi
-            updateSemiSlot()
-        }
-
-        if (!keyboardVisible || !chinese) {
-            applyBarSwap(false)
-            return
-        }
-        if (!RimeEngine.isReady) {
-            // 词库部署期间候选区不能空着：空着用户只会以为键盘坏了。
-            // 有攒下的键就显示编码，没有就明说在部署/失败，给出重试入口。
-            val preparing = RimeEngine.state == RimeEngine.State.PREPARING
-            updatePageButtons(0, true, hasCandidates = false)
-            preedit.text = when {
-                pendingKeys.isNotEmpty() -> pendingKeys.toString()
-                preparing -> getString(R.string.rime_preparing)
-                else -> getString(R.string.rime_failed)
-            }
-            preedit.visibility = View.VISIBLE
-            clearChips(row)
-            if (!preparing) {
-                row.addView(voiceFixChip(getString(R.string.rime_retry), true) {
-                    RimeEngine.prepareAsync(this) { ok ->
-                        if (ok) flushPendingKeys()
-                        refreshCandidates()
-                    }
-                    refreshCandidates()
-                })
-            }
-            layoutCandidateBar(bar, preedit, row)
-            return
-        }
-
-        // 长按删除提示：短暂占用编码行，优先级最高
-        if (clearHintPending) {
-            updatePageButtons(0, true, hasCandidates = false)
-            preedit.text = getString(R.string.hint_long_press_delete)
-            preedit.visibility = View.VISIBLE
-            clearChips(row)
-            layoutCandidateBar(bar, preedit, row)
-            return
-        }
-
-        // 录音 / 识别中：编码行让给语音状态提示。
-        // 但「⚠ 失败提示」不能挡住打字：用户看到失败后大概率立刻改打字，
-        // 此时只要已经有组合串/待上屏键/联想，就优先显示真实候选。
-        val vs = voiceStatus
-        val failureHint = vs != null && vs.startsWith("⚠")
-        val userTyping = composing || pendingKeys.isNotEmpty() || predictList.isNotEmpty()
-        if (vs != null && !(failureHint && userTyping)) {
-            updatePageButtons(0, true, hasCandidates = false)
-            preedit.text = vs
-            preedit.visibility = View.VISIBLE
-            clearChips(row)
-            layoutCandidateBar(bar, preedit, row)
-            return
-        }
-
-        // AI 纠错建议：不自动改写，把修正版和「保留原文」并排放，用户点一下才生效
-        val fix = voiceFix
-        if (fix != null && comp?.preedit.isNullOrEmpty()) {
-            applyBarSwap(true)
-            updatePageButtons(0, true, hasCandidates = false)
-            preedit.text = getString(R.string.voice_fix_hint)
-            preedit.visibility = View.VISIBLE
-            clearChips(row)
-            row.addView(
-                voiceFixChip(
-                    fix.take(14) + if (fix.length > 14) "…" else "",
-                    true
-                ) { applyVoiceFix(fix) }
-            )
-            row.addView(
-                voiceFixChip(getString(R.string.voice_fix_keep), false) {
-                    voiceFix = null
-                    refreshCandidates()
-                }
-            )
-            return
-        }
-
-        if (composing && comp != null) {
-            // 输入中：显示当前页候选（含翻页后的页），清掉联想
-            val raw = comp.candidates
-            // 同编码下用户上次点过的词提到最前；pageIndex 不动，点击仍然选得准。
-            // 记忆 key 用原始按键串，不用 preedit（preedit 会插音节分隔，不同方案还不一样）
-            val tRaw = System.nanoTime()
-            val pickCode = RimeEngine.rawInput()
-            Perf.mark("ui.raw", tRaw)
-            val tOrder = System.nanoTime()
-            val list = orderCandidates(raw, pickCode)
-            Perf.mark("ui.order", tOrder)
-            updatePageButtons(comp.pageNumber, comp.isLastPage, list.isNotEmpty())
-            if (list.isEmpty()) {
-                // 非法拼音（比如连打错键）也要把组合串显示出来，否则用户以为键盘没反应
-                preedit.text = if (layout == Prefs.LAYOUT_QWERTY) comp.preedit else ""
-                preedit.visibility = View.VISIBLE
-                clearChips(row)
-                layoutCandidateBar(bar, preedit, row)
-                return
-            }
-            // 九宫格输入的是数字码，显示 6464 对用户没意义；
-            // 用候选反推拼音（数字码吻合才显示），推不出来也要显示原始数字码，
-            // 绝不留空——否则用户敲了一串键，编码行却是空的，以为输入丢了。
-            val code = if (layout != Prefs.LAYOUT_QWERTY) {
-                // 首个候选往往是单词/组句，拼音未必覆盖整串数字码，反推会失败；
-                // 挨个试本页候选（都用 Rime 原始候选，不用重排后的），取第一个能
-                // 完整吻合的；全都推不出来就退回数字码，保证编码行始终有东西。
-                val guessed = raw.firstNotNullOfOrNull { PinyinGuess.guess(this, it.text, comp.preedit) }
-                guessed ?: comp.preedit.replace(" ", "")
-            } else {
-                comp.preedit
-            }
-            if (preedit.text.toString() != code) preedit.text = code
-            preedit.visibility = View.VISIBLE
-            // 自定义短语优先占位：命中编码就排在最前面，一点即上屏
-            val specs = ArrayList<ChipSpec>(12)
-            PhraseStore.match(comp.preedit).forEach { p ->
-                specs.add(ChipSpec(p.text, -1, CHIP_PHRASE))
-            }
-            // 顶行只放前 8 个：每页已放大到 30，全塞进来就变成一条无尽长条
-            val head = list.take(8)
-            head.forEach { item ->
-                // 用 pageIndex 而不是循环序号：候选已被过滤掉空槽，序号会对不上
-                specs.add(ChipSpec(item.text, item.pageIndex, CHIP_CANDIDATE, pickCode))
-            }
-            bindChips(row, specs)
-            // 还有更多候选时露出「展开」，点开是铺满键盘的网格
-            gridBtnRef?.visibility = if (list.size > head.size) View.VISIBLE else View.GONE
-            candidateScroll?.visibility = View.VISIBLE
-            if (pageTurn) {
-                // 新一页从头看，再按翻页方向给一点位移，避免硬切
-                candidateScroll?.scrollTo(0, 0)
-                animatePageTurn(row, forward)
-            }
-            layoutCandidateBar(bar, preedit, row)
-        } else if (predictList.isNotEmpty()) {
-            updatePageButtons(0, true, false)
-            // 上屏后：显示下文联想
-            preedit.visibility = View.GONE
-            bindChips(row, predictList.mapIndexed { index, word ->
-                ChipSpec(word, index, CHIP_PREDICT)
-            })
-            layoutCandidateBar(bar, preedit, row)
-        } else {
-            updatePageButtons(0, true, false)
-            // 没有候选、没有联想就没东西可显示：整条收起，
-            // 不能只隐藏候选文字，否则会留下空白行
-            preedit.visibility = View.GONE
-            bindChips(row, emptyList())
-            layoutCandidateBar(bar, preedit, row)
-        }
-    }
-
-    /**
-     * 候选栏和状态区（提示行 + 模型行）互换位置。
-     *
-     * 要同时满足两件事：空闲时候选栏收起来不占地方，打字时又不能让输入法窗口变高变矮。
-     * 输入法窗口的高度就是内容高度，候选栏只要「多占一块」，窗口就会 resize；
-     * 实测每打一个词两次 resize 能把掉帧率顶到 48%（手感就是卡一下）。
-     *
-     * ### 为什么是 alpha 而不是 visibility（踩过的坑）
-     *
-     * 上一版用 `visibility` 互换：显示时把候选栏高度设成那两行的实测高度、两行设 GONE，
-     * 收起时反过来。逻辑上净高度是 0，窗口高度也确实不变，但**每次切换都是一次完整的
-     * requestLayout + measure + layout**：GONE 的子 View 要从 LinearLayout 里剔除、
-     * 候选栏的 layoutParams.height 还要重新赋值，于是整棵键盘树（一百多个按键 View）
-     * 被重新量一遍。实测空闲↔组合切换仍有 12.5% 掉帧，快速连打时主线程追不上输入节奏。
-     *
-     * 现在两层永久叠在 [SwapHost] 里、尺寸完全一致，切换只写两个 `alpha` 字段：
-     * setAlpha 不触发 requestLayout，alpha=0 的子树在渲染层直接被跳过。
-     * 高度由状态层的自然高度决定，键盘创建时就定死，之后**整棵键盘树不再重新量**，
-     * 窗口高度在「空闲」和「打字」之间恒定。
-     *
-     * 语义与旧版完全一致：showBar = true 显示候选栏，false 显示状态区。
-     */
-    private fun applyBarSwap(showBar: Boolean) {
-        val host = swapHost ?: return
-        // 不改 visibility、不改高度、不改 layoutParams——只切 alpha。
-        // 同值重复调用也照常走一遍，成本是两个 float 比较，比判断状态更省心。
-        host.showLayer(if (showBar) 1 else 0)
-        barSwapActive = showBar
-    }
-
-    /**
-     * 统一决定候选栏的占位。
-     *
-     * 有编码/候选/联想时才显示，且通过 [applyBarSwap] 顶掉状态区，
-     * 保证输入法窗口高度在「空闲」和「打字」之间不变。
-     */
-    private fun layoutCandidateBar(bar: LinearLayout, preedit: TextView, row: LinearLayout) {
-        val tLayout = System.nanoTime()
-        val hasPreedit = preedit.visibility == View.VISIBLE && preedit.text.isNotBlank()
-        // chip 是复用的，用不到的会置 GONE，所以不能只看 childCount
-        val hasCandidates = (0 until row.childCount)
-            .any { row.getChildAt(it).visibility == View.VISIBLE }
-        val buttons = pageRow
-        val hasButtons = buttons != null && (0 until buttons.childCount)
-            .any { buttons.getChildAt(it).visibility == View.VISIBLE }
-
-        preedit.visibility = if (hasPreedit) View.VISIBLE else View.GONE
-        candidateScroll?.visibility = View.VISIBLE
-        buttons?.visibility = if (hasButtons) View.VISIBLE else View.GONE
-        applyBarSwap(keyboardVisible && chinese && (hasPreedit || hasCandidates || hasButtons))
-        Perf.mark("ui.layout", tLayout)
-    }
-
-    /** 只有真的有上一页/下一页才显示箭头，避免按了没反应。 */
-    /**
-     * 翻页过渡：淡入 + 沿翻页方向小位移 + 轻微放大。
-     * 时长压到 150ms，跟手不拖沓；用减速曲线收尾更自然。
-     */
-    private fun animatePageTurn(row: LinearLayout, forward: Boolean) {
-        row.animate().cancel()
-        row.alpha = 0f
-        row.translationX = dp(if (forward) 12 else -12).toFloat()
-        row.scaleX = 0.97f
-        row.animate()
-            .alpha(1f)
-            .translationX(0f)
-            .scaleX(1f)
-            .setDuration(150)
-            .setInterpolator(android.view.animation.DecelerateInterpolator())
-            .start()
-    }
-
-    private fun updatePageButtons(page: Int, isLastPage: Boolean, hasCandidates: Boolean) {
-        prevPageBtn?.visibility = if (hasCandidates && page > 0) View.VISIBLE else View.GONE
-        nextPageBtn?.visibility = if (hasCandidates && !isLastPage) View.VISIBLE else View.GONE
-        // 光标键已挪到编辑工具面板：候选栏这一行要留给候选本身
-    }
-
-    /** 纠错候选专用 chip：主选项用强调色，保留原文用次要色 */
-    private fun voiceFixChip(label: String, accent: Boolean, onClick: () -> Unit): TextView =
-        TextView(this).apply {
-            text = label
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, if (accent) R.color.accent else R.color.muted))
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(12), 0, dp(12), 0)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            ).apply { minimumWidth = dp(56) }
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
+    // endregion
 
     // region 候选 chip 复用
 
-    /**
-     * 一个候选格的内容。点击行为完全由它决定，视图只负责显示，
-     * 这样同一批 View 可以在不同按键之间反复用。
-     */
-    private data class ChipSpec(
-        val text: String,
-        val index: Int,
-        val kind: Int,
-        val code: String = ""
-    )
-
-    private val chipPool = ArrayList<TextView>()
-
-    /**
-     * 候选 chip 池清空。
-     *
-     * 池子是 Service 的成员变量，跨「输入视图重建」存活；而重建时（换肤、系统切深浅色）
-     * candidateRow 是一棵全新的 LinearLayout，池里的 TextView 却还挂在旧 row 上，
-     * parent 不是 null。于是 bindChips 的「parent == null 才挂回新行」判断不成立，
-     * 新行一个子 View 都没有 —— 表现就是「切完深色，编码行还在、候选区整条空白」。
-     *
-     * 而且就算硬挂回去也不对：chip 的文字色是建池那一刻按当时的皮肤取的，
-     * 深色下仍是浅色模式的深色字，落在深色底上照样看不见。
-     * 所以这里直接清池，让新行用当前配色重建一遍。
-     */
-    private fun resetChipPool() {
-        chipPool.forEach { tv -> (tv.parent as? ViewGroup)?.removeView(tv) }
-        chipPool.clear()
-    }
-
-    /**
-     * 候选 chip 池预热。
-     *
-     * 池子平时是按需扩容的（见 [bindChips] 里的 while 循环），于是「空闲 → 第一次组合」
-     * 那一帧要现场 new 8 个 TextView：每个都要查回退字体、设字号/内边距/点击监听，
-     * 还要换一次 CJK 字体。实测这一次必然掉一帧（1/43 ≈ 2.3%），正好卡在用户按下第一个键的时刻。
-     *
-     * 改在键盘创建时先把格子建好（GONE 不占位、不测量文字），打字路径上就只剩「改文字」。
-     * 预热时顺手把样式和 tag 一起置成普通候选，这样第一次真实绑定不会因为 tag 为空
-     * 再走一遍 [styleChip]（查字体、画背景都是钱）。
-     */
-    private fun prewarmChips(row: LinearLayout, count: Int) {
-        while (chipPool.size < count) {
-            val tv = TextView(this)
-            tv.setOnClickListener { v ->
-                val spec = v.tag as? ChipSpec ?: return@setOnClickListener
-                onChipClick(spec, v)
-            }
-            styleChip(tv, CHIP_CANDIDATE)
-            // 占位标签：内容为空，真实绑定时只会走「改文本」这一条最便宜的分支
-            tv.tag = ChipSpec("", -1, CHIP_CANDIDATE)
-            tv.visibility = View.GONE
-            chipPool.add(tv)
-            row.addView(tv)
-        }
-    }
-
-    /**
-     * 把候选栏内容刷成 [specs]。
-     *
-     * 原来每次按键都 removeAllViews() 再新建 8 个 TextView（每个都要设回退字体、
-     * 字号、内边距、点击监听），整行重新 measure/layout。实测一次刷新 5~12ms，
-     * 快速连打（比如双拼「m;」）时就是肉眼可见的掉帧。
-     * 改成复用后，只有文本或类型真的变了才动 View。
-     */
-    private fun bindChips(row: LinearLayout, specs: List<ChipSpec>) {
-        val tBind = System.nanoTime()
-        // 冷路径（重试 / 纠错提示）塞进去的是一次性 View，先清掉非池成员
-        for (i in row.childCount - 1 downTo 0) {
-            val child = row.getChildAt(i)
-            if (chipPool.none { it === child }) row.removeViewAt(i)
-        }
-        // 池子里的 View 要挂到本行：不是本行的先从旧容器摘下来
-        //（一个 View 只能有一个父容器，直接 addView 会抛 "already has a parent"）
-        chipPool.forEach { tv ->
-            if (tv.parent !== row) {
-                (tv.parent as? ViewGroup)?.removeView(tv)
-                row.addView(tv)
-            }
-        }
-        while (chipPool.size < specs.size) {
-            val tv = TextView(this)
-            tv.setOnClickListener { v ->
-                val spec = v.tag as? ChipSpec ?: return@setOnClickListener
-                onChipClick(spec, v)
-            }
-            chipPool.add(tv)
-            row.addView(tv)
-        }
-        specs.forEachIndexed { i, spec ->
-            val tv = chipPool[i]
-            val prev = tv.tag as? ChipSpec
-            if (prev == null || prev.kind != spec.kind) styleChip(tv, spec.kind)
-            if (prev?.text != spec.text) tv.text = spec.text
-            tv.tag = spec
-            if (tv.visibility != View.VISIBLE) tv.visibility = View.VISIBLE
-        }
-        // 这次用不到的格子藏起来（GONE 不占位，也不用销毁重建）
-        for (i in specs.size until chipPool.size) {
-            val tv = chipPool[i]
-            if (tv.visibility != View.GONE) tv.visibility = View.GONE
-        }
-        Perf.mark("ui.chips", tBind)
-    }
-
-    /** 冷路径（部署失败/纠错/空态）用一次性 View，先把复用池摘下来再清空。 */
-    private fun clearChips(row: LinearLayout) {
-        chipPool.forEach { tv -> if (tv.parent === row) row.removeView(tv) }
-        row.removeAllViews()
-    }
-
-    private fun styleChip(tv: TextView, kind: Int) {
-        val phrase = kind == CHIP_PHRASE
-        CjkFont.get(this)?.let { tv.typeface = it }
-        if (phrase) {
-            // 短语候选比普通候选短小，字号跟着整体缩小一档，避免在 32dp 行里顶到边
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            tv.setTextColor(pal.accent)
-            tv.background = SkinDrawables.pillSoft(pal)
-            tv.setPadding(dp(10), dp(4), dp(10), dp(4))
-            tv.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = dp(6) }
-        } else {
-            // 候选行高度从 34dp 收到 32dp（要跟编码行一起塞进 48dp），
-            // 字号跟着 18sp → 15sp：15sp 在 32dp 里上下各留约 4dp，点按面积没缩水多少，
-            // 但同样宽度能多塞一个半候选，长候选（整句）也不容易被裁。
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            tv.setTextColor(pal.onSurface)
-            tv.background = null
-            // 左右留白 + 最小宽度决定相邻候选的间距，收紧到 6dp/28dp
-            tv.setPadding(dp(6), 0, dp(6), 0)
-            // 按内容宽度排，长候选（整句）也完整显示，不再被等分挤压
-            tv.minimumWidth = dp(28)
-            tv.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-        tv.gravity = Gravity.CENTER
-        tv.maxLines = 1
-        tv.isClickable = true
+    /** 候选格池：复用逻辑与样式在 [ChipPool]，这里只接上屏行为 */
+    private val chips by lazy {
+        ChipPool(this, { pal }, { dp(it) }) { spec, v -> onChipClick(spec, v) }
     }
 
     private fun onChipClick(spec: ChipSpec, v: View) {
         tapFeedback(v)
         when (spec.kind) {
             // 联想候选直接上屏；习惯记录统一在 commit 里做，避免同一次选择计两次
-            CHIP_PREDICT -> commit(spec.text)
-            CHIP_PHRASE -> {
+            ChipKind.PREDICT -> commit(spec.text)
+            ChipKind.PHRASE -> {
                 RimeEngine.clearComposition()
                 commit(spec.text)
                 predictList = emptyList()
@@ -4298,7 +1956,7 @@ class AiImeService : InputMethodService() {
     // endregion
 
     /**
-     * 把「同一编码下用户选过的词」提到候选最前面。
+     * 把「同一编码下用户选过的词」提到候选最前面（实现在 [CandidateBar.orderCandidates]）。
      *
      * 只在当前页内重排，candidate.pageIndex 原样保留：上屏还是按 Rime 的原始下标选，
      * 顺序变了也不会点错字。
@@ -4306,41 +1964,11 @@ class AiImeService : InputMethodService() {
     private fun orderCandidates(
         list: List<RimeEngine.Candidate>,
         code: String
-    ): List<RimeEngine.Candidate> {
-        if (list.size < 2 || code.isBlank()) return list
-        val picks = CandidateMemory.picks(RimeEngine.currentSchema(), code, list.size)
-        if (picks.isEmpty()) return list
-        val rest = list.toMutableList()
-        val out = ArrayList<RimeEngine.Candidate>(list.size)
-        picks.forEach { word ->
-            // 按文本找，不按下标：记忆里的词可能已经不在原来的位置
-            val i = rest.indexOfFirst { it.text == word }
-            if (i >= 0) out.add(rest.removeAt(i))
-        }
-        if (out.isEmpty()) return list
-        out.addAll(rest)
-        return out
-    }
+    ): List<RimeEngine.Candidate> = CandidateBar.orderCandidates(list, code)
 
     /** 记住「编码 [code] 下选了 [word]」，下次同编码它排第一。 */
-    private fun rememberPick(code: String, word: String) {
-        if (code.isBlank() || word.isBlank()) return
-        CandidateMemory.remember(RimeEngine.currentSchema(), code, word)
-    }
+    private fun rememberPick(code: String, word: String) = CandidateBar.rememberPick(code, word)
 
-    private fun pageButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
-        text = label
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        setTextColor(pal.muted)
-        gravity = Gravity.CENTER
-        setPadding(dp(6), 0, dp(6), 0)
-        layoutParams = LinearLayout.LayoutParams(dp(28), ViewGroup.LayoutParams.MATCH_PARENT)
-        isClickable = true
-        setOnClickListener {
-            tapFeedback(it)
-            onClick()
-        }
-    }
 
     /**
      * 「工具」按钮的一次性引导：第一行按钮太小，光看文字还是猜不到里面有什么，
@@ -4367,17 +1995,22 @@ class AiImeService : InputMethodService() {
         )
         val w = hint.measuredWidth
         val margin = dp(8)
-        // 气泡居中在按钮下方；贴边时夹回来，别让圆角被裁
-        val anchorCenter = anchor.left + anchor.width / 2
-        val x = (anchorCenter - w / 2).coerceIn(margin, (hostW - w - margin).coerceAtLeast(margin))
-        hint.translationX = x.toFloat()
-        hint.translationY = (b.actionRow.bottom + dp(2)).toFloat()
-        // 小三角始终指向按钮中心；气泡被挤到边上时三角跟着平移
-        val caretW = dp(10)
-        b.toolsHintCaret.translationX =
-            (anchorCenter - x - caretW / 2 - (w - caretW) / 2).toFloat()
+        // 居中挂在按钮下方，贴边夹回来；三角始终指着按钮中心
+        val center = anchor.left + anchor.width / 2
+        val place = HintGeometry.place(
+            hostWidth = hostW,
+            anchorCenter = center,
+            bubbleWidth = w,
+            rowBottom = b.actionRow.bottom,
+            margin = margin,
+            caretWidth = dp(10),
+            gap = dp(2)
+        )
+        hint.translationX = place.bubbleX.toFloat()
+        hint.translationY = place.bubbleY.toFloat()
+        b.toolsHintCaret.translationX = place.caretX.toFloat()
         Prefs.toolsHintSeen = true
-        Diag.d("tools hint x=$x y=${b.actionRow.bottom} w=$w h=${hint.measuredHeight}")
+        Diag.d("tools hint x=${place.bubbleX} y=${place.bubbleY} w=$w h=${hint.measuredHeight}")
         handler.postDelayed({ hideToolsHint(b) }, 6000)
     }
 
@@ -4386,116 +2019,40 @@ class AiImeService : InputMethodService() {
         b.toolsHint.visibility = View.GONE
     }
 
-    /**
-     * 工具面板里的按钮统一走这里：面板不收，动作就地作用于宿主输入框。
-     *
-     * 以前是「先关面板、等 350ms 再执行」，防止个别 App 在输入法窗口变形后重建
-     * InputConnection 导致 commitText 打空。实测面板开着时连接一直是活的，所以改成
-     * 就地执行；只有连接真的没了（切了 App / 输入框被移除）才退回老做法兜底。
-     *
-     * @param refresh 动作会改变面板内容（如撤销按钮用完即失效）时重画面板
-     */
-    private fun runInPanel(refresh: Boolean = false, action: () -> Unit) {
-        if (currentInputConnection == null) {
-            closePanel()
-            handler.postDelayed(action, 350)
-            return
+    // region 编辑工具面板（视图在 EditToolsPanel）
+
+    private val editTools by lazy { EditToolsPanel(this, editToolsHost) }
+
+    private val editToolsHost = object : EditToolsPanel.Host {
+        override val palette: SkinPalette get() = pal
+        override fun dp(v: Int) = this@AiImeService.dp(v)
+        override fun string(id: Int, vararg args: Any) = getString(id, *args)
+        override fun text(text: String, color: Int, sizeSp: Float) = panelText(text, color, sizeSp)
+        override fun content() = binding?.panelContent
+        override fun openFit(title: String) {
+            binding?.let { openPanel(it, title, fitContent = true) }
         }
-        action()
-        if (refresh && binding?.panel?.visibility == View.VISIBLE) showEditTools()
+        override fun panelVisible() = binding?.panel?.visibility == View.VISIBLE
+        override fun close() = closePanel()
+        override fun tapFeedback(v: View) = this@AiImeService.tapFeedback(v)
+        override fun selectedText() = hostSelectedText()
+        override fun openAsk(question: String) = openAskPanel(question)
+        override fun askAi() = showAskAi()
+        override fun selectAll() = selectAllText()
+        override fun copy() = copySelection()
+        override fun paste() = pasteFromClipboard()
+        override fun clear() = clearAllText()
+        override fun moveCursor(steps: Int) = this@AiImeService.moveCursor(steps)
+        override fun canUndo() = canUndoNow()
+        override fun undo() = undoLastCommit()
+        override fun rewrite(instruction: String) = aiRewrite(instruction)
+        override fun hasConnection() = currentInputConnection != null
     }
 
     /** 编辑工具栏：问 AI / 全选 / 复制 / 粘贴 / 清空 */
-    private fun showEditTools() {
-        val b = binding ?: return
-        openPanel(b, getString(R.string.tools_title), fitContent = true)
+    private fun showEditTools() = editTools.show()
 
-        // 问一下 AI 放最上面：这是最常用的一项，不该让人往下翻
-        val askRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        askRow.addView(toolButton(getString(R.string.ask_ai_entry)) {
-            // 点击：在键盘内部开一个输入框，问题在这里打，与宿主输入框无关。
-            // 宿主框里若选中了文字，顺手带过去当问题，省一次复制粘贴。
-            val sel = hostSelectedText().trim()
-            // 目标页面本身是「提问面板 + 键盘」，必须让键盘区回来，所以这里照旧先收掉工具面板
-            closePanel()
-            handler.postDelayed({ openAskPanel(sel) }, 350)
-        }.apply {
-            // 长按：不打开输入框，直接拿宿主输入框里的内容提问（流式回答面板）
-            setOnLongClickListener {
-                // 回答面板自己就是一块面板，直接换成它，不用先退回键盘
-                showAskAi()
-                true
-            }
-        })
-        b.panelContent.addView(askRow)
-        b.panelContent.addView(
-            panelText(getString(R.string.ask_ai_howto), pal.muted, 11f)
-                .apply { setPadding(dp(4), dp(6), dp(4), 0) }
-        )
-
-        b.panelContent.addView(
-            panelText(getString(R.string.tools_section_basic), pal.muted, 11f)
-                .apply { setPadding(0, dp(14), 0, dp(6)) }
-        )
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
-        }
-        // 全部按钮都留在面板里执行：面板每秒都在用，一点就弹回键盘等于把人往外赶。
-        // 光标键尤其明显——连按三下就得重开三次面板。
-        val actions = mutableListOf<Pair<String, () -> Unit>>(
-            getString(R.string.tools_select_all) to { selectAllText() },
-            getString(R.string.tools_copy) to { copySelection() },
-            getString(R.string.tools_paste) to { pasteFromClipboard() },
-            getString(R.string.tools_clear) to { clearAllText() },
-            // 光标左右移：原来挂在候选栏里，候选栏改成单行后位置让给了候选本身。
-            // 用两字文字而不是箭头：等分布的键一格约 57dp，四字会折行，箭头又看不出是干什么的。
-            getString(R.string.tools_cursor_left) to { moveCursor(-1) },
-            getString(R.string.tools_cursor_right) to { moveCursor(1) }
-        )
-        // 撤销上屏：3 秒内有效，过期就不列出来，免得点了没反应
-        if (canUndoNow()) {
-            actions.add(getString(R.string.tools_undo) to { undoLastCommit() })
-        }
-        actions.forEach { (label, action) ->
-            row.addView(toolButton(label) {
-                // 撤销点完这一项就该消失，所以事后整块重画；其余动作直接就地执行
-                runInPanel(refresh = label == getString(R.string.tools_undo), action = action)
-            })
-        }
-        b.panelContent.addView(row)
-
-        // AI 改写：作用于选中文字，没选中就作用于整段
-        b.panelContent.addView(
-            panelText(getString(R.string.ai_rewrite_title), pal.muted, 11f)
-                .apply { setPadding(0, dp(14), 0, dp(6)) }
-        )
-        val aiRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        listOf(
-            getString(R.string.ai_polish) to getString(R.string.ai_ask_polish),
-            getString(R.string.ai_shorten) to getString(R.string.ai_ask_shorten),
-            getString(R.string.ai_expand) to getString(R.string.ai_ask_expand),
-            getString(R.string.ai_formal) to getString(R.string.ai_ask_formal)
-        ).forEach { (label, ask) ->
-            aiRow.addView(toolButton(label) {
-                // 留在面板里改：改完直接替换宿主输入框的文字，面板不闪
-                runInPanel { aiRewrite(ask) }
-            })
-        }
-        b.panelContent.addView(aiRow)
-        // 剪贴板不在这里重复放：工具栏已有独立图标入口
-        b.panelContent.addView(
-            panelText(getString(R.string.tools_footer_hint), pal.muted, 11f)
-                .apply { setPadding(dp(4), dp(18), dp(4), dp(4)) }
-        )
-    }
+    // endregion
 
     /**
      * 剪贴板面板：最近复制的内容按时间倒序排列。
@@ -4504,142 +2061,39 @@ class AiImeService : InputMethodService() {
      * 和编辑工具面板一样，粘贴前要先关面板——面板显示期间输入法失焦，
      * commitText 会打到空气上。
      */
-    private fun showClipPanel() {
-        val b = binding ?: return
-        openPanel(b, getString(R.string.clip_title))
+    // region 剪贴板面板（列表在 ClipboardPanel）
 
-        val items = ClipHistory.allItems()
-        if (items.isEmpty()) {
-            b.panelContent.addView(
-                panelText(getString(R.string.clip_empty), pal.onSurface, 13f)
-                    .apply { setPadding(0, dp(12), 0, dp(4)) }
-            )
-            b.panelContent.addView(
-                panelText(getString(R.string.clip_empty_sub), pal.muted, 11.5f)
-            )
-            return
-        }
+    private val clip by lazy { ClipboardPanel(this, clipHost) }
 
-        // 顶部操作行：左侧条数提示，右侧「清空」小按钮，两者留出间距
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
+    private val clipHost = object : ClipboardPanel.Host {
+        override val palette: SkinPalette get() = pal
+        override fun dp(v: Int): Int = this@AiImeService.dp(v)
+        override fun string(id: Int, vararg args: Any): String =
+            if (args.isEmpty()) getString(id) else getString(id, *args)
+        override fun text(text: String, color: Int, sizeSp: Float): TextView =
+            panelText(text, color, sizeSp)
+        override fun content(): LinearLayout? = binding?.panelContent
+        override fun open(title: String) {
+            binding?.let { openPanel(it, title) }
         }
-        topRow.addView(
-            panelText(getString(R.string.clip_count_hint, items.size), pal.muted, 11f),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        // 清空按钮不用 toolButton：那是等分铺满的键盘键，塞在行尾会跟左侧文字贴死，
-        // 也会和下面的内容卡片挤在一起。这里用自适应宽度的小按钮，并留出左右间距。
-        topRow.addView(
-            TextView(this).apply {
-                text = getString(R.string.clip_clear_unpinned)
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setTextColor(pal.muted)
-                background = SkinDrawables.key(pal)
-                setPadding(dp(12), dp(6), dp(12), dp(6))
-                isClickable = true
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { marginStart = dp(12) }
-                setOnClickListener {
-                    tapFeedback(it)
-                    ClipHistory.clearUnpinned()
-                    showClipPanel()
-                }
-            }
-        )
-        b.panelContent.addView(topRow)
-
-        items.forEach { item ->
-            b.panelContent.addView(clipCard(item))
-        }
-    }
-
-    /** 时间戳转「刚刚 / N 分钟前 / N 小时前」 */
-    private fun clipAge(at: Long): String {
-        val min = (System.currentTimeMillis() - at) / 60000
-        return when {
-            min < 1 -> getString(R.string.clip_just_now)
-            min < 60 -> getString(R.string.clip_minutes_ago, min.toInt())
-            min < 60 * 24 -> getString(R.string.clip_hours_ago, (min / 60).toInt())
-            else -> {
-                val d = java.util.Date(at)
-                java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(d)
-            }
-        }
-    }
-
-    private fun clipCard(item: ClipItem): View {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.bg_key)
-            setPadding(dp(12), dp(9), dp(12), dp(8))
-            isClickable = true
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(5) }
-        }
-        card.addView(TextView(this).apply {
-            text = item.text.replace("\n", " ").let {
-                if (it.length > 80) it.take(80) + "…" else it
-            }
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        })
-        val meta = TextView(this).apply {
-            text = if (item.pinned) "★ ${clipAge(item.at)}" else clipAge(item.at)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            setTextColor(ContextCompat.getColor(
-                this@AiImeService,
-                if (item.pinned) R.color.accent else R.color.muted
-            ))
-            setPadding(0, dp(3), 0, 0)
-        }
-        card.addView(meta)
-
-        card.setOnClickListener { v ->
-            tapFeedback(v)
+        override fun close() = closePanel()
+        override fun tapFeedback(v: View) = this@AiImeService.tapFeedback(v)
+        override fun toast(text: String) = this@AiImeService.toast(text)
+        override fun pasteAfterClose(text: String) {
             closePanel()
             handler.postDelayed({
-                currentInputConnection?.commitText(item.text, 1)
+                currentInputConnection?.commitText(text, 1)
                 toast(getString(R.string.clip_pasted))
             }, 350)
         }
-        card.setOnLongClickListener { v ->
-            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            showPanelDialog(
-                getString(R.string.clip_title),
-                item.text.replace("\n", " ").take(50),
-                listOf(
-                    getString(if (item.pinned) R.string.clip_unpin else R.string.clip_pin) to {
-                        ClipHistory.togglePin(item.text)
-                        showClipPanel()
-                    },
-                    getString(R.string.clip_delete) to {
-                        ClipHistory.remove(item.text)
-                        showClipPanel()
-                    }
-                )
-            )
-            true
-        }
-        return card
+        override fun choices(title: String, subtitle: String, items: List<Pair<String, () -> Unit>>) =
+            showPanelDialog(title, subtitle, items)
     }
 
-    /**
-     * 问一下 AI：弹窗提问，回答可直接插入输入框。
-     * 面向「不想为了问一句话切到别的 App」的场景。
-     */
+    private fun showClipPanel() = clip.show()
+
+    // endregion
+
     /**
      * 问一下 AI：拿输入框里已经写好的内容当问题。
      *
@@ -4684,446 +2138,129 @@ class AiImeService : InputMethodService() {
             return
         }
         Diag.d("askAi: question len=${question.length}, selected=${selected.isNotBlank()}")
-        askAi(question, provider)
+        askStream.show(question, provider)
     }
 
-    /** 流式回答面板里两个会持续变长的文本：思考过程（灰）+ 正文 */
-    private var askThinkView: TextView? = null
-    private var askBodyView: TextView? = null
+    // region 问一下 AI 的流式回答面板（视图在 AskStreamPanel）
 
-    /** 思考区当前是否为展开状态（答完默认收起，避免几千字推理把正文挤到屏幕外） */
-    private var askThinkExpanded = false
+    private val askStream by lazy { AskStreamPanel(askStreamHost, scope) }
 
-    /** 当前这次提问的协程；切换思考模式时要先取消旧的 */
-    private var askJob: kotlinx.coroutines.Job? = null
-
-    /** 底部 插入/关闭 那一行，重发前要清掉 */
-    private var askActionRow: LinearLayout? = null
-
-    /**
-     * 问一下 AI：流式接收，边收边显示。
-     *
-     * 开思考时（[Prefs.askShowThinking]）先实时滚动模型的推理文字，再显示正文；
-     * 关思考时直接逐字吐答案。两种都有「在动」的观感，不会像点了没反应。
-     */
-    private fun askAi(question: String, provider: com.aiime.keyboard.data.Provider) {
-        val b = binding ?: return
-        openPanel(b, getString(R.string.ask_ai_title))
-
-        // 顶部开关：随时切换思考模式，切换后立刻用新设置重发一次
-        val switchRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(6))
+    private val askStreamHost = object : AskStreamPanel.Host {
+        override val palette: SkinPalette get() = pal
+        override fun context() = this@AiImeService
+        override fun dp(v: Int) = this@AiImeService.dp(v)
+        override fun string(id: Int, vararg args: Any) =
+            if (args.isEmpty()) getString(id) else getString(id, *args)
+        override fun color(id: Int) = ContextCompat.getColor(this@AiImeService, id)
+        override fun toast(text: String) = this@AiImeService.toast(text)
+        override fun text(text: String, color: Int, sizeSp: Float) = panelText(text, color, sizeSp)
+        override fun open(title: String) {
+            binding?.let { openPanel(it, title) }
         }
-        switchRow.addView(
-            panelText(getString(R.string.ask_thinking_switch), pal.onSurface, 12.5f),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        val thinkingSwitch = android.widget.Switch(this).apply {
-            isChecked = Prefs.askShowThinking
-            setOnCheckedChangeListener { _, checked ->
-                Prefs.askShowThinking = checked
-                // 设置变了就重新问一遍，不然用户会觉得开关没生效
-                // resend=true：同一个问题的第二次发送，不要再往记忆里记一遍
-                startAsk(question, provider, resend = true)
-            }
-        }
-        switchRow.addView(thinkingSwitch)
-        // 附图入口：宿主输入框里的文字 + 相册图片一起发；图片回来后自动重发
-        askStreamImageButton = hwButton(getString(R.string.ask_ai_image) + " +") {
-            startAskImagePick(false)
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(72), dp(32)).apply { marginStart = dp(6) }
-        }
-        switchRow.addView(askStreamImageButton)
-        b.panelContent.addView(switchRow)
-
-        // 有记忆时才出现：一键扔掉上文，避免旧话题污染新问题
-        val clearRow = panelText(
-            getString(R.string.ask_ai_ctx_reset),
-            pal.accent, 11.5f
-        ).apply {
-            setPadding(0, 0, 0, dp(4))
-            visibility = if (AiMemory.userTurns() > 0) View.VISIBLE else View.GONE
-            setOnClickListener {
-                AiMemory.clear()
-                visibility = View.GONE
-                toast(getString(R.string.ask_ai_ctx_cleared))
-            }
-        }
-        b.panelContent.addView(clearRow)
-
-        askThinkView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.muted))
-            setLineSpacing(dp(2).toFloat(), 1f)
-            visibility = View.GONE
-            setOnClickListener { toggleAskThink() }
-        }
-        askBodyView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-            setLineSpacing(dp(2).toFloat(), 1f)
-        }
-        b.panelContent.addView(askThinkView)
-        b.panelContent.addView(askBodyView)
-        renderAskImage()
-
-        startAsk(question, provider)
-    }
-
-    /** 发起（或按新设置重发）一次提问；旧请求先取消。
-     *  @param resend true 表示同一个问题的重发（如切换思考开关），不重复记账 */
-    private fun startAsk(
-        question: String,
-        provider: com.aiime.keyboard.data.Provider,
-        resend: Boolean = false
-    ) {
-        askStreamQuestion = question
-        askStreamProvider = provider
-        askJob?.cancel()
-        askActionRow?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        askActionRow = null
-
-        val image = askAttachedImage
-        val imageModel = if (image == null) "" else AiClient.visionModel(provider, Prefs.askVisionModel)
-        val showThinking = Prefs.askShowThinking
-        // 点下发送就先把思考区亮出来，否则推理模型前两秒静悄悄，用户以为没反应
-        askThinkExpanded = true
-        askThinkView?.tag = null
-        askThinkView?.visibility = if (showThinking) View.VISIBLE else View.GONE
-        askThinkView?.text = if (showThinking) getString(R.string.ask_ai_thinking) else ""
-        // 思考区已经在提示了，正文区就空着，别两处一起闪「正在…」
-        askBodyView?.text = if (showThinking) "" else getString(R.string.ask_ai_connecting)
-
-        val ask = question.take(500)
-        // 历史 + 本轮提问一起发：长按选词提问、切换思考开关重发都吃同一份记忆
-        val turns = AiMemory.snapshot() + AiTurn(
-            "user", ask, image?.let { listOf(it) } ?: emptyList()
-        )
-        askJob = scope.launch {
-            var lastUiAt = 0L
-            var lastThink = ""
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    AiClient.streamChat(
-                        provider,
-                        ASK_SYSTEM,
-                        turns,
-                        maxTokens = 500,
-                        temperature = 0.6,
-                        thinking = showThinking,
-                        imageModel = imageModel
-                    ) { think, content ->
-                        // 思考全文每帧都留底，UI 才节流（150ms 一次，避免抖动）
-                        lastThink = think
-                        val now = android.os.SystemClock.uptimeMillis()
-                        if (now - lastUiAt >= 150) {
-                            lastUiAt = now
-                            handler.post { renderAskStream(think, content) }
-                        }
-                    }
+        override fun content() = binding?.panelContent
+        override fun close() = closePanel()
+        override fun button(label: String, onClick: () -> Unit) = toolButton(label, onClick)
+        override fun miniButton(label: String, onClick: () -> Unit) =
+            hwButton(label, onClick = onClick).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(72), dp(32)).apply {
+                    marginStart = dp(6)
                 }
             }
-            val answer = result.getOrNull()
-            if (answer.isNullOrBlank()) {
-                // 失败原因直接摆出来，别都报一句「语音失败」让人无从下手
-                val msg = result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
-                    ?: getString(R.string.voice_failed)
-                renderAskStreamFinal(lastThink, msg)
-                addAskActionRow(question, null)
-                return@launch
-            }
-            renderAskStreamFinal(lastThink, answer)
-            addAskActionRow(question, answer)
-            clearAskImage(silent = true)
-            // 成功了才记账；失败重发不往历史里塞重复提问，开关重发同理
-            if (!resend) {
-                AiMemory.add("user", ask)
-                AiMemory.add("assistant", answer)
-            }
+        override fun attachedImage() = askImage.url
+        override fun clearImage(silent: Boolean) = clearAskImage(silent)
+        override fun startImagePick() = startAskImagePick(false)
+        override fun insertAnswer(question: String, answer: String) {
+            closePanel()
+            handler.postDelayed({
+                if (!replaceIfIntact(question, answer)) {
+                    currentInputConnection?.commitText(answer, 1)
+                }
+            }, 350)
         }
+        override fun post(block: () -> Unit) {
+            handler.post(block)
+        }
+        override fun postScroll(block: () -> Unit) {
+            binding?.panelScroll?.post(block) ?: handler.post(block)
+        }
+        override fun scrollTo(y: Int) {
+            binding?.panelScroll?.scrollTo(0, y)
+        }
+        override fun contentHeight() = binding?.panelContent?.height ?: 0
+        override fun scrollHeight() = binding?.panelScroll?.height ?: 0
     }
 
-    /** 流式中间态：思考过程只留最后一段（推理动辄上千字），正文全量 */
-    private fun renderAskStream(think: String, content: String) {
-        if (think.isNotBlank()) {
-            askThinkView?.visibility = View.VISIBLE
-            val tail = if (think.length > 700) "…" + think.takeLast(700) else think
-            askThinkView?.text = getString(R.string.ask_ai_thinking_label) + "\n" + tail
-        }
-        if (content.isNotBlank()) {
-            askBodyView?.text = content
-            followAskStream(true)
-        } else if (think.isNotBlank()) {
-            // 还在思考：贴住思考区尾部，让滚动的推理文字始终在视野里
-            followAskStream(false)
-        }
-    }
-
-    /** 收尾：正文定格；思考区折叠成一行，点击可展开全文 */
-    private fun renderAskStreamFinal(think: String, answer: String) {
-        askThinkExpanded = false
-        if (think.isNotBlank()) {
-            askThinkView?.apply {
-                tag = think.trim()
-                visibility = View.VISIBLE
-                text = getString(R.string.ask_ai_thinking_done) + " · " + getString(R.string.ask_ai_thinking_expand)
-            }
-        } else {
-            // 视觉模型（带图提问）往往不吐思考文本：发送时的「正在思考…」占位没人清，
-            // 答完了还挂在屏幕上。没有思考内容就该把整块收掉。
-            askThinkView?.apply {
-                tag = null
-                text = ""
-                visibility = View.GONE
-            }
-        }
-        askBodyView?.text = answer
-        followAskStream(true)
-    }
-
-    /** 思考区的展开 / 收起 */
-    private fun toggleAskThink() {
-        val v = askThinkView ?: return
-        val full = v.tag as? String
-        if (full.isNullOrBlank()) return
-        askThinkExpanded = !askThinkExpanded
-        v.text = getString(R.string.ask_ai_thinking_done) +
-            if (askThinkExpanded) {
-                " · " + getString(R.string.ask_ai_thinking_collapse) + "\n" + full
-            } else {
-                " · " + getString(R.string.ask_ai_thinking_expand)
-            }
-        followAskStream(askThinkExpanded)
-    }
-
-    /**
-     * 流式内容一直变长，不跟就会停在顶部看半截。
-     * [stickToBottom] = true 贴整页底部（正文阶段），false 贴思考区尾部（思考阶段）。
-     */
-    private fun followAskStream(stickToBottom: Boolean) {
-        val b = binding ?: return
-        b.panelScroll.post {
-            val target = if (stickToBottom) {
-                b.panelContent.height
-            } else {
-                val think = askThinkView ?: return@post
-                think.top + think.height - b.panelScroll.height + dp(56)
-            }
-            b.panelScroll.scrollTo(0, target.coerceAtLeast(0))
-        }
-    }
-
-    private fun addAskActionRow(question: String, answer: String?) {
-        val b = binding ?: return
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, 0)
-        }
-        if (answer != null) {
-            row.addView(toolButton(getString(R.string.ask_ai_insert)) {
-                closePanel()
-                handler.postDelayed({
-                    if (!replaceIfIntact(question, answer)) {
-                        currentInputConnection?.commitText(answer, 1)
-                    }
-                }, 350)
-            })
-        }
-        row.addView(toolButton(getString(R.string.dialog_close)) { closePanel() })
-        b.panelContent.addView(row)
-        askActionRow = row
-    }
+    // endregion
 
     /**
      * 若输入框末尾仍是 [original]，把它整段换成 [replacement]。
      * 用户已经动过那段文字就放弃，返回 false 交给调用方决定怎么处理。
+     * 判定与写入都在 [TextOps.replaceIfIntact]。
      */
-    private fun replaceIfIntact(original: String, replacement: String): Boolean {
-        if (original.isEmpty()) return false
-        val ic = currentInputConnection ?: return false
-        val et = runCatching {
-            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-        }.getOrNull() ?: return false
-        val cursor = et.selectionEnd
-        val full = et.text?.toString().orEmpty()
-        if (cursor < original.length || full.length < cursor) return false
-        if (full.substring(cursor - original.length, cursor) != original) return false
-        return runCatching {
-            ic.beginBatchEdit()
-            ic.deleteSurroundingText(original.length, 0)
-            ic.commitText(replacement, 1)
-            ic.endBatchEdit()
-            true
-        }.getOrDefault(false)
-    }
+    private fun replaceIfIntact(original: String, replacement: String): Boolean =
+        ops.replaceIfIntact(original, replacement)
+
+    // region 面板抽屉
 
     /**
      * 键盘内面板版的「对话框」：标题 + 说明文字 + 一行操作按钮。
-     *
-     * IME 里弹系统 Dialog 会连撞两堵墙——Material 的主题校验、对话框的 window token，
-     * 见 [materialDialog] 的历史注释。用键盘自己的面板承载提示和操作最稳，
-     * 视觉上也和键盘一致。
+     * 实现在 [ImePanel.dialog]。
      */
     private fun showPanelDialog(
         title: String,
         message: String?,
         actions: List<Pair<String, () -> Unit>>
-    ) {
-        val b = binding ?: return
-        openPanel(b, title)
-        if (!message.isNullOrBlank()) {
-            b.panelContent.addView(
-                panelText(message, pal.onSurface, 12.5f)
-                    .apply { setPadding(0, dp(6), 0, dp(10)) }
-            )
+    ) = panel.dialog(title, message, actions)
+
+    private val panel: ImePanel by lazy { ImePanel(panelHost) }
+
+    private val panelHost: ImePanel.Host = object : ImePanel.Host {
+        override fun context() = this@AiImeService
+        override fun binding() = this@AiImeService.binding
+        override fun dp(v: Int) = this@AiImeService.dp(v)
+        override fun beforeOpen() {
+            if (askMode) closeAskPanel()
         }
-        if (actions.isEmpty()) return
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        actions.forEach { (label, action) ->
-            row.addView(toolButton(label) { action() })
-        }
-        b.panelContent.addView(row)
+
+        override fun accent() = pal.accent
+        override fun onSurface() = pal.onSurface
+        override fun button(label: String, onClick: () -> Unit) =
+            toolButton(label, onClick)
     }
 
-    /**
-     * 输入法里所有交互都走 [showPanelDialog] 面板，不再弹系统 Dialog。
-     *
-     * 历史教训（两连崩）：
-     * 1) MaterialAlertDialogBuilder(this) —— IME 不是 AppCompatActivity，主题不是
-     *    AppCompat 后代，构造时直接 IllegalArgument 崩溃。
-     * 2) MaterialAlertDialogBuilder(ContextThemeWrapper(this, 应用主题)) —— 主题过了，
-     *    但包装后的 context 没有 window token，show() 时 BadTokenException 崩溃。
-     *
-     * 保留这个入口只给「确实需要系统级弹窗」的极少数场景；
-     * 正常交互请用面板，视觉统一且不会踩 token 坑。
-     */
-    @Suppress("unused")
-    private fun materialDialog(): android.app.AlertDialog.Builder =
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+    // endregion
 
-    /**
-     * 候选网格：把整块键盘区域铺满候选，一屏看全这一页（最多 30 个）。
-     * 顶行那一条横向滚动的空间太小，字多一点就得滑半天。
-     */
-    /** 候选网格入口（候选栏右侧的 ⌄） */
-    private fun showCandidateGrid() = buildCandidateGrid()
+    /** 候选网格入口（候选栏右侧的 ⌄），视图与翻页在 [CandidateGrid] */
+    private fun showCandidateGrid() = grid.show()
 
-    /**
-     * 翻页并重建网格。
-     *
-     * 先把加载动画铺上、让这一帧渲染出去，再调 JNI 翻页：
-     * 直接在点击回调里调 JNI 的话，词库大时会卡住当前帧，
-     * 用户看到的是按钮按下去没反应。
-     */
-    private fun turnPage(prev: Boolean) {
-        val b = binding ?: return
-        b.panelContent.removeAllViews()
-        b.panelContent.addView(loadingRow())
-        handler.postDelayed({
-            if (prev) RimeEngine.pagePrev() else RimeEngine.pageNext()
-            buildCandidateGrid()
-        }, 60)
-    }
+    private val grid: CandidateGrid by lazy { CandidateGrid(gridHost, handler) }
 
-    /** 候选网格里的加载动画 */
-    private fun loadingRow(): LinearLayout {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(28), 0, 0)
-        }
-        row.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
-            isIndeterminate = true
-            indeterminateTintList = android.content.res.ColorStateList.valueOf(
-                ContextCompat.getColor(this@AiImeService, R.color.accent)
-            )
-            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
-                .apply { marginEnd = dp(8) }
-        })
-        row.addView(panelText(getString(R.string.cand_loading), pal.muted, 12f))
-        return row
-    }
-
-    private fun buildCandidateGrid() {
-        val b = binding ?: return
-        val comp = RimeEngine.composition() ?: return
-        // 网格和顶行用同一套顺序，避免同一编码下两处第一不一样
-        val pickCode = RimeEngine.rawInput()
-        val list = orderCandidates(comp.candidates, pickCode)
-        if (list.isEmpty()) return
-
-        openPanel(b, "${comp.preedit} · 第 ${comp.pageNumber + 1} 页 · ${list.size} 个")
-        val cols = 6
-        list.chunked(cols).forEachIndexed { rowIdx, items ->
-            val rowView = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            items.forEachIndexed { col, cand ->
-                // cand.pageIndex 是页内原始下标，空槽已被过滤，网格自然左对齐
-                rowView.addView(gridCell(cand.text, cand.pageIndex, pickCode))
-            }
-            // 末行补空位，保持每列等宽对齐
-            while (rowView.childCount < cols) {
-                rowView.addView(
-                    android.widget.Space(this),
-                    LinearLayout.LayoutParams(0, 1, 1f)
-                )
-            }
-            b.panelContent.addView(rowView)
+    private val gridHost: CandidateGrid.Host = object : CandidateGrid.Host {
+        override fun context() = this@AiImeService
+        override fun binding() = this@AiImeService.binding
+        override fun dp(v: Int) = this@AiImeService.dp(v)
+        override fun string(id: Int) = getString(id)
+        override fun color(id: Int) = ContextCompat.getColor(this@AiImeService, id)
+        override fun muted() = pal.muted
+        override fun onSurface() = pal.onSurface
+        override fun openPanel(title: String) {
+            this@AiImeService.binding?.let { openPanel(it, title) }
         }
 
-        // 翻页：上一页 / 下一页都按实际页情况给，翻完重新铺一遍网格
-        if (comp.pageNumber > 0 || !comp.isLastPage) {
-            val nav = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                setPadding(0, dp(8), 0, 0)
-            }
-            if (comp.pageNumber > 0) {
-                nav.addView(toolButton(getString(R.string.cand_prev_page)) { turnPage(prev = true) })
-            }
-            if (!comp.isLastPage) {
-                nav.addView(toolButton(getString(R.string.cand_next_page)) { turnPage(prev = false) })
-            }
-            b.panelContent.addView(nav)
-        }
-    }
+        override fun closePanel() = this@AiImeService.closePanel()
+        override fun text(text: String, color: Int, sizeSp: Float) =
+            panelText(text, color, sizeSp)
 
-    /** 网格里的一个候选格 */
-    private fun gridCell(text: String, index: Int, code: String = ""): TextView = TextView(this).apply {
-        this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        CjkFont.get(this@AiImeService)?.let { typeface = it }
-        setTextColor(ContextCompat.getColor(this@AiImeService, R.color.on_surface))
-        gravity = Gravity.CENTER
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-        setBackgroundResource(R.drawable.bg_key)
-        setPadding(dp(2), dp(9), dp(2), dp(9))
-        isClickable = true
-        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
-        setOnClickListener {
-            tapFeedback(it)
-            // 面板显示期间输入法失焦，先关再上屏
-            closePanel()
-            handler.postDelayed({
-                rememberPick(code, text)
-                RimeEngine.selectOnPage(index)
-                RimeEngine.takeCommit()?.let { t -> commit(t) }
-                refreshCandidates()
-            }, 300)
-        }
-    }
+        override fun button(label: String, onClick: () -> Unit) = toolButton(label, onClick)
+        override fun tapFeedback(v: View) = this@AiImeService.tapFeedback(v)
+        override fun order(list: List<RimeEngine.Candidate>, code: String) =
+            orderCandidates(list, code)
 
+        override fun commit(text: String) = this@AiImeService.commit(text)
+        override fun refreshCandidates() = this@AiImeService.refreshCandidates()
+        override fun rememberPick(code: String, word: String) =
+            this@AiImeService.rememberPick(code, word)
+    }
     private fun toolButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         gravity = Gravity.CENTER
@@ -5185,65 +2322,25 @@ class AiImeService : InputMethodService() {
         }
     }
 
-    private fun selectAllText() {
-        val ic = currentInputConnection ?: return
-        // 先试 App 自带的全选，不支持就自己设选区
-        val handled = runCatching {
-            ic.performContextMenuAction(android.R.id.selectAll)
-        }.getOrDefault(false)
-        if (handled) return
-        runCatching {
-            val et = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return
-            val len = et.text?.length ?: 0
-            if (len > 0) ic.setSelection(0, len)
-        }.onFailure { Diag.e("selectAll failed", it) }
+    // region 文本操作
+
+    private val ops by lazy { TextOps(opsHost) }
+
+    private val opsHost: TextOps.Host = object : TextOps.Host {
+        override fun connection() = currentInputConnection
+        override fun context() = this@AiImeService
+        override fun string(id: Int) = getString(id)
+        override fun toast(text: String) = this@AiImeService.toast(text)
     }
 
-    private fun copySelection() {
-        val ic = currentInputConnection ?: return
-        // 优先交给 App 自己复制：选区是 App 侧维护的，
-        // 输入法 getSelectedText 在不少实现里拿不到（返回 null）
-        val handled = runCatching {
-            ic.performContextMenuAction(android.R.id.copy)
-        }.getOrDefault(false)
-        if (handled) {
-            toast(getString(R.string.tools_copied))
-            return
-        }
-        // 兜底：自己读选区写剪贴板
-        val sel = runCatching { ic.getSelectedText(0)?.toString() }.getOrNull()
-            ?: runCatching {
-                val et = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-                    ?: return@runCatching null
-                val st = et.selectionStart
-                val en = et.selectionEnd
-                val text = et.text?.toString()
-                if (text != null && st in 0 until en && en <= text.length) {
-                    text.substring(st, en)
-                } else null
-            }.getOrNull()
-        if (sel.isNullOrEmpty()) {
-            toast(getString(R.string.tools_no_selection))
-            return
-        }
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("aiime", sel))
-        toast(getString(R.string.tools_copied))
-    }
+    private fun selectAllText() = ops.selectAll()
 
-    private fun pasteFromClipboard() {
-        val ic = currentInputConnection ?: return
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = cm.primaryClip
-        val text = if (clip == null || clip.itemCount == 0) null else {
-            clip.getItemAt(0).coerceToText(this)?.toString()
-        }
-        if (text.isNullOrEmpty()) {
-            toast(getString(R.string.tools_empty_clip))
-            return
-        }
-        ic.commitText(text, 1)
-    }
+    private fun copySelection() = ops.copy()
+
+    private fun pasteFromClipboard() = ops.paste()
+
+    // endregion
+
 
     private fun showSchemaPanel() {
         val b = binding ?: return
@@ -5350,40 +2447,27 @@ class AiImeService : InputMethodService() {
 
     private fun onContextChanged(ctx: ScreenContext?) {
         updateContextBar()
-        if (!isVisible || ctx == null || generating) return
+        if (secureInput) return
+        if (!isVisible || ctx == null || cards.generating) return
         if (!Prefs.autoSuggest) return
         // 首次授权询问还开着：先让用户把话看完，别被自动生成抢了层
-        if (accPromptPending) return
-        if (ctx.signature == lastSuggestedSignature) return
+        if (access.promptPending) return
+        if (ctx.signature == cards.lastSignature) return
         handler.postDelayed({
             val latest = ScreenContextStore.current
             if (latest != null && latest.signature == ctx.signature) generate(manual = false)
         }, 450)
     }
 
-    private fun accessibilityOn(): Boolean = ScreenReaderService.isConnected()
 
-    /** 状态栏一行短提示：读什么 + 读完做什么，读不到时直说缺无障碍 */
-    private fun contextBarHint(): String = getString(
-        if (accessibilityOn()) R.string.kb_need_context else R.string.kb_need_accessibility
-    )
+    private fun accessibilityOn(): Boolean = access.connected()
 
-    /** 候选区占位：给完整解释 */
-    private fun contextPlaceholderHint(): String {
-        // 应用屏蔽了读屏（微信 8.0.52+）：占位也不能再写「切到聊天页即可生效」这种空话
-        val blocked = ScreenContextStore.lastEmptyLabel
-        if (blocked != null && accessibilityOn()) return getString(R.string.kb_context_blocked, blocked)
-        return getString(
-            if (accessibilityOn()) R.string.kb_need_context_body else R.string.kb_need_accessibility_body
-        )
-    }
+    private fun updateContextBar() = rail.updateContext()
 
-    /**
-     * 占位提示右侧要不要给「去开启」入口：
-     * 只有无障碍没开时才给 —— 已经开了只是暂时没读到内容，点了也没地方可去。
-     */
-    private fun contextHintAction(): (() -> Unit)? =
-        if (accessibilityOn()) null else ({ openAccessibilitySettings() })
+    private fun updateAccountBar() = rail.updateAccount()
+
+    private fun refreshAccountQuietly() = rail.refreshAccount()
+
 
     /** 没开无障碍时，点状态栏先去开权限；开了才展开已读内容 */
     private fun openContextOrAccessibility() {
@@ -5404,218 +2488,53 @@ class AiImeService : InputMethodService() {
         showContextPanel()
     }
 
-    private fun updateContextBar() {
-        val b = binding ?: return
-        // 没开读屏权限时，顶行直接说明「点这里开启」，比干等上下文有用
-        if (!ScreenReaderService.isEnabled(this)) {
-            b.ctxText.text = getString(R.string.ctx_need_access)
-            b.ctxDot.setBackgroundResource(R.drawable.bg_dot_off)
-            return
-        }
-        // 用户自己关了「允许读取屏幕内容」：前台是什么都读不到，先说清是这个原因
-        if (!Prefs.captureEnabled) {
-            b.ctxText.text = getString(R.string.ctx_capture_off)
-            b.ctxDot.setBackgroundResource(R.drawable.bg_dot_off)
-            return
-        }
-        val ctx = ScreenContextStore.current
-        if (ctx == null) {
-            // 系统没给截图能力：更新后无障碍服务没重新绑定，得让用户关一次再开
-            if (ScreenContextStore.screenshotBlocked) {
-                b.ctxText.text = getString(R.string.ctx_recap)
-                b.ctxDot.setBackgroundResource(R.drawable.bg_dot_off)
-                return
-            }
-            // 扫过了但一个字都没拿到：目标应用把节点树藏了（微信 8.0.52 起）。
-            // 这时还显示「读聊天内容后自动生成回复」就是假承诺，直说读不到。
-            val blocked = ScreenContextStore.lastEmptyLabel
-            b.ctxText.text =
-                if (blocked != null) getString(R.string.ctx_blocked, blocked) else contextBarHint()
-            b.ctxDot.setBackgroundResource(
-                if (blocked != null) R.drawable.bg_dot_off else R.drawable.bg_dot
-            )
-            return
-        }
-        b.ctxDot.setBackgroundResource(R.drawable.bg_dot)
-        // 整条交给 TextView：最多三行，放不下的由 ellipsize 显示省略号（不在这里硬截字）
-        b.ctxText.text = if (ctx.lines.isEmpty()) ctx.appLabel else "${ctx.appLabel} · ${ctx.lastLine}"
-    }
 
-    /** 状态栏第二行的一帧：前缀（淡化） + 正文 + 是否已配置好 */
-    private data class ModelFrame(val prefix: String, val body: String, val ready: Boolean)
+    private fun promptScreenAccess(onProceed: (() -> Unit)? = null) = access.prompt(onProceed)
 
-    /**
-     * 三个功能各跑各的模型，一行塞不下，所以轮播：
-     * AI 用 [Provider.model]，语音转文字用 [Provider.asrModelName]，
-     * 手写优先百度 OCR（配了 AK/SK 才算），否则复用智谱视觉模型。
-     */
-    private fun modelFrames(): List<ModelFrame> {
-        val provider = Prefs.activeProvider()
-        val usable = provider != null && provider.ready
-        val unset = getString(R.string.kb_model_unset)
-        // 账号名只是简称（「试用 AI」「智谱」），完整模型 ID 才是用户真正要看的：
-        // 同一个服务商能配多个模型，光看简称分不出当前跑的是哪一档。
-        val name = provider?.name.orEmpty()
-        val balance = provider?.let { AccountCache.get(it.id)?.balanceText }
-        val tail = if (!balance.isNullOrBlank()) " · $balance" else ""
+    private fun maybePromptAccessFirstRun(): Boolean = access.promptFirstRun()
 
-        val ai = ModelFrame(
-            getString(R.string.kb_model_prefix),
-            if (usable) "$name · ${provider!!.model}$tail" else unset,
-            usable
-        )
-        val asrReady = usable && provider!!.asrModelName.isNotBlank()
-        val voice = ModelFrame(
-            getString(R.string.kb_model_voice_prefix),
-            if (asrReady) "$name · ${provider!!.asrModelName}$tail" else unset,
-            asrReady
-        )
-        val baidu = Prefs.handwritingAk.isNotBlank() && Prefs.handwritingSk.isNotBlank()
-        val hwProvider = handwritingProvider()
-        val hw = ModelFrame(
-            getString(R.string.kb_model_hw_prefix),
-            when {
-                baidu -> getString(R.string.kb_hw_model_baidu)
-                hwProvider != null -> "$name · ${ZhipuVisionOcr.MODEL}$tail"
-                else -> unset
-            },
-            baidu || hwProvider != null
-        )
-        return listOf(ai, voice, hw)
-    }
+    private fun notifyAccessEnabled() = access.notifyIfJustEnabled()
 
-    private fun updateAccountBar() {
-        val b = binding ?: return
-        val frames = modelFrames()
-        val f = frames[modelFrame % frames.size]
-        // 前缀只淡化颜色，字号与模型名一致
-        b.accText.text = android.text.SpannableStringBuilder().apply {
-            append(f.prefix)
-            val end = length
-            append(f.body)
-            setSpan(
-                android.text.style.ForegroundColorSpan(pal.muted), 0, end,
-                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
-        }
-        // 没配好的一帧加粗：轮播时一眼能分清「哪个功能还没通」
-        b.accText.typeface = if (f.ready) {
-            android.graphics.Typeface.DEFAULT
-        } else {
-            android.graphics.Typeface.DEFAULT_BOLD
-        }
-        // 提示可点：三帧轮播容易被当成静态文字，不点开就不知道这里能进账号面板
-        b.accText.contentDescription = f.prefix + f.body
-    }
+    private fun openAccessibilitySettings() = access.openSettingsPage()
 
-    private fun refreshAccountQuietly() {
-        val provider = Prefs.activeProvider() ?: return
-        if (!provider.ready) return
-        if (AccountCache.get(provider.id) != null) {
-            updateAccountBar()
-            return
-        }
-        scope.launch {
-            val info = withContext(Dispatchers.IO) {
-                runCatching { AiClient.fetchAccount(provider) }.getOrNull()
-            } ?: return@launch
-            AccountCache.put(provider.id, info)
-            updateAccountBar()
-        }
-    }
+    private val access: AccessGate by lazy { AccessGate(accessHost) }
 
-    /**
-     * 引导用户开启「屏幕读取」无障碍权限。
-     *
-     * AI 建议要靠读屏拿聊天内容；没这个权限时模型只能看见输入框里那几个字，
-     * 生成结果基本没用。所以用户主动点「重新生成」时必须有明确提示，
-     * 而不是默默生成一个垃圾结果。
-     *
-     * @param onProceed 非空时额外给一个「仍然生成」选项（基于已有草稿硬生成）
-     */
-    private fun promptScreenAccess(onProceed: (() -> Unit)? = null) {
-        val actions = mutableListOf<Pair<String, () -> Unit>>()
-        actions += getString(R.string.acc_guide_go) to {
-            closePanel()
-            handler.postDelayed({ openAccessibilitySettings() }, 200)
+    private val accessHost: AccessGate.Host = object : AccessGate.Host {
+        override fun context() = this@AiImeService
+        override fun string(id: Int, vararg args: Any): String = getString(id, *args)
+        override fun visible() = isVisible
+        override fun hasBinding() = binding != null
+        override fun post(delayMs: Long, block: () -> Unit) {
+            handler.postDelayed({ block() }, delayMs)
         }
-        if (onProceed != null) {
-            actions += getString(R.string.acc_still_generate) to {
-                closePanel()
-                onProceed()
+        override fun dialog(
+            title: String,
+            message: String?,
+            actions: List<Pair<String, () -> Unit>>
+        ) = showPanelDialog(title, message, actions)
+        override fun closePanel() = this@AiImeService.closePanel()
+        override fun toast(text: String) = this@AiImeService.toast(text)
+        // 不能转调 openAccessibilitySettings()：那条薄包装正是转给本对象的，会绕成死循环
+        override fun openSettingsPage() {
+            if (!ScreenReaderService.openSettings(this@AiImeService)) {
+                toast(getString(R.string.acc_guide_title))
             }
         }
-        actions += getString(R.string.dialog_cancel) to { closePanel() }
-        showPanelDialog(
-            getString(R.string.acc_guide_title),
-            getString(R.string.acc_guide_body),
-            actions
-        )
     }
 
-    /**
-     * 首次弹键盘时主动问一次「允许轻语输入法获取无障碍权限？」。
-     *
-     * 系统不允许应用自己打开这个开关（WRITE_SECURE_SETTINGS 是系统签名权限），
-     * 所以「同意」做成一步到位：直接跳到轻语这一条的详情页，用户打开开关、
-     * 按返回就回到键盘 —— 不用自己在一层层设置里找。
-     * 点了「暂不」同样记下，不再反复打扰；键盘里原有的
-     * 「无障碍权限未获取，点此开启」提示保持不变。
-     *
-     * @return true 表示这次弹了询问面板，调用方应跳过自动生成
-     */
-    private fun maybePromptAccessFirstRun(): Boolean {
-        if (Prefs.accPromptAnswered) return false
-        if (ScreenReaderService.isEnabled(this)) {
-            Prefs.accPromptAnswered = true
-            return false
-        }
-        if (binding == null) return false
-        accPromptPending = true
-        handler.postDelayed({
-            if (!isVisible || binding == null) {
-                accPromptPending = false
-                return@postDelayed
-            }
-            Prefs.accPromptAnswered = true
-            Diag.d("acc prompt show")
-            showPanelDialog(
-                getString(R.string.acc_first_title),
-                getString(R.string.acc_first_body),
-                listOf(
-                    // 与首页那个同文案的系统对话框保持同一顺序：左「暂不」右「允许」
-                    getString(R.string.acc_first_later) to {
-                        accPromptPending = false
-                        closePanel()
-                    },
-                    getString(R.string.acc_first_allow) to {
-                        accPromptPending = false
-                        closePanel()
-                        // 立刻跳，不要延迟：拉设置页会让键盘收起，
-                        // onFinishInputView 里的 removeCallbacksAndMessages 会把延迟任务清掉
-                        openAccessibilitySettings()
-                    }
-                )
-            )
-        }, 260)
-        return true
-    }
+    private val rail: StatusRail by lazy { StatusRail(railHost) }
 
-    /** 上一次看到的授权状态；null 表示还没观测过，避免首次弹键盘就误报「已开启」。 */
-    private var lastAccEnabled: Boolean? = null
-
-    /** 首次授权询问还挂在屏幕上：这段时间不自动生成，面板会被候选盖掉。 */
-    private var accPromptPending = false
-
-    /** 从设置页返回后发现权限已打开，给一句确认，省得用户怀疑有没有生效。 */
-    private fun notifyAccessEnabled() {
-        val now = ScreenReaderService.isEnabled(this)
-        if (lastAccEnabled == false && now) toast(getString(R.string.acc_enabled_toast))
-        lastAccEnabled = now
-    }
-
-    private fun openAccessibilitySettings() {
-        if (!ScreenReaderService.openSettings(this)) toast(getString(R.string.acc_guide_title))
+    private val railHost: StatusRail.Host = object : StatusRail.Host {
+        override fun binding() = this@AiImeService.binding
+        override fun context() = this@AiImeService
+        override fun string(id: Int, vararg args: Any): String = getString(id, *args)
+        override fun muted() = pal.muted
+        override fun connected() = access.connected()
+        // secureInput 在 companion 里，不能走 this@AiImeService
+        override fun secureInput() = AiImeService.secureInput
+        override fun openAccessibility() = openAccessibilitySettings()
+        override fun scope() = this@AiImeService.scope
+        override fun handwritingProvider() = handwritingVisionProvider()
     }
 
     private fun showContextPanel() {
@@ -5694,8 +2613,7 @@ class AiImeService : InputMethodService() {
                 isClickable = true
                 setOnClickListener {
                     Prefs.setActiveId(provider.id)
-                    suggestions = emptyList()
-                    lastSuggestedSignature = null
+                    cards.reset()
                     closePanel()
                     updateAccountBar()
                     refreshAccountQuietly()
@@ -5707,7 +2625,7 @@ class AiImeService : InputMethodService() {
                             toast(getString(R.string.account_pending_toast, provider.name))
                         }
                         ScreenContextStore.current == null -> {
-                            showPlaceholder(contextPlaceholderHint(), contextHintAction())
+                            showPlaceholder(rail.placeholderHint(), rail.hintAction())
                         }
                         else -> generate(manual = true)
                     }
@@ -5752,116 +2670,35 @@ class AiImeService : InputMethodService() {
     }
 
     /**
-     * 打开内嵌面板。
+     * 打开内嵌面板（开关、高度模式、淡出都在 [ImePanel]）。
      *
-     * [fitContent] = true 时面板高度贴着内容收，同时把键盘区藏掉——
-     * 输入法窗口高度本来就是由内容撑的，工具面板这种固定短内容如果不收，
-     * 就会在竖屏长屏上留出一大片空白（机型越高空白越大，之前按 iQOO Z1 调过一版，
-     * 换到 1440x3200 的机器又不对了）。让高度跟着内容走，任何机型都不会有空洞。
+     * 保留 [b] 参数只为兼容调用点：面板始终作用于当前 binding。
      */
-    private fun openPanel(b: ViewKeyboardBinding, title: String, fitContent: Boolean = false) {
-        // 从「问 AI 输入框」切到别的工具面板时，先把输入框收掉，别两层叠着
-        if (askMode) closeAskPanel()
-        b.panelTitle.text = title
-        b.panelContent.removeAllViews()
-        b.panelContent.minimumHeight = 0
-        panelFitsContent = fitContent
+    private fun openPanel(b: ViewKeyboardBinding, title: String, fitContent: Boolean = false) =
+        panel.open(title, fitContent)
 
-        (b.panel.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.height = if (fitContent) ViewGroup.LayoutParams.WRAP_CONTENT
-            else ViewGroup.LayoutParams.MATCH_PARENT
-            b.panel.layoutParams = lp
-        }
-        b.kbColumn.visibility = if (fitContent) View.GONE else View.VISIBLE
-        (b.panelScroll.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            if (fitContent) {
-                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
-                lp.weight = 0f
-            } else {
-                lp.height = 0
-                lp.weight = 1f
-            }
-            b.panelScroll.layoutParams = lp
-        }
-        b.panelScroll.isFillViewport = !fitContent
-        b.panel.visibility = View.VISIBLE
-        markOverlay(true)
-    }
+    private fun closePanel() = panel.close()
 
-    private fun closePanel() {
-        val b = binding ?: return
-        b.panel.visibility = View.GONE
-        // 还原成「吃满键盘区」的常态，否则再打开别的面板会继续贴着内容收
-        b.kbColumn.visibility = View.VISIBLE
-        panelFitsContent = false
-        b.panelContent.minimumHeight = 0
-        (b.panel.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
-            b.panel.layoutParams = lp
-        }
-        (b.panelScroll.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            lp.height = 0
-            lp.weight = 1f
-            b.panelScroll.layoutParams = lp
-        }
-        b.panelScroll.isFillViewport = false
-        markOverlay(false)
-    }
-
-    private fun panelText(text: String, color: Int, size: Float): TextView = TextView(this).apply {
-        this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        setTextColor(color)
-        setLineSpacing(dp(2).toFloat(), 1f)
-    }
+    private fun panelText(text: String, color: Int, size: Float): TextView =
+        panel.text(text, color, size)
 
     // region 版本更新
+    // region 版本更新
 
-    /**
-     * 键盘里实时检查更新：有新版就在顶部出一行「有新版本 vX 可用 · 去更新」。
-     * 不做时间节流，每次弹键盘都查；只防并发重复请求。
-     */
-    private fun maybeCheckUpdate(b: ViewKeyboardBinding) {
-        Updater.cachedLatest?.let {
-            renderUpdateBar(b, it)
-            return
-        }
-        if (updateChecking) return
-        if (Updater.manifestUrl().isEmpty()) return
-        Prefs.updateLastCheck = System.currentTimeMillis()
-        updateChecking = true
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { Updater.checkForUpdate() }
-                    .onFailure { Diag.d("update(svc) failed: ${it.message}") }
-            }
-            updateChecking = false
-            val info = result.getOrNull() ?: return@launch
-            Updater.cachedLatest = info
-            binding?.let { renderUpdateBar(it, info) }
-        }
+    private val update by lazy {
+        UpdateBar(
+            binding = { binding },
+            scope = scope,
+            string = { id, args -> getString(id, *args) },
+            accent = { pal.accent },
+            startActivity = { runCatching { startActivity(it) } },
+            hideSelf = { requestHideSelf(0) }
+        )
     }
 
-    private fun renderUpdateBar(b: ViewKeyboardBinding, info: Updater.Info) {
-        // 点过「暂不更新」的版本不在键盘里反复提
-        if (info.displayName == Prefs.updateSkippedVersion) {
-            if (b.updateBar.visibility != View.GONE) b.updateBar.visibility = View.GONE
-            return
-        }
-        b.updateText.text = getString(R.string.kb_update_text, info.displayName)
-        b.updateText.setTextColor(pal.accent)
-        b.btnUpdateGo.setTextColor(pal.accent)
-        if (b.updateBar.visibility != View.VISIBLE) b.updateBar.visibility = View.VISIBLE
-    }
+    private fun maybeCheckUpdate(b: ViewKeyboardBinding) = update.maybeCheck()
 
-    /** 输入法服务弹不了系统安装器，跳主界面走「弹窗 → 下载 → 安装」整条流程。 */
-    private fun openUpdatePage() {
-        val intent = Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra(EXTRA_OPEN_UPDATE, true)
-        runCatching { startActivity(intent) }
-        requestHideSelf(0)
-    }
+    private fun openUpdatePage() = update.openPage(this)
 
     // endregion
 

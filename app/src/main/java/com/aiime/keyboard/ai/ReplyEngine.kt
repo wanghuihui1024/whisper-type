@@ -12,6 +12,14 @@ object ReplyEngine {
     private const val SYSTEM = "你是一个中文聊天回复助手。你根据屏幕上的聊天记录，替用户写出可以直接发送的回复。" +
         "只输出 JSON 字符串数组，不要任何解释、编号或 Markdown。"
 
+    /** 屏幕上下文裁剪预算（长聊天保护）：
+     *  行数上限 + 单行上限 + 总字符上限，从最旧开始丢，避免长聊天把 prompt 撑爆、
+     *  也让模型把注意力集中在最近的对话上。
+     */
+    private const val MAX_CONTEXT_LINES = 14
+    private const val MAX_CONTEXT_CHARS = 2200
+    private const val MAX_LINE_CHARS = 400
+
     suspend fun suggest(
         provider: Provider,
         context: ScreenContext?,
@@ -25,9 +33,11 @@ object ReplyEngine {
         val prompt = buildString {
             appendLine("当前应用：${context?.appLabel ?: "系统输入框"}")
             val lines = context?.lines.orEmpty()
+            val (keptLines, trimmed) = trimContext(lines)
             if (lines.isNotEmpty()) {
                 appendLine("屏幕上的文字（按从上到下的顺序，最后一条通常是最新消息）：")
-                lines.forEach { appendLine(it) }
+                if (trimmed) appendLine("（聊天记录过长，只保留了最近的 ${keptLines.size} 条）")
+                keptLines.forEach { appendLine(it) }
                 appendLine()
             }
             if (draft.isNotBlank()) {
@@ -94,6 +104,38 @@ object ReplyEngine {
                 temperature = 0.2
             ).trim().trim('"', '“', '”')
         }
+
+    /**
+     * 裁剪屏幕上下文：只保留最近一段，防止长聊天把 prompt 撑爆。
+     * 规则：
+     * 1. 行数超过 [MAX_CONTEXT_LINES] 只留最近那些行（聊天重点是最后几条）；
+     * 2. 单行超过 [MAX_LINE_CHARS] 截断并保留开头；
+     * 3. 总字符超过 [MAX_CONTEXT_CHARS] 时从最旧开始丢，至少保留最近 3 行。
+     *
+     * @return 裁剪后的行 + 是否发生过裁剪（供提示语使用）
+     */
+    internal fun trimContext(lines: List<String>): Pair<List<String>, Boolean> {
+        if (lines.isEmpty()) return emptyList<String>() to false
+        var trimmed = false
+        var keep = lines
+        if (keep.size > MAX_CONTEXT_LINES) {
+            keep = keep.takeLast(MAX_CONTEXT_LINES)
+            trimmed = true
+        }
+        keep = keep.map { line ->
+            if (line.length > MAX_LINE_CHARS) {
+                trimmed = true
+                line.take(MAX_LINE_CHARS) + " …（内容过长已省略）"
+            } else line
+        }
+        var total = keep.sumOf { it.length }
+        while (total > MAX_CONTEXT_CHARS && keep.size > 3) {
+            keep = keep.drop(1)
+            total = keep.sumOf { it.length }
+            trimmed = true
+        }
+        return keep to trimmed
+    }
 
     fun parse(raw: String, count: Int): List<String> {
         val text = raw.trim()

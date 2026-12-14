@@ -3,6 +3,7 @@ package com.aiime.keyboard
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -13,6 +14,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.aiime.keyboard.ai.AccountCache
 import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.context.ScreenContextStore
@@ -66,6 +69,17 @@ class MainActivity : AppCompatActivity() {
         }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        // targetSdk 35 起系统强制 edge-to-edge：状态栏/导航栏颜色 API 失效，
+        // 根布局背景会自动铺到系统栏后面。这里给根补上系统栏 insets padding，
+        // 避免顶部标题、底部内容被系统栏遮挡；低版本系统仍走 statusBarColor，行为不变。
+        if (Build.VERSION.SDK_INT >= 35) {
+            ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                v.setPadding(v.paddingLeft, bars.top, v.paddingRight, v.paddingBottom)
+                insets
+            }
+        }
 
         binding.btnIme.setOnClickListener { onImeAction() }
 
@@ -294,10 +308,11 @@ class MainActivity : AppCompatActivity() {
 
     // region 版本更新
 
-    /** 回前台时实时检查：不做时间节流，发现新版本才弹窗；只防并发重复请求。 */
+    /** 回前台时静默检查：发现新版本才弹窗；12 小时节流见 [Updater.AUTO_CHECK_INTERVAL_MS]。 */
     private fun maybeCheckUpdate() {
         if (checkingUpdate) return
         if (Updater.manifestUrl().isEmpty()) return
+        if (System.currentTimeMillis() - Prefs.updateLastCheck < Updater.AUTO_CHECK_INTERVAL_MS) return
         Prefs.updateLastCheck = System.currentTimeMillis()
         checkingUpdate = true
         scope.launch {

@@ -31,7 +31,9 @@ object CandidateMemory {
 
     fun init(context: Context) {
         if (::sp.isInitialized) return
-        sp = context.applicationContext.getSharedPreferences("aiime_candidate_memory", Context.MODE_PRIVATE)
+        sp = SecurePrefs.openWithFallback(
+            context, "aiime_candidate_memory_enc", "aiime_candidate_memory"
+        )
         load()
     }
 
@@ -56,6 +58,16 @@ object CandidateMemory {
                 if (m.isNotEmpty()) cache[key] = m
             }
         }
+    }
+
+    /** 导出学习数据（整体 JSON 字符串），用于换机备份 */
+    fun exportRaw(): String = if (::sp.isInitialized) sp.getString("memory", "{}") ?: "{}" else "{}"
+
+    /** 覆盖导入学习数据并重载 */
+    fun importRaw(raw: String) {
+        if (!::sp.isInitialized) return
+        sp.edit().putString("memory", raw).apply()
+        load()
     }
 
     private fun save() {

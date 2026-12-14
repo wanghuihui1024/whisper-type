@@ -8,6 +8,7 @@ import org.json.JSONArray
 object Prefs {
 
     private const val NAME = "aiime_prefs"
+    private const val NAME_ENCRYPTED = "aiime_prefs_enc"
     private const val KEY_PROVIDERS = "providers"
     private const val KEY_ACTIVE = "active_provider"
     private const val KEY_AUTO = "auto_suggest"
@@ -16,6 +17,7 @@ object Prefs {
     private const val KEY_CAPTURE = "capture_enabled"
     private const val KEY_PREDICT = "predict_enabled"
     private const val KEY_PREDICT_COUNT = "predict_count"
+    private const val KEY_SMART = "smart_compose"
 
     // AI 服务商迁移版本。与 Rime 的 schema 键分开，避免语义串台。
     private const val KEY_AI_SCHEMA = "ai_schema_version"
@@ -31,6 +33,8 @@ object Prefs {
     // Rime 相关
     private const val KEY_SEEDED = "seeded"
     private const val KEY_CHINESE = "chinese_mode"
+    private const val KEY_RECENT_SYMBOLS = "recent_symbols"
+    private const val KEY_SYMBOL_GROUP = "symbol_group"
     private const val KEY_RIME_SCHEMA = "rime_schema"
     private const val KEY_RIME_ASSETS = "rime_assets_version"
     private const val KEY_SELFTEST = "rime_selftest_version"
@@ -57,7 +61,8 @@ object Prefs {
 
     fun init(context: Context) {
         if (::sp.isInitialized) return
-        sp = context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+        // 账号 Key 等敏感配置走加密存储（Keystore）；个别 ROM 失败时回退明文，不影响使用
+        sp = SecurePrefs.openWithFallback(context, NAME_ENCRYPTED, NAME)
         if (sp.getInt(KEY_AI_SCHEMA, 0) < AI_SCHEMA) migrateAiProviders()
     }
 
@@ -295,6 +300,34 @@ object Prefs {
     var predictCount: Int
         get() = sp.getInt(KEY_PREDICT_COUNT, 6).coerceIn(3, 6)
         set(v) = sp.edit().putInt(KEY_PREDICT_COUNT, v).apply()
+
+    /**
+     * AI 边打边补全：打拼音时停一下就让 AI 接一句，作为候选行最左边一格。
+     * 默认关——它每次停顿都会发一次请求，属于要花钱的能力，让用户自己开。
+     */
+    var smartCompose: Boolean
+        get() = sp.getBoolean(KEY_SMART, false)
+        set(v) = sp.edit().putBoolean(KEY_SMART, v).apply()
+
+    /**
+     * 符号页「最近使用」的那一屏：最近上过屏的符号，最新的在前，最多 30 个。
+     * 存 JSON 是因为符号里有全角空格、代理对之类，用分隔符拼接容易踩坑。
+     */
+    var recentSymbols: List<String>
+        get() = runCatching {
+            val arr = JSONArray(sp.getString(KEY_RECENT_SYMBOLS, "[]") ?: "[]")
+            (0 until arr.length()).map { arr.getString(it) }
+        }.getOrDefault(emptyList())
+        set(v) {
+            val arr = JSONArray()
+            v.forEach { arr.put(it) }
+            sp.edit().putString(KEY_RECENT_SYMBOLS, arr.toString()).apply()
+        }
+
+    /** 符号页上次停留的分类（[com.aiime.keyboard.ime.SymbolGroup] 的名字），下次打开接着用。 */
+    var symbolGroup: String
+        get() = sp.getString(KEY_SYMBOL_GROUP, "") ?: ""
+        set(v) = sp.edit().putString(KEY_SYMBOL_GROUP, v).apply()
 
     /** 中文模式（关掉就是纯英文直通，不经过 Rime）。 */
     var chineseMode: Boolean

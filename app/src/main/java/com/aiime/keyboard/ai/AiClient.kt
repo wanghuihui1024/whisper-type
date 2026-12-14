@@ -111,29 +111,6 @@ object AiClient {
             "然后另起一行，用「答案：」引出给用户的最终回答。"
 
     /**
-     * 从「先想后答」的输出里拆出（思考, 正文）。
-     * 流式帧可能把分隔符拆开，所以只在累积后的完整文本上判断。
-     */
-    private fun splitInlineThink(raw: String): Pair<String, String> {
-        for (sep in arrayOf("答案：", "答案:")) {
-            val i = raw.indexOf(sep)
-            if (i >= 0) {
-                var head = raw.substring(0, i).trim()
-                for (p in arrayOf("思考：", "思考:", "思路：", "思路:", "思考过程：")) {
-                    head = head.removePrefix(p).trim()
-                }
-                return head to raw.substring(i + sep.length).trimStart()
-            }
-        }
-        // 兜底：模型没按格式给「答案：」，那整段就是正文，顺手去掉残留的前缀
-        var body = raw
-        for (p in arrayOf("思考：", "思考:", "思路：", "思路:", "思考过程：")) {
-            if (body.startsWith(p)) body = body.removePrefix(p).trimStart()
-        }
-        return "" to body
-    }
-
-    /**
      * 流式对话：边收边回调，让用户看到「正在写」而不是干等。
      *
      * 思考过程有两条路，对外都是同一个 (思考, 正文) 回调：
@@ -206,47 +183,18 @@ object AiClient {
                 throw AiException(friendly(code, err))
             }
 
-            val think = StringBuilder()
-            val content = StringBuilder()
+            val decoder = StreamReader(inlineThink)
             BufferedReader(conn.inputStream.reader(Charsets.UTF_8)).use { reader ->
                 while (true) {
                     val line = reader.readLine() ?: break
-                    if (!line.startsWith("data:")) continue
-                    val payload = line.removePrefix("data:").trim()
-                    if (payload == "[DONE]") break
-                    val json = runCatching { JSONObject(payload) }.getOrNull() ?: continue
-                    val delta = json.optJSONArray("choices")
-                        ?.optJSONObject(0)
-                        ?.optJSONObject("delta") ?: continue
-                    val r = delta.optString("reasoning_content").ifEmpty {
-                        // OpenRouter / 部分中转用 reasoning 而不是 reasoning_content
-                        delta.optString("reasoning")
-                    }
-                    val c = delta.optString("content")
-                    var changed = false
-                    if (r.isNotEmpty()) {
-                        think.append(r)
-                        changed = true
-                    }
-                    if (c.isNotEmpty()) {
-                        content.append(c)
-                        changed = true
-                    }
-                    if (changed) {
-                        if (inlineThink) {
-                            val (t, b) = splitInlineThink(content.toString())
-                            onDelta(t, b)
-                        } else {
-                            onDelta(think.toString(), content.toString())
-                        }
+                    when (decoder.feed(line)) {
+                        SseStep.DONE -> break
+                        SseStep.DELTA -> onDelta(decoder.thinking(), decoder.content())
+                        SseStep.SKIP -> Unit
                     }
                 }
             }
-            val answer = if (inlineThink) {
-                splitInlineThink(content.toString()).second
-            } else {
-                content.toString()
-            }.trim()
+            val answer = decoder.answer()
             if (answer.isBlank()) throw AiException("模型返回为空")
             UsageStats.record(provider.id)
             return answer

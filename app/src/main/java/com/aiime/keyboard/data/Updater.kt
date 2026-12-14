@@ -97,6 +97,15 @@ object Updater {
     @Volatile
     var cachedLatest: Info? = null
 
+    /**
+     * 自动检查的节流间隔：12 小时。
+     *
+     * 弹键盘 / 回前台这类静默检查走这个节流，避免每次都打版本源
+     * （Gitee 匿名接口有频控，弹一次键盘查一次容易触发限流）；
+     * 用户在设置页主动点「检查更新」不受此限制，永远实时。
+     */
+    const val AUTO_CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000
+
     /** 支持多个源，用 ; 或 , 分隔，按顺序尝试。 */
     fun manifestUrls(): List<String> =
         BuildConfig.UPDATE_MANIFEST_URL
