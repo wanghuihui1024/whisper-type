@@ -49,7 +49,17 @@ object PinyinGuess {
      */
     fun guess(context: Context, word: String, preeditDigits: String): String? {
         ensureLoaded(context)
-        val readings = charReadings ?: return null
+        return guessWithReadings(charReadings ?: return null, word, preeditDigits)
+    }
+
+    /**
+     * 纯逻辑部分：读音表由调用方给，不依赖 Context / assets，便于 JVM 单测。
+     */
+    internal fun guessWithReadings(
+        readings: Map<Char, List<String>>,
+        word: String,
+        preeditDigits: String
+    ): String? {
         if (word.isEmpty()) return null
         val target = preeditDigits.replace(" ", "")
         if (target.isEmpty()) return null

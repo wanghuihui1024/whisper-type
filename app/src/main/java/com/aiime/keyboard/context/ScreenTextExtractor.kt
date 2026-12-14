@@ -25,10 +25,10 @@ object ScreenTextExtractor {
     )
     /** 完整日期：2024-12-05、2024/12/05、2024年12月5日（可带时间） */
     private val datePattern = Regex(
-        "^\\d{4}[-/年]\\d{1,2}[-/月]\\d{1,2}日?(\\s+\\d{1,2}:\\d{2}(:\\d{2})?)?$"
+        "^\\d{4}[-/年]\\d{1,2}[-/月]\\d{1,2}日?(\\s*\\d{1,2}:\\d{2}(:\\d{2})?)?$"
     )
     /** 月日：12月5日、12/05（可带时间） */
-    private val monthDayPattern = Regex("^\\d{1,2}月\\d{1,2}日?(\\s+\\d{1,2}:\\d{2})?$")
+    private val monthDayPattern = Regex("^\\d{1,2}月\\d{1,2}日?(\\s*\\d{1,2}:\\d{2})?$")
     /** 「昨天 22:30」这类带时间的相对日期 */
     private val relativeDatePattern = Regex("^(昨天|前天|今天|上午|下午|晚上)\\s*\\d{1,2}:\\d{2}.*$")
     /** 纯数字变体：67.2、1,234、99.5%、+86 138… 之外的各种数量值 */
@@ -59,12 +59,17 @@ object ScreenTextExtractor {
      * Emoji 算内容：群里有人发一串表情是真实发言，不能误杀。
      */
     private fun hasContentChar(line: String): Boolean {
-        for (ch in line) {
-            if (ch.isLetterOrDigit()) return true
+        // 必须按 Unicode 码点遍历：😂 这类补充平面 emoji 在 String 里是两个 UTF-16 代理项，
+        // 用 `for (ch in line)` 逐 char 看会永远落不进 0x1F000..0x1FAFF，纯表情发言会被误杀。
+        var i = 0
+        while (i < line.length) {
+            val cp = line.codePointAt(i)
+            if (Character.isLetterOrDigit(cp)) return true
             // CJK 统一表意文字（含扩展 A）都算内容
-            if (ch.code in 0x4E00..0x9FFF || ch.code in 0x3400..0x4DBF) return true
+            if (cp in 0x4E00..0x9FFF || cp in 0x3400..0x4DBF) return true
             // Emoji：U+1F000–U+1FAFF、U+2600–U+27BF（杂项符号与图形，含 ☺★❤ 等）
-            if (ch.code in 0x1F000..0x1FAFF || ch.code in 0x2600..0x27BF) return true
+            if (cp in 0x1F000..0x1FAFF || cp in 0x2600..0x27BF) return true
+            i += Character.charCount(cp)
         }
         return false
     }

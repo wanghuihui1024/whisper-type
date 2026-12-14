@@ -136,4 +136,9 @@ dependencies {
     // 截图 OCR 兜底：微信 8.0.52+ 不给无障碍节点树，只能自己截图认字。
     // 中文识别用 bundled 版模型（离线、不走 Play 服务、无网络请求），代价是包体约 +20MB。
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+
+    // JVM 单元测试：只测不依赖 Android framework 的纯逻辑。
+    // android.jar 里的 org.json 是空壳（方法直接抛 "not mocked"），要带真实实现。
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
