@@ -764,6 +764,9 @@ class AiImeService : InputMethodService() {
     /** 错误提示的展示截止时间；在此之前录音/识别状态不许覆盖状态行 */
     private var voiceErrorUntil = 0L
 
+    /** 错误提示展示时长：占着候选栏太久会挡住打字，2 秒够读完原因 */
+    private val VOICE_ERROR_SHOW_MS = 2_000L
+
     // region 语音：波形反馈 / 说完自动结束（对标微信输入法）
 
     /** 音量柱状图字符，从静音到最大 */
@@ -942,6 +945,8 @@ class AiImeService : InputMethodService() {
         voiceSpoke = false
         quietSince = 0L
         lastAsrError = null
+        // 上一轮的失败提示窗口必须清掉，否则新录音前几秒被旧 voiceErrorUntil 压着不刷新
+        voiceErrorUntil = 0L
         levelHistory.clear()
         handler.removeCallbacks(voiceTick)
         handler.post(voiceTick)
@@ -1110,16 +1115,21 @@ class AiImeService : InputMethodService() {
     private fun showVoiceError(msg: String) {
         handler.post {
             lastAsrError = msg
-            voiceErrorUntil = System.currentTimeMillis() + 4_000
+            val until = System.currentTimeMillis() + VOICE_ERROR_SHOW_MS
+            voiceErrorUntil = until
             voiceStatus = "⚠ " + msg
             applyVoiceStatus()
             handler.postDelayed({
-                // 只在没有新录音/新状态覆盖时清掉
-                if (voiceStatus?.startsWith("⚠") == true) {
+                // 时间戳比对才知道是不是「本条」提示到期：期间又失败/又开录音会刷新 until，
+                // 旧的延时就不能再动状态行。
+                if (System.currentTimeMillis() >= until) {
                     voiceStatus = null
-                    applyVoiceStatus()
+                    // 不能用 applyVoiceStatus()——它开头 `voiceStatus ?: return`，
+                    // null 时直接返回，preedit 会一直挂着这条旧提示、候选层也回不来。
+                    // 必须走完整刷新，让编码行/候选恢复成当前输入状态。
+                    refreshCandidates()
                 }
-            }, 4000)
+            }, VOICE_ERROR_SHOW_MS)
         }
     }
 
@@ -3911,9 +3921,13 @@ class AiImeService : InputMethodService() {
             return
         }
 
-        // 录音 / 识别中：编码行让给语音状态提示
+        // 录音 / 识别中：编码行让给语音状态提示。
+        // 但「⚠ 失败提示」不能挡住打字：用户看到失败后大概率立刻改打字，
+        // 此时只要已经有组合串/待上屏键/联想，就优先显示真实候选。
         val vs = voiceStatus
-        if (vs != null) {
+        val failureHint = vs != null && vs.startsWith("⚠")
+        val userTyping = composing || pendingKeys.isNotEmpty() || predictList.isNotEmpty()
+        if (vs != null && !(failureHint && userTyping)) {
             updatePageButtons(0, true, hasCandidates = false)
             preedit.text = vs
             preedit.visibility = View.VISIBLE
