@@ -1,8 +1,8 @@
 {
-  "versionCode": 15,
-  "versionName": "1.2.12",
-  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.12/qingyu_type_v1.2.12.apk",
-  "changelog": "1. 字符键字号统一为 18sp，字母键面不再拥挤、盲打更清晰\n2. 剪贴板按钮配色跟随主题，深色模式下不再发白",
-  "sha256": "c61f6d9a64b3fef1bfcc034207810f747f355388857916cc917a4fb95e869fff",
-  "size": 95765581
+  "versionCode": 16,
+  "versionName": "1.2.13",
+  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.13/qingyu_type_v1.2.13.apk",
+  "changelog": "1. 符号页照微信输入法重做：底部改为「最近、中文、英文、数字、数学、特殊、箭头、表情」八个分类\n2. 符号里补齐下划线等缺失字符，用过的符号会留在「最近」分类\n3. 点「123/符」直接进数字页，符号页和表情页左下角都有「‹ 返回」\n4. 数字和符号点一下直接上屏，不再拼成拼音候选\n5. 九键切换中英文时，逗号和句号会跟着变成「，」「。」\n6. 九键空格键与句号键位置互换\n7. 「123」键改名为「123/符」\n8. 长按中英键，方案名改为「26键全拼」「9键全拼」\n9. 中英键圆角与其他按键统一\n10. 表情从主键盘移进「123/符」的表情分类\n11. 九键三列按键严格对齐",
+  "sha256": "528fcabb6ad77ad27c83285abe81b070158423e3c871c474a70f08675ffd3b76",
+  "size": 96277008
 }
