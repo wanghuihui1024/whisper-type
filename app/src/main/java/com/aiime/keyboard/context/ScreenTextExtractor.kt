@@ -28,7 +28,7 @@ object ScreenTextExtractor {
         "^\\d{4}[-/年]\\d{1,2}[-/月]\\d{1,2}日?(\\s*\\d{1,2}:\\d{2}(:\\d{2})?)?$"
     )
     /** 月日：12月5日、12/05（可带时间） */
-    private val monthDayPattern = Regex("^\\d{1,2}月\\d{1,2}日?(\\s*\\d{1,2}:\\d{2})?$")
+    private val monthDayPattern = Regex("^\\d{1,2}[/月]\\d{1,2}日?(\\s*\\d{1,2}:\\d{2})?$")
     /** 「昨天 22:30」这类带时间的相对日期 */
     private val relativeDatePattern = Regex("^(昨天|前天|今天|上午|下午|晚上)\\s*\\d{1,2}:\\d{2}.*$")
     /** 纯数字变体：67.2、1,234、99.5%、+86 138… 之外的各种数量值 */
@@ -179,6 +179,26 @@ object ScreenTextExtractor {
         return sum
     }
 
+    /**
+     * 噪声判定用的紧凑串：去空格，并把全角数字/冒号/斜杠折成半角。
+     *
+     * OCR 认中文界面时经常吐出「昨天22：30」「１２：３０」这种全角标点，
+     * 只按半角正则匹配会整行漏进 AI 上下文。
+     */
+    private fun compactOf(line: String): String {
+        val sb = StringBuilder(line.length)
+        for (ch in line) {
+            when {
+                ch == ' ' || ch == '\u3000' -> Unit
+                ch == '：' -> sb.append(':')
+                ch == '／' -> sb.append('/')
+                ch in '０'..'９' -> sb.append('0' + (ch - '０'))
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
     private fun clean(lines: List<String>): List<String> {
         val out = ArrayList<String>(lines.size)
         for (raw in lines) {
@@ -186,8 +206,9 @@ object ScreenTextExtractor {
             val line = raw.trim().replace(Regex("\\s+"), " ").trim { it in "|·•/\\-=~_" }
             if (line.isEmpty() || line.length > 200) continue
             if (line in noise) continue
-            // 时间/日期判定用去掉空格的版本：OCR 会把「11月30 日 10:41」「周三 18:30」拆出空格
-            val compact = line.replace(" ", "")
+            // 时间/日期判定用去空格、折半角的版本：OCR 会把「11月30 日 10:41」拆出空格，
+            // 中文界面还会吐全角冒号「22：30」、全角数字「１２：３０」
+            val compact = compactOf(line)
             if (timePattern.matches(compact)) continue
             if (shortDatePattern.matches(compact)) continue
             if (fileSizePattern.matches(compact)) continue

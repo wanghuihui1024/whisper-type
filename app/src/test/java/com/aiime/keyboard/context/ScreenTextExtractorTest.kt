@@ -37,6 +37,22 @@ class ScreenTextExtractorTest {
     }
 
     @Test
+    fun `斜杠月日和全角时间戳也当噪声`() {
+        val raw = listOf(
+            "12/05", "12/05 10:41", "昨天22：30", "周三18：30", "１１：３０"
+        )
+        assertEquals(emptyList<String>(), ScreenTextExtractor.cleanOcrLines(raw))
+    }
+
+    @Test
+    fun `带斜杠的正常发言不能误删`() {
+        assertEquals(
+            listOf("3/4 的人同意这个方案", "比分 3/4 很接近"),
+            ScreenTextExtractor.cleanOcrLines(listOf("3/4 的人同意这个方案", "比分 3/4 很接近"))
+        )
+    }
+
+    @Test
     fun `重复行只保留一次`() {
         assertEquals(
             listOf("你好", "世界"),
