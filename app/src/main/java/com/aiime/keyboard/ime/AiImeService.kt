@@ -292,6 +292,13 @@ class AiImeService : InputMethodService() {
     private val keyRowHeightDp = 42
 
     /**
+     * 底行下面给系统手势横线（导航栏）让出的高度。
+     * 魅族 20 Pro 手势导航的导航栏 inset 实测 85px = 25dp，跟这里一致：
+     * 让出这一条后横线落在键外，又不至于像整条装饰带那样空一大截。
+     */
+    private val bottomNavDp = 25f
+
+    /**
      * 字符键（字母 / 数字 / 标点 / 表情）统一字号。
      *
      * 42dp 的键高原本配 21sp，字母几乎把键面撑满，行与行挤成一片黑；
@@ -356,6 +363,20 @@ class AiImeService : InputMethodService() {
                 // 光设 window 的背景还不够：decor 自己那层白底会把半透明的键盘重新垫白
                 decorView?.setBackgroundColor(Color.TRANSPARENT)
                 setDimAmount(0f)
+                // 屏幕最下面那条 68dp 的黑灰带不是我们画的，是系统给「透明导航栏」自动铺的
+                // 对比度底衬（LayoutParams.NAVIGATION_BAR_CONTRAST_ENFORCED）。
+                // 输入法窗口是 TRANSPARENT + edge-to-edge，系统判定底栏「没底色」就压一层近黑
+                // 毛玻璃上去，正好把空格行糊掉；魅蓝/魅族上这层是 ScreenDecorOverlayBottom
+                // 窗口(pfl 带 IS_ROUNDED_CORNERS_OVERLAY)在画，压在我们窗口上面，所以点得到按键。
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    isNavigationBarContrastEnforced = false
+                    isStatusBarContrastEnforced = false
+                }
+            }
+            // 底衬关掉后，手势条前景色得跟着键盘深浅走，否则白底上一条白杠看不见
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                w?.insetsController?.setSystemBarsAppearance(if (SkinManager.isDark()) 0 else mask, mask)
             }
         }.onFailure { Diag.e("transparentImeWindow failed", it) }
     }
@@ -376,6 +397,7 @@ class AiImeService : InputMethodService() {
         lastDark = SkinManager.isDark()
         builtSkin = skinSignature()
         applyChromeSkin(b)
+        applyBottomNavGap(b)
         chinese = Prefs.chineseMode
         b.btnRegenerate.setOnClickListener { generate(manual = true) }
         b.ctxText.setOnClickListener { openContextOrAccessibility() }
@@ -425,6 +447,19 @@ class AiImeService : InputMethodService() {
         }
         Diag.d("onCreateInputView done")
         return b.root
+    }
+
+    /**
+     * 底行下方留出导航栏那一条空白，让系统手势横线落在键外。
+     * 只算一次、直接写进 padding：挂 OnApplyWindowInsetsListener 在首次 traversal 里改
+     * padding 会再触发一次 requestLayout，魅族上输入法窗口会卡在 NO_SURFACE 弹不出来。
+     */
+    private fun applyBottomNavGap(b: ViewKeyboardBinding) {
+        val gap = (bottomNavDp * resources.displayMetrics.density).toInt()
+        val pane = b.keyboardPane
+        if (pane.paddingBottom == gap) return
+        // View 只有 getPaddingBottom()，没有 setPaddingBottom，改底部要整组重设
+        pane.setPadding(pane.paddingLeft, pane.paddingTop, pane.paddingRight, gap)
     }
 
     /**

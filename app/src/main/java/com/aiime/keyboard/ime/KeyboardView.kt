@@ -1,7 +1,7 @@
 package com.aiime.keyboard.ime
 
 import android.content.Context
-import android.graphics.Color
+import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -63,14 +63,36 @@ internal class KeyboardView(private val host: Host) {
         private const val PRESS_SCALE = 0.94f
 
         /**
-         * 魅族 Flyme 会在导航栏区域铺一层近黑的对比度底衬，键盘底行两角的
-         * 「123/符」「完成」正好压在底衬边上，视觉上像两块黑灰方块。
-         * 只在 Flyme 上把这两格的键帽画透明——点击/长按逻辑完全不动，
-         * 回车和数字符号入口照旧可用，只是看不见。
+         * 需要做光学居中的全角标点：这些字形在一个 em 方框里都蹲在左下角（基线对齐）。
+         * 「？！」不在此列 —— 它们的墨迹本来就在方框中间，再推就偏上了。
          */
-        private val hideCornerKeys: Boolean by lazy {
-            val tag = "${android.os.Build.MANUFACTURER} ${android.os.Build.BRAND}".lowercase()
-            tag.contains("meizu") || tag.contains("flyme")
+        private val BASELINE_PUNCT = setOf("，", "。", "、", "；", "：")
+
+        /**
+         * 上面这些标点的墨迹中心相对 em 方框中心的偏移（单位 em）。
+         * 魅族 20 Pro 20sp（68px）实测：「，」墨迹中心比字宽中心左 16px、低 10.5px，
+         * 折成 em 就是 0.235 / 0.155。
+         */
+        private const val PUNCT_DX_EM = 0.235f
+        private const val PUNCT_DY_EM = -0.155f
+    }
+
+    /**
+     * 全角标点键面：把墨迹（而不是字宽方框）摆到键面正中。
+     *
+     * TextView 的 GRAVITY_CENTER 是按 em 方框居中的，可「，」「。」的墨迹只占方框左下角
+     * 一小块，于是中文态下看着又偏左又偏下（用户反馈「逗号句号靠左」）。
+     * 这里只平移 onDraw 的画布：布局、可点区域、键帽背景一律不动。
+     */
+    private class OpticalKeyView(ctx: Context) : TextView(ctx) {
+        var inkShiftX = 0f
+        var inkShiftY = 0f
+
+        override fun onDraw(canvas: Canvas) {
+            canvas.save()
+            canvas.translate(inkShiftX, inkShiftY)
+            super.onDraw(canvas)
+            canvas.restore()
         }
     }
 
@@ -101,17 +123,11 @@ internal class KeyboardView(private val host: Host) {
                 )
                 setPadding(host.dp(spec.paddingDp), 0, host.dp(spec.paddingDp), 0)
             }
-            // 字母页底行的两个角键（123/符、完成）在 Flyme 上画透明。
-            // 用「这一行里有 123/符」来认底行，九键和全键盘都命中，
-            // 又不会误伤表情页/符号页同样带 Enter 的那一行。
-            val isLetterBottomRow = hideCornerKeys && spec.keys.any { it.label == "123/符" }
             spec.keys.forEach { key ->
                 if (key.action is KeyAction.Spacer) {
                     row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, key.weight))
                 } else {
-                    val invisibleCorner = isLetterBottomRow &&
-                        (key.action is KeyAction.ToSymbols || key.action is KeyAction.Enter)
-                    row.addView(buildKey(key, invisibleCorner))
+                    row.addView(buildKey(key))
                 }
             }
             b.keyboardPane.addView(row)
@@ -119,7 +135,7 @@ internal class KeyboardView(private val host: Host) {
         updateSemiSlot()
     }
 
-    private fun buildKey(spec: KeySpec, invisibleCorner: Boolean = false): TextView {
+    private fun buildKey(spec: KeySpec): TextView {
         val ctx = host.context()
         // 中英切换键要在一格里同时画「中 英 + 连线 + 当前高亮」，用自定义绘制
         val key: TextView = if (spec.action is KeyAction.ToggleChinese) {
@@ -127,6 +143,9 @@ internal class KeyboardView(private val host: Host) {
                 chinese = host.chinese()
                 palette = host.palette
             }
+        } else if (spec.label in BASELINE_PUNCT) {
+            // 全角标点要按墨迹居中，光按字宽居中会偏左偏下
+            OpticalKeyView(ctx)
         } else {
             TextView(ctx)
         }
@@ -139,29 +158,18 @@ internal class KeyboardView(private val host: Host) {
             includeFontPadding = false
             isClickable = true
             isFocusable = false
-            background = if (invisibleCorner) {
-                // 键盘窗口本身透明，魅族助理(LauncherAssistantOverlayWindow)会在底行两角
-                // 画魔法棒/扫描图标。这两格要用底板色实心盖住，不能真透明——
-                // 否则图标会透过键帽冒出来，看着像两个没收掉的按钮。
-                val base = host.palette.surface
-                android.graphics.drawable.ColorDrawable(
-                    Color.rgb(Color.red(base), Color.green(base), Color.blue(base))
-                )
-            } else {
-                when {
-                    spec.accent -> SkinDrawables.keyAccentInset(host.palette)
-                    // 中英键要跟同一行其它键一个形状：中文态只是底色变浅强调色，
-                    // 圆角不再按胶囊画，否则整排键里就它一个是椭圆
-                    spec.action is KeyAction.ToggleChinese ->
-                        if (spec.highlight) SkinDrawables.keySoftInset(host.palette)
-                        else SkinDrawables.keyInset(host.palette)
-                    spec.highlight -> SkinDrawables.pillAccentInset(host.palette)
-                    else -> SkinDrawables.keyInset(host.palette)
-                }
+            background = when {
+                spec.accent -> SkinDrawables.keyAccentInset(host.palette)
+                // 中英键要跟同一行其它键一个形状：中文态只是底色变浅强调色，
+                // 圆角不再按胶囊画，否则整排键里就它一个是椭圆
+                spec.action is KeyAction.ToggleChinese ->
+                    if (spec.highlight) SkinDrawables.keySoftInset(host.palette)
+                    else SkinDrawables.keyInset(host.palette)
+                spec.highlight -> SkinDrawables.pillAccentInset(host.palette)
+                else -> SkinDrawables.keyInset(host.palette)
             }
             setTextColor(
-                if (invisibleCorner) Color.TRANSPARENT
-                else when {
+                when {
                     spec.accent -> host.palette.onAccent
                     spec.highlight -> host.palette.accent
                     else -> host.palette.onSurface
@@ -170,6 +178,12 @@ internal class KeyboardView(private val host: Host) {
         }
         if (spec.action is KeyAction.Shift) semiSlot = key
         if (spec.action is KeyAction.Delete) deleteKey = key
+        // 按键面字号折算位移，九键的 18sp 标点才会跟着缩小，不会推过头
+        if (key is OpticalKeyView) {
+            val em = key.paint.textSize
+            key.inkShiftX = PUNCT_DX_EM * em
+            key.inkShiftY = PUNCT_DY_EM * em
+        }
         // 无障碍点击（TalkBack）走这条；手指触摸在 ACTION_DOWN 里就已经出字，不会落到这里
         key.setOnClickListener {
             host.tapFeedback(it)
