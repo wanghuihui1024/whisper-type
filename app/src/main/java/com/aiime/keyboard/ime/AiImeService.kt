@@ -2123,6 +2123,7 @@ class AiImeService : InputMethodService() {
         }
         override fun choices(title: String, subtitle: String, items: List<Pair<String, () -> Unit>>) =
             showPanelDialog(title, subtitle, items)
+        override fun refreshClipboard() = ClipHistory.refreshCurrent(this@AiImeService)
     }
 
     private fun showClipPanel() = clip.show()

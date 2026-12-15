@@ -58,13 +58,19 @@ object ClipHistory {
         manager = null
     }
 
-    private fun readCurrent(cm: ClipboardManager): String? {
-        val clip = cm.primaryClip ?: return null
+    /** allowSensitive：后台监听不主动收集敏感内容；用户点开面板时破例允许一次。 */
+    private fun readCurrent(cm: ClipboardManager, allowSensitive: Boolean = false): String? =
+        cm.primaryClip?.let { textFromClip(it, allowSensitive) }
+
+    /**
+     * 从 ClipData 取纯文本。allowSensitive=false 时跳过系统标记为敏感的内容；
+     * 用户主动打开面板时传 true，让短信验证码这类内容能进历史。
+     */
+    internal fun textFromClip(clip: ClipData, allowSensitive: Boolean): String? {
         if (clip.itemCount == 0) return null
-        // 系统标记为敏感的剪贴板（密码、验证码）不进历史
-        if (isSensitive(clip)) return null
-        val text = clip.getItemAt(0).coerceToText(null as Context?)?.toString()
-        return text?.takeIf { it.isNotBlank() }
+        if (!allowSensitive && isSensitive(clip)) return null
+        return clip.getItemAt(0).coerceToText(null as Context?)
+            ?.toString()?.takeIf { it.isNotBlank() }
     }
 
     private fun isSensitive(clip: ClipData): Boolean {
@@ -77,6 +83,25 @@ object ClipHistory {
 
     /** ClipboardDescription.EXTRA_IS_SENSITIVE 的字面值，避免 minSdk 兼容问题 */
     private const val ClipDescriptionExtraSensitive = "android.content.extra.IS_SENSITIVE"
+
+    /**
+     * 用户主动打开剪贴板面板时抓取系统当前内容。
+     *
+     * 为什么不能只靠 [attach] 的后台监听：Android 13+ 给短信验证码剪贴板打上
+     * EXTRA_IS_SENSITIVE 标记，后台监听为避免收密码会跳过这类内容，
+     * 结果就是「刚复制的验证码在剪贴板面板里找不到」。用户点开面板本身就是
+     * 明确的粘贴意图，这一刻放行一次敏感内容，让验证码能进来。
+     *
+     * 安全输入模式（密码框）下仍不抓：[paused] 为 true 时直接返回，
+     * 不让密码出现在历史里。
+     */
+    fun refreshCurrent(context: Context) {
+        if (paused) return
+        val cm = manager ?: context.getSystemService(Context.CLIPBOARD_SERVICE)
+            as? ClipboardManager ?: return
+        // coerceToText(null) 对敏感 ClipData 依旧能拿到纯文本，只是不自动补 URI 权限
+        readCurrent(cm, allowSensitive = true)?.let { add(it) }
+    }
 
     private fun add(text: String) {
         if (text.length > 4000) return

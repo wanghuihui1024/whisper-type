@@ -42,9 +42,13 @@ class ClipboardPanel(
         /** 关面板 → 稍等一拍把文字打进宿主输入框（面板显示期间输入法已失焦） */
         fun pasteAfterClose(text: String)
         fun choices(title: String, subtitle: String, items: List<Pair<String, () -> Unit>>)
+        /** 打开面板时抓一次系统剪贴板（输入法在前台，才能读到验证码这类敏感内容） */
+        fun refreshClipboard()
     }
 
     fun show() {
+        // 先抓当前系统剪贴板再取列表：刚复制的验证码即使被后台监听漏掉，这里也能补进来
+        host.refreshClipboard()
         host.open(host.string(R.string.clip_title))
         val content = host.content() ?: return
 
