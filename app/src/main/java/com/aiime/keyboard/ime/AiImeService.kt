@@ -763,6 +763,13 @@ class AiImeService : InputMethodService() {
         // 表情页也吃横滑：从箭头滑出去以后总得能滑回来，
         // 否则那一下滑到表情就"卡"在这儿，只能点图标退
         override fun symbolSwipeEnabled() = page == Page.SYMBOLS || page == Page.EMOJI
+        override fun canSwipeSymbol(delta: Int) = when (page) {
+            // 符号页分类是循环的，两头都能翻
+            Page.SYMBOLS -> true
+            // 表情是最后一页，只有往右滑（回箭头）有去处
+            Page.EMOJI -> delta < 0
+            else -> false
+        }
         override fun swipeSymbolGroup(delta: Int) {
             if (page == Page.EMOJI) {
                 // 表情页只管回退：往右滑（delta < 0）回到箭头那一类，和滑进来时对称
@@ -1091,11 +1098,14 @@ class AiImeService : InputMethodService() {
             }
             is KeyAction.SymbolTab -> {
                 // 「表情」不是字符网格，点了直接整页切到表情页；
-                // 其余分类照旧改当前分类并重画符号页
+                // 其余分类照旧改当前分类并重画符号页。
+                // 表情页底下也是这一排图标，从这里点分类必须先回到符号页，
+                // 否则 page 还停在 EMOJI，重画出来的仍是表情，点了像没反应
                 if (action.group == SymbolGroup.EMOJI) {
                     page = Page.EMOJI
                     renderKeyboard()
                 } else {
+                    page = Page.SYMBOLS
                     symbolGroup = action.group
                     Prefs.symbolGroup = action.group.name
                     renderKeyboard()

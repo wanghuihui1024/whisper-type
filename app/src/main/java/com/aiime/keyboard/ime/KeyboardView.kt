@@ -72,6 +72,11 @@ internal class KeyboardView(private val host: Host) {
         fun symbolSwipeEnabled(): Boolean
         /** 符号页横滑换分类：+1 下一个、-1 上一个 */
         fun swipeSymbolGroup(delta: Int)
+        /**
+         * 这个方向还能不能再翻一页。表情页是最末一页，继续往后滑没有下一屏，
+         * 得先在滑动之前问一句，不然内容会白滑出去一趟又原样滑回来。
+         */
+        fun canSwipeSymbol(delta: Int): Boolean
     }
 
     companion object {
@@ -446,8 +451,15 @@ internal class KeyboardView(private val host: Host) {
     /**
      * 松手换类：键位行顺着手指方向滑出并淡出，新的一屏从反方向滑进来。
      * 分类栏不动，所以视线里是「键面翻页、图标常驻」。
+     *
+     * 已经翻到头（表情页再往后）就只回弹：滑出去一趟却发现没有下一屏，
+     * 内容原样滑回来，看着像"卡在同一页反复滑"，不如干脆不滑。
      */
     private fun settleSwipe(delta: Int) {
+        if (!host.canSwipeSymbol(delta)) {
+            settlePane()
+            return
+        }
         val w = pane?.width ?: 0
         if (pane == null || w <= 0) {
             host.swipeSymbolGroup(delta)
