@@ -63,6 +63,14 @@ internal class KeyboardView(private val host: Host) {
         fun startVoiceHold(): Boolean
         /** 松开空格结束录音 */
         fun endVoiceHold()
+
+        /**
+         * 当前是不是符号页。符号页整页可横向滑动换分类，
+         * 所以这一页的键要改成「抬起才出字」，滑动过程才不会被当成打字。
+         */
+        fun symbolSwipeEnabled(): Boolean
+        /** 符号页横滑换分类：+1 下一个、-1 上一个 */
+        fun swipeSymbolGroup(delta: Int)
     }
 
     companion object {
@@ -204,9 +212,82 @@ internal class KeyboardView(private val host: Host) {
                 host.showSchemaPanel()
                 true
             }
+            // 符号页的字符键与分类键：整页横滑换分类，所以改成「抬起才出字」
+            is KeyAction.Text, is KeyAction.SymbolTab ->
+                if (host.symbolSwipeEnabled()) bindSwipeToType(key, spec)
+                else bindPressToType(key, spec)
             else -> bindPressToType(key, spec)
         }
         return key
+    }
+
+    /**
+     * 符号页专用：手指横向划过整页就换分类，原地抬起才出字。
+     *
+     * 别的页都是 DOWN 即出字，这里不能那么干 —— 符号页要从哪一格起手都行，
+     * 按下就上屏的话，一滑过去先落一个「，」再换页，等于每滑一次都误打一个字。
+     * 代价是符号页的出字时机挪到抬起，比字母页慢一点点；符号本来就是一下一下点的，
+     * 换来「整页可滑」这笔账是划算的。
+     *
+     * 位移判据：超过 2 倍 touchSlop 且横向明显大于纵向才算滑，避免点按时的轻微抖动。
+     */
+    private fun bindSwipeToType(key: TextView, spec: KeySpec) {
+        val slop = (ViewConfiguration.get(host.context()).scaledTouchSlop * 2).toFloat()
+        var downX = 0f
+        var downY = 0f
+        var swiping = false
+
+        key.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    swiping = false
+                    v.isPressed = true
+                    v.scaleX = PRESS_SCALE
+                    v.scaleY = PRESS_SCALE
+                    host.tapFeedback(v)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!swiping) {
+                        val dx = Math.abs(e.rawX - downX)
+                        val dy = Math.abs(e.rawY - downY)
+                        if (dx > slop && dx > dy * 1.3f) {
+                            swiping = true
+                            // 滑开了就别再把键帽压在按下态，免得看着像已经按下去了
+                            v.isPressed = false
+                            v.animate().scaleX(1f).scaleY(1f)
+                                .setDuration(70)
+                                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                                .start()
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    v.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(90)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .start()
+                    if (swiping) {
+                        // 往左滑 = 往后翻（内容跟着手指走），往右滑回上一类
+                        v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        host.swipeSymbolGroup(if (e.rawX < downX) 1 else -1)
+                    } else {
+                        host.onKey(tapActionOf(spec))
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
+                    true
+                }
+                else -> true
+            }
+        }
     }
 
     /**

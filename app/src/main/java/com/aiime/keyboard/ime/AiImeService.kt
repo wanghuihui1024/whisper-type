@@ -763,6 +763,18 @@ class AiImeService : InputMethodService() {
         override fun spaceTalkEnabled() = voice.holdTalkAvailable()
         override fun startVoiceHold() = voice.startHold()
         override fun endVoiceHold() = voice.endHold()
+        override fun symbolSwipeEnabled() = page == Page.SYMBOLS
+        override fun swipeSymbolGroup(delta: Int) {
+            if (page != Page.SYMBOLS) return
+            // 「表情」那一格是整页切换，不在滑动循环里，滑到头不会突然变成表情页
+            val groups = SymbolGroup.values().filter { it != SymbolGroup.EMOJI }
+            val from = groups.indexOf(symbolGroup)
+            val to = groups[((from + delta) % groups.size + groups.size) % groups.size]
+            if (to == symbolGroup) return
+            symbolGroup = to
+            Prefs.symbolGroup = to.name
+            renderKeyboard()
+        }
     }
 
     private fun renderKeyboard() {
