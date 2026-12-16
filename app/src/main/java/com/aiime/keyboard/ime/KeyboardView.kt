@@ -92,17 +92,17 @@ internal class KeyboardView(private val host: Host) {
         private const val PUNCT_DX_EM = 0.235f
         private const val PUNCT_DY_EM = -0.155f
 
-        /** 横滑跟手比例：跟手太实会把键区甩出边界，太小又像没动 */
-        private const val DRAG_RATIO = 0.55f
+        /** 横滑跟手比例：接近 1:1，手指走多远键区就走多远，底部那排分类也跟着一起走 */
+        private const val DRAG_RATIO = 0.95f
         /** 跟手最多能拉到键区宽度的多少 */
-        private const val DRAG_LIMIT = 0.30f
+        private const val DRAG_LIMIT = 0.38f
         /** 位移不到这个比例就当没滑，直接回弹，避免轻轻一蹭就翻页 */
         private const val SWAP_MIN = 0.07f
         /** 换类时旧内容退出、新内容进入的横向位移（相对键区宽度） */
-        private const val SWAP_OFFSET = 0.32f
+        private const val SWAP_OFFSET = 0.44f
         /** 退出 / 进入的时长，加起来接近主流输入法一次翻页的观感 */
-        private const val SWAP_OUT_MS = 70L
-        private const val SWAP_IN_MS = 190L
+        private const val SWAP_OUT_MS = 80L
+        private const val SWAP_IN_MS = 210L
         /** 点分类图标切页时的淡出 / 淡入 */
         private const val FADE_OUT_MS = 55L
         private const val FADE_IN_MS = 130L
