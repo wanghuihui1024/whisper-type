@@ -97,10 +97,17 @@ internal class KeyboardView(private val host: Host) {
         private const val PUNCT_DX_EM = 0.235f
         private const val PUNCT_DY_EM = -0.155f
 
-        /** 横滑跟手比例：接近 1:1，手指走多远键区就走多远，底部那排分类也跟着一起走 */
-        private const val DRAG_RATIO = 0.95f
-        /** 跟手最多能拉到键区宽度的多少 */
-        private const val DRAG_LIMIT = 0.38f
+        /**
+         * 横滑跟手比例：严格 1:1 —— 手指按住屏幕挪了多少像素，键区就挪多少像素。
+         * 之前是 0.95，手指走 300px 键区只走 285px，看着"追不上手"。
+         */
+        private const val DRAG_RATIO = 1f
+        /**
+         * 跟手最多能拉到键区宽度的多少。
+         * 原来是 0.38，手指还在继续走、画面已经顶住不动，那一段最像"卡";放到 1 屏以后
+         * 手指走多远画面就跟多远，剩下的交给松手后的换页动画。
+         */
+        private const val DRAG_LIMIT = 1f
         /** 位移不到这个比例就当没滑，直接回弹，避免轻轻一蹭就翻页 */
         private const val SWAP_MIN = 0.07f
         /** 换类时旧内容退出、新内容进入的横向位移（相对键区宽度） */
@@ -274,9 +281,12 @@ internal class KeyboardView(private val host: Host) {
      * 代价是符号页的出字时机挪到抬起，比字母页慢一点点；符号本来就是一下一下点的，
      * 换来「整页可滑」这笔账是划算的。
      *
-     * 位移判据：超过 2 倍 touchSlop 且横向明显大于纵向才算滑，避免点按时的轻微抖动。
+     * 跟手：起手死区只有一个 touchSlop（以前是两倍，手指得先走 50 多像素画面才动，
+     * 那一段就是"手指走了画面没走"的来源），出了死区就 1:1 贴着手指走。
+     * 横向不明显大于纵向时不动，免得手指上下蹭一下键区跟着左右乱飘。
      */
-    private fun bindSwipeToType(key: TextView, spec: KeySpec) {        val slop = (ViewConfiguration.get(host.context()).scaledTouchSlop * 2).toFloat()
+    private fun bindSwipeToType(key: TextView, spec: KeySpec) {
+        val slop = ViewConfiguration.get(host.context()).scaledTouchSlop.toFloat()
         var downX = 0f
         var downY = 0f
         var swiping = false
@@ -296,21 +306,20 @@ internal class KeyboardView(private val host: Host) {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!swiping) {
-                        val dx = Math.abs(e.rawX - downX)
-                        val dy = Math.abs(e.rawY - downY)
-                        if (dx > slop && dx > dy * 1.3f) {
-                            swiping = true
-                            // 滑开了就别再把键帽压在按下态，免得看着像已经按下去了
-                            v.isPressed = false
-                            v.animate().scaleX(1f).scaleY(1f)
-                                .setDuration(70)
-                                .setInterpolator(DecelerateInterpolator())
-                                .start()
-                        }
+                    val dx = e.rawX - downX
+                    val adx = Math.abs(dx)
+                    val ady = Math.abs(e.rawY - downY)
+                    if (!swiping && adx > slop && adx > ady * 1.25f) {
+                        swiping = true
+                        // 滑开了就别再把键帽压在按下态，免得看着像已经按下去了
+                        v.isPressed = false
+                        v.animate().scaleX(1f).scaleY(1f)
+                            .setDuration(70)
+                            .setInterpolator(DecelerateInterpolator())
+                            .start()
                     }
-                    // 整块键区跟手走（带阻尼），手指在动的时候画面就在动
-                    if (swiping) dragPane(e.rawX - downX)
+                    // 出了死区就贴着手指走：纵向更明显时不动，交给系统滚动
+                    if (adx > slop && adx > ady) dragPane(dx)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -359,7 +368,7 @@ internal class KeyboardView(private val host: Host) {
      */
     private fun bindBlankSwipe() {
         val p = pane ?: return
-        val slop = (ViewConfiguration.get(host.context()).scaledTouchSlop * 2).toFloat()
+        val slop = ViewConfiguration.get(host.context()).scaledTouchSlop.toFloat()
         var downX = 0f
         var downY = 0f
         var swiping = false
@@ -375,12 +384,12 @@ internal class KeyboardView(private val host: Host) {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!swiping) {
-                        val dx = Math.abs(e.rawX - downX)
-                        val dy = Math.abs(e.rawY - downY)
-                        if (dx > slop && dx > dy * 1.3f) swiping = true
-                    }
-                    if (swiping) dragPane(e.rawX - downX)
+                    val dx = e.rawX - downX
+                    val adx = Math.abs(dx)
+                    val ady = Math.abs(e.rawY - downY)
+                    if (!swiping && adx > slop && adx > ady * 1.25f) swiping = true
+                    // 和键帽上的那套一样：出了死区就 1:1 跟手
+                    if (adx > slop && adx > ady) dragPane(dx)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -409,14 +418,16 @@ internal class KeyboardView(private val host: Host) {
 
     /**
      * 跟手位移：只挪键位行，底部分类栏永远待在原地。
-     * 拉得越远键面越淡，退出感更明确，也给下一步滑入留出层次。
+     *
+     * 严格 1:1 平移，只做很轻的压暗（最多 15%）。以前到大半屏就压到 0.75 那么淡，
+     * 加上位移被 limit 卡住，看着像内容没跟上手指。
      */
     private fun dragPane(dx: Float) {
         val w = pane?.width ?: 0
         if (w <= 0) return
         val limit = w * DRAG_LIMIT
         val t = (dx * DRAG_RATIO).coerceIn(-limit, limit)
-        val a = 1f - 0.25f * (Math.abs(t) / limit)
+        val a = 1f - 0.15f * (Math.abs(t) / w).coerceAtMost(1f)
         keyRows.forEach {
             it.animate().cancel()
             it.translationX = t
@@ -465,8 +476,12 @@ internal class KeyboardView(private val host: Host) {
             host.swipeSymbolGroup(delta)
             return
         }
+        // 从手指停下的位置接着往外送，不往回缩：
+        // 手指已经拖到 0.8 屏，松手后又蹦回 0.44 屏再滑出去，那一下最显得不跟手
+        val current = keyRows.firstOrNull()?.translationX ?: 0f
         val exit = if (delta > 0) -1f else 1f
-        val outX = exit * w * SWAP_OFFSET
+        val span = Math.max(Math.abs(current), w * SWAP_OFFSET).coerceAtMost(w.toFloat())
+        val outX = exit * span
         animateRows(outX, 0.25f, SWAP_OUT_MS) {
             host.swipeSymbolGroup(delta)
             // render() 已经换了一批行，新的一屏先摆到反侧再滑回来
