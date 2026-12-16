@@ -252,8 +252,8 @@ internal class KeyboardView(private val host: Host) {
                 true
             }
             // 符号页的字符键、分类键、以及「用过的符号会出现在这里」这类说明键：
-            // 整页横滑换分类，所以改成「抬起才出字」
-            is KeyAction.Text, is KeyAction.SymbolTab, is KeyAction.Noop ->
+            // 整页横滑换分类，所以改成「抬起才出字」；表情页同理，滑出去还得能滑回来
+            is KeyAction.Text, is KeyAction.SymbolTab, is KeyAction.Noop, is KeyAction.EmojiPick ->
                 if (host.symbolSwipeEnabled()) bindSwipeToType(key, spec)
                 else bindPressToType(key, spec)
             else -> bindPressToType(key, spec)
@@ -467,15 +467,18 @@ internal class KeyboardView(private val host: Host) {
         }
     }
 
-    /** 点分类图标切页：没有方向可循，就轻轻淡出再淡入，比硬切柔和；位置全程不动 */
+    /**
+     * 点分类图标切页：没有方向可循，就轻轻淡出再淡入，比硬切柔和；位置全程不动。
+     *
+     * 底部分类栏不参与任何动画：新的一排一画出来就是实心，看着只是高亮挪了个位。
+     * 早先这里让它跟着淡一下，结果每点一次图标底下都暗一下再亮，像整排闪了下电。
+     */
     private fun crossFade(run: () -> Unit) {
         if (pane == null || (pane?.width ?: 0) <= 0) {
             run()
             return
         }
         val fadeTo = 0.2f
-        tabRow?.animate()?.cancel()
-        tabRow?.animate()?.alpha(fadeTo)?.setDuration(FADE_OUT_MS)?.start()
         animateRows(0f, fadeTo, FADE_OUT_MS) {
             run()
             keyRows.forEach {
@@ -484,11 +487,9 @@ internal class KeyboardView(private val host: Host) {
                 it.alpha = fadeTo
             }
             animateRows(0f, 1f, FADE_IN_MS)
-            // 分类栏是重建出来的新行，接着淡回来，高亮换过去时不至于硬跳
             tabRow?.let { row ->
                 row.animate().cancel()
-                row.alpha = fadeTo
-                row.animate().alpha(1f).setDuration(FADE_IN_MS).start()
+                row.alpha = 1f
             }
         }
     }

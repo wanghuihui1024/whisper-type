@@ -191,10 +191,13 @@ internal object KeyboardLayouts {
     /**
      * 表情页：常用 emoji，点一下直接上屏。
      *
-     * 和三行符号 + 底部栏一样是 4 行，从符号页滑过来、点「表情」进来，
-     * 键盘高度都不跳。
+     * 底部不再另做一套（空格/回车那排），直接复用符号页的分类栏：‹ 返回 + 8 个分类 + ⌫。
+     * 这样从箭头那一类滑过来、或者点「表情」图标切过来，底下那排图标位置和图标本身
+     * 一格都不变，只是高亮从箭头挪到表情——滑动手感才连得上。
+     * 只有返回键的落点不同：表情是从符号页长出来的一页，所以退回箭头那一类，
+     * 再点一次 ‹ 返回 才回字母页。
      */
-    fun emojiRows(chinese: Boolean, enterLabel: String): List<RowSpec> {
+    fun emojiRows(): List<RowSpec> {
         val faces = listOf("😀", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😅", "😭")
         val hands = listOf("👍", "👎", "👏", "🙏", "💪", "🤝", "✌️", "👌", "🫶", "🤞")
         val misc = listOf("❤️", "💔", "🔥", "⭐", "🎉", "🎁", "☕", "🌙", "☀️", "🍀")
@@ -202,27 +205,9 @@ internal object KeyboardLayouts {
             RowSpec(faces.map { KeySpec(it, 1f, KeyAction.EmojiPick(it), textSize = KEY_LABEL_SIZE) }),
             RowSpec(hands.map { KeySpec(it, 1f, KeyAction.EmojiPick(it), textSize = KEY_LABEL_SIZE) }),
             RowSpec(misc.map { KeySpec(it, 1f, KeyAction.EmojiPick(it), textSize = KEY_LABEL_SIZE) }),
-            emojiBottomRow(chinese, enterLabel)
+            symbolTabRow(SymbolGroup.EMOJI, KeyAction.ToSymbols(SymbolGroup.ARROW))
         )
     }
-
-    /**
-     * 表情页底部行：返回 / 逗号 / 空格 / 句号 / 回车，合计 10 格。
-     *
-     * 表情现在是符号页的一个分类，所以这里的「返回」回符号页（停在原来那个分类），
-     * 从符号页再点一次「‹ 返回」才回字母页——和面板里的层级一致。
-     * 原来是「ABC + ‹」两个都回字母页，左边的 ABC 不像返回键、右边的 ‹ 又只有
-     * 十来个像素宽，进了表情页只看得到「怎么退出去」；现在合成一个带箭头的宽键。
-     */
-    fun emojiBottomRow(chinese: Boolean, enterLabel: String): RowSpec = RowSpec(
-        listOf(
-            KeySpec("‹ 返回", 1.6f, KeyAction.ToSymbols(), textSize = 13f),
-            KeySpec(punctLabel(",", chinese), 0.9f, KeyAction.Text(","), textSize = 20f),
-            KeySpec("空格", 5.1f, KeyAction.Space, textSize = 15f),
-            KeySpec(punctLabel(".", chinese), 0.9f, KeyAction.Text("."), textSize = 20f),
-            KeySpec(enterLabel, 1.5f, KeyAction.Enter, accent = true, textSize = 15f)
-        )
-    )
 
     // region 符号页：底部一排分类图标 + 上面三行符号（照微信输入法）
 
@@ -283,8 +268,8 @@ internal object KeyboardLayouts {
      * 分类从 7 个变 8 个（多一个「表情」），返回和 ⌫ 各收一点，
      * 8 个分类键统一 0.85 格：1.4 + 8×0.85 + 1.8 = 10。
      */
-    fun symbolTabRow(current: SymbolGroup): RowSpec = RowSpec(
-        listOf(KeySpec("‹ 返回", 1.4f, KeyAction.ToLetters, textSize = 13f)) +
+    fun symbolTabRow(current: SymbolGroup, back: KeyAction = KeyAction.ToLetters): RowSpec = RowSpec(
+        listOf(KeySpec("‹ 返回", 1.4f, back, textSize = 13f)) +
             SymbolGroup.values().map {
                 KeySpec(it.tabLabel, 0.85f, KeyAction.SymbolTab(it), highlight = it == current, textSize = 11f)
             } +

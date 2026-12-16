@@ -760,8 +760,20 @@ class AiImeService : InputMethodService() {
         override fun spaceTalkEnabled() = voice.holdTalkAvailable()
         override fun startVoiceHold() = voice.startHold()
         override fun endVoiceHold() = voice.endHold()
-        override fun symbolSwipeEnabled() = page == Page.SYMBOLS
+        // 表情页也吃横滑：从箭头滑出去以后总得能滑回来，
+        // 否则那一下滑到表情就"卡"在这儿，只能点图标退
+        override fun symbolSwipeEnabled() = page == Page.SYMBOLS || page == Page.EMOJI
         override fun swipeSymbolGroup(delta: Int) {
+            if (page == Page.EMOJI) {
+                // 表情页只管回退：往右滑（delta < 0）回到箭头那一类，和滑进来时对称
+                if (delta < 0) {
+                    page = Page.SYMBOLS
+                    symbolGroup = SymbolGroup.ARROW
+                    Prefs.symbolGroup = SymbolGroup.ARROW.name
+                    renderKeyboard()
+                }
+                return
+            }
             if (page != Page.SYMBOLS) return
             // 「表情」不是字符网格，单独占一整页，所以不参与取模循环；
             // 但用户会顺着图标顺序往后滑，所以停在最后一个分类（箭头）再往后滑就进表情页，
@@ -796,7 +808,7 @@ class AiImeService : InputMethodService() {
             KeyboardLayouts.t9Rows(chinese, enterLabel())
         }
         Page.SYMBOLS -> KeyboardLayouts.symbolRows(symbolGroup, Prefs.recentSymbols)
-        Page.EMOJI -> KeyboardLayouts.emojiRows(chinese, enterLabel())
+        Page.EMOJI -> KeyboardLayouts.emojiRows()
     }
 
     /** 键帽装配与触摸在 KeyboardView；组合态换分号位时由它直接改那一格 */
