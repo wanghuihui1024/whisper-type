@@ -56,6 +56,13 @@ internal class KeyboardView(private val host: Host) {
 
         /** 组合态下左下角那格显示分号而不是 ⇧ */
         fun semiSlotActive(): Boolean
+
+        /** 空格长按说话是否开启（设置里可关掉，回到纯拖光标） */
+        fun spaceTalkEnabled(): Boolean
+        /** 按下空格开始录音；返回 false 表示没开录（权限/账号没配好），照常出空格 */
+        fun startVoiceHold(): Boolean
+        /** 松开空格结束录音 */
+        fun endVoiceHold()
     }
 
     companion object {
@@ -270,14 +277,25 @@ internal class KeyboardView(private val host: Host) {
         }
 
     /**
-     * 空格键拖拽移动光标。
-     * 按下不消费事件（保留正常点击出空格），滑过阈值后接管并阻止这次上屏。
+     * 空格键：点一下出空格，按住说话，滑动拖光标。
+     *
+     * 三个动作挤在一个键上，优先级按「按住时长 → 位移」判：
+     * 按下先挂着，260ms 还没滑动就当按住说话；一旦滑过 6dp 立刻转成拖光标，
+     * 并取消说话计时——打字时顺手带一下空格不会被误录。
      */
     private fun setupSpaceCursorDrag(key: TextView) {
         val threshold = host.dp(6).toFloat()
         var downX = 0f
         var lastX = 0f
         var dragging = false
+        var talking = false
+
+        val startTalk = Runnable {
+            if (!dragging && host.spaceTalkEnabled() && host.startVoiceHold()) {
+                talking = true
+                key.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            }
+        }
 
         key.setOnTouchListener { _, event ->
             when (event.action) {
@@ -285,12 +303,16 @@ internal class KeyboardView(private val host: Host) {
                     downX = event.rawX
                     lastX = event.rawX
                     dragging = false
+                    talking = false
+                    handler.postDelayed(startTalk, 260)
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (talking) return@setOnTouchListener true
                     if (!dragging) {
                         if (Math.abs(event.rawX - downX) < threshold) return@setOnTouchListener false
                         dragging = true
+                        handler.removeCallbacks(startTalk)
                         key.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     }
                     val delta = event.rawX - lastX
@@ -303,6 +325,14 @@ internal class KeyboardView(private val host: Host) {
                 }
                 MotionEvent.ACTION_UP,
                 MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(startTalk)
+                    if (talking) {
+                        talking = false
+                        key.isPressed = false
+                        host.endVoiceHold()
+                        // 吃掉这次抬起：不然松手还会再补一个空格
+                        return@setOnTouchListener true
+                    }
                     val wasDragging = dragging
                     dragging = false
                     // 拖动过就不让这次触摸落到 onClick，避免多出一个空格

@@ -25,3 +25,13 @@ captures/
 
 # 编译错误日志（本机排查用）
 build_err.log
+
+# 本地素材与安装包（体积大，不入库）
+/build_video/
+/tools/logs/
+/tools/*.exe
+/tools/SHA256SUMS.txt
+/*.mp4
+/*.png
+/_old_aiime.kt
+/_t9patch.py

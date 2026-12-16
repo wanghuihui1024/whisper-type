@@ -244,6 +244,56 @@ object Prefs {
         get() = sp.getBoolean("voice_fix_suggest", true)
         set(v) = sp.edit().putBoolean("voice_fix_suggest", v).apply()
 
+    // ── 语音整理强度：原话 / 标准 / 精简 ──────────────────────────────
+    const val VOICE_LEVEL_RAW = "raw"
+    const val VOICE_LEVEL_STANDARD = "standard"
+    const val VOICE_LEVEL_TIGHT = "tight"
+
+    val VOICE_LEVELS = listOf(VOICE_LEVEL_RAW, VOICE_LEVEL_STANDARD, VOICE_LEVEL_TIGHT)
+
+    /**
+     * 说完之后怎么整理：原话（一个字不改，只补标点）、标准（改错字、去口水词）、
+     * 精简（重组成简洁成稿）。对标 MosMos 的三档精炼。
+     */
+    var voiceLevel: String
+        get() = sp.getString("voice_level", VOICE_LEVEL_STANDARD) ?: VOICE_LEVEL_STANDARD
+        set(v) = sp.edit().putString("voice_level", v).apply()
+
+    /** 空格长按说话：按住空格录音，松手上屏。默认开，空格拖光标的旧习惯可在设置里关掉。 */
+    var spaceHoldTalk: Boolean
+        get() = sp.getBoolean("space_hold_talk", true)
+        set(v) = sp.edit().putBoolean("space_hold_talk", v).apply()
+
+    /** 说完直接发送：语音上屏后自动执行宿主的发送动作（聊天场景省一次点击）。 */
+    var voiceAutoSend: Boolean
+        get() = sp.getBoolean("voice_auto_send", false)
+        set(v) = sp.edit().putBoolean("voice_auto_send", v).apply()
+
+    /** 说完给几条更得体的说法：语音上屏后生成 2~3 条改写版，点一下替换。 */
+    var voiceReplyAlt: Boolean
+        get() = sp.getBoolean("voice_reply_alt", true)
+        set(v) = sp.edit().putBoolean("voice_reply_alt", v).apply()
+
+    /** 按应用自动切语气：微信/QQ 走口语短句，邮件/文档走正式完整句，终端不润色。 */
+    var sceneTone: Boolean
+        get() = sp.getBoolean("scene_tone", true)
+        set(v) = sp.edit().putBoolean("scene_tone", v).apply()
+
+    /** 键盘高度百分比（80~120），作用在字母键行高上。 */
+    var keyboardHeightPct: Int
+        get() = sp.getInt("keyboard_height_pct", 100).coerceIn(80, 120)
+        set(v) = sp.edit().putInt("keyboard_height_pct", v.coerceIn(80, 120)).apply()
+
+    /** 剪贴板历史是否加密落盘（默认关：退出即清）。开了才能在重启后接着用。 */
+    var clipPersist: Boolean
+        get() = sp.getBoolean("clip_persist", false)
+        set(v) = sp.edit().putBoolean("clip_persist", v).apply()
+
+    /** 剪贴板历史的加密 JSON（存进加密 SharedPreferences）。 */
+    var clipHistoryRaw: String
+        get() = sp.getString("clip_history", "") ?: ""
+        set(v) = sp.edit().putString("clip_history", v).apply()
+
     /**
      * 问一下 AI 时是否展示模型思考过程。
      * 开启后能看到推理文字实时滚动，但推理模型会慢很多（实测 1.2s vs 22s）。

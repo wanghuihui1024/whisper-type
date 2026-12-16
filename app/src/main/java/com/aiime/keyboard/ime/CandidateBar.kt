@@ -22,6 +22,7 @@ import com.aiime.keyboard.ui.SwapHost
 import com.aiime.keyboard.ui.ChipKind
 import com.aiime.keyboard.ui.ChipPool
 import com.aiime.keyboard.ui.ChipSpec
+import com.aiime.keyboard.ui.PageSwipeRow
 
 /**
  * 候选栏：编码行 + 候选横滚行 + 翻页/展开按钮，以及它和状态区（提示行 + 模型行）的叠层互换。
@@ -58,6 +59,9 @@ class CandidateBar(
         fun voiceStatus(): String?
         /** 语音纠错建议的修正文本 */
         fun voiceFix(): String?
+        /** 语音成稿备选：说完一句给几条改写版 */
+        fun voiceAlts(): List<String>
+        fun applyVoiceAlt(text: String)
         fun applyVoiceFix(fix: String)
         fun dropVoiceFix()
         /** 上屏后的联想词 */
@@ -159,13 +163,19 @@ class CandidateBar(
         )
         bar.addView(preeditRow)
         // ── 第 2 行：候选横滚 + 翻页/展开 ───────────────────────────────
-        val candidateRowHost = LinearLayout(host.context()).apply {
+        // 候选行外面这层负责「左右滑动翻页」，见 PageSwipeRow：
+        // 快滑或滚到尽头就翻页，慢拖仍然交给候选条自己滚。
+        val candidateRowHost = PageSwipeRow(host.context()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 host.dp(rowHeightDp)
             )
+            onPage = { forward ->
+                val moved = if (forward) RimeEngine.pageNext() else RimeEngine.pagePrev()
+                if (moved) refresh(pageTurn = true, forward = forward)
+            }
         }
         candidateRow = LinearLayout(host.context()).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -187,6 +197,7 @@ class CandidateBar(
         }
         scroll.addView(candidateRow)
         candidateScroll = scroll
+        candidateRowHost.scrollHost = scroll
         candidateRowHost.addView(scroll)
         val rowWrap = LinearLayout(host.context()).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -367,6 +378,31 @@ class CandidateBar(
             return
         }
 
+        // 语音成稿备选：说完一句准备发出去的话，几条改写版并排，点一条整段替换
+        val alts = host.voiceAlts()
+        if (alts.isNotEmpty() && comp?.preedit.isNullOrEmpty()) {
+            applySwap(true)
+            updatePageButtons(0, true, hasCandidates = false)
+            preedit.text = host.string(R.string.voice_alts_hint)
+            preedit.visibility = View.VISIBLE
+            chips.clear(row)
+            alts.forEach { alt ->
+                row.addView(
+                    voiceFixChip(
+                        if (alt.length > 12) alt.take(12) + "…" else alt,
+                        true
+                    ) { host.applyVoiceAlt(alt) }
+                )
+            }
+            row.addView(
+                voiceFixChip(host.string(R.string.voice_fix_keep), false) {
+                    host.dropVoiceFix()
+                    refresh()
+                }
+            )
+            return
+        }
+
         // AI 纠错建议：不自动改写，把修正版和「保留原文」并排放，用户点一下才生效
         val fix = host.voiceFix()
         if (fix != null && comp?.preedit.isNullOrEmpty()) {
@@ -399,7 +435,10 @@ class CandidateBar(
             val pickCode = RimeEngine.rawInput()
             Perf.mark("ui.raw", tRaw)
             val tOrder = System.nanoTime()
+            // 长按删过的词不再出现；按文本过滤，不按下标，不会影响 pageIndex 回选
+            val schema = RimeEngine.currentSchema()
             val list = orderCandidates(raw, pickCode)
+                .filterNot { CandidateMemory.isBlocked(schema, pickCode, it.text) }
             Perf.mark("ui.order", tOrder)
             updatePageButtons(comp.pageNumber, comp.isLastPage, list.isNotEmpty())
             if (list.isEmpty()) {

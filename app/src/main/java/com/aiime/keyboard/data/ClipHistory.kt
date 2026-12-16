@@ -22,6 +22,10 @@ object ClipHistory {
 
     private const val MAX = 30
 
+    /** 落盘时的条数 / 单条长度上限：加密 SharedPreferences 不适合存大块文本 */
+    private const val PERSIST_MAX = 20
+    private const val PERSIST_TEXT_MAX = 2000
+
     private val items = ArrayDeque<ClipItem>()
     private var listener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var manager: ClipboardManager? = null
@@ -38,6 +42,9 @@ object ClipHistory {
         if (listener != null) return
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         manager = cm
+        // 开了「保留到下次」就先把手里的历史捞回来，再挂监听——
+        // 顺序反了的话，挂上时抓到的那条会被随后 load 的清空覆盖掉
+        load()
         val l = ClipboardManager.OnPrimaryClipChangedListener {
             if (paused) return@OnPrimaryClipChangedListener
             readCurrent(cm)?.let { add(it) }
@@ -46,6 +53,48 @@ object ClipHistory {
         listener = l
         // 挂上时先抓一次当前内容（安全模式下不抓）
         if (!paused) readCurrent(cm)?.let { add(it) }
+    }
+
+    /**
+     * 从加密存储恢复历史（只有开了「保留到下次」才存过东西）。
+     * 30 条 × 4KB 全塞进 SharedPreferences 太大，落盘时统一截到 20 条 / 2000 字。
+     */
+    private fun load() {
+        if (!Prefs.clipPersist) return
+        val raw = Prefs.clipHistoryRaw
+        if (raw.isBlank()) return
+        runCatching {
+            val arr = org.json.JSONArray(raw)
+            val restored = ArrayList<ClipItem>(arr.length())
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val t = o.optString("t")
+                if (t.isNotBlank()) {
+                    restored.add(ClipItem(t, o.optLong("at"), o.optBoolean("p")))
+                }
+            }
+            if (restored.isNotEmpty()) {
+                items.clear()
+                restored.forEach { items.addLast(it) }
+            }
+        }
+    }
+
+    /** 落盘：只在用户开了开关时写，且写的是快照，不阻塞添加 */
+    private fun persist() {
+        if (!Prefs.clipPersist) return
+        runCatching {
+            val arr = org.json.JSONArray()
+            items.take(PERSIST_MAX).forEach { item ->
+                arr.put(
+                    org.json.JSONObject()
+                        .put("t", item.text.take(PERSIST_TEXT_MAX))
+                        .put("at", item.at)
+                        .put("p", item.pinned)
+                )
+            }
+            Prefs.clipHistoryRaw = arr.toString()
+        }
     }
 
     fun detach() {
@@ -110,6 +159,7 @@ object ClipHistory {
         items.removeAll { it.text == text }
         items.addFirst(ClipItem(text, System.currentTimeMillis(), existing?.pinned ?: false))
         trim()
+        persist()
     }
 
     /** 超限时优先丢「未置顶」的最旧条目，置顶的一个都不动 */
@@ -127,6 +177,7 @@ object ClipHistory {
 
     fun remove(text: String) {
         items.removeAll { it.text == text }
+        persist()
     }
 
     fun togglePin(text: String) {
@@ -142,12 +193,17 @@ object ClipHistory {
         } else {
             items.addFirst(toggled)
         }
+        persist()
     }
 
     /** 清空时保留置顶条目 */
     fun clearUnpinned() {
         items.removeAll { !it.pinned }
+        persist()
     }
 
-    fun clear() = items.clear()
+    fun clear() {
+        items.clear()
+        persist()
+    }
 }

@@ -15,9 +15,12 @@ import com.aiime.keyboard.R
 import com.aiime.keyboard.SETTINGS_ANCHOR_MODEL
 import com.aiime.keyboard.SETTINGS_ANCHOR_VOICE
 import com.aiime.keyboard.ai.AiClient
+import com.aiime.keyboard.ai.AppScene
 import com.aiime.keyboard.ai.AsrClient
 import com.aiime.keyboard.ai.ReplyEngine
+import com.aiime.keyboard.ai.ScenePolicy
 import com.aiime.keyboard.ai.VoiceRecorder
+import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.VoiceText
@@ -164,11 +167,20 @@ class VoiceController(private val host: Host) {
     /** AI 纠错建议文本；非空时候选栏显示「用修正版 / 保留原文」供选择 */
     private var voiceFix: String? = null
 
+    /**
+     * 语音成稿备选：说完一句准备发出去的话，给 2~3 条更得体的说法。
+     * 和 [voiceFix] 互斥（同一行放不下两组），优先显示备选。
+     */
+    private var voiceAlts: List<String> = emptyList()
+
     /** 当前语音状态文本；候选栏渲染时读它决定编码行显示什么 */
     val status: String? get() = voiceStatus
 
     /** 待用户确认的 AI 纠正版；null 表示没有建议 */
     val fix: String? get() = voiceFix
+
+    /** 待用户挑选的改写版；空表示没有 */
+    val alts: List<String> get() = voiceAlts
 
     private val voiceTick = object : Runnable {
         override fun run() {
@@ -278,6 +290,7 @@ class VoiceController(private val host: Host) {
         updateVoiceIcon()
         voiceChars = 0
         voiceFix = null
+        voiceAlts = emptyList()
         voiceCommitted.setLength(0)
         voiceDots = 0
         voiceSpoke = false
@@ -293,6 +306,42 @@ class VoiceController(private val host: Host) {
         startChunkLoop()
         return true
     }
+
+    /**
+     * 空格长按说话：按下即开录，松手上屏（对标豆包输入法的「空格按住说话」）。
+     * 语音入口从「点麦克风 → 看面板 → 说话」压成一个动作，聊天时不用离开打字的手指。
+     *
+     * @return 是否真的开始录音；权限/账号没配好时返回 false，空格照旧出空格
+     */
+    fun startHold(): Boolean {
+        if (recognizing) return false
+        // 没配语音时保持「空格就是空格」：这里不去跳设置页。
+        // 打字时按住空格多停半秒很常见，为此弹走一个设置页会非常烦人。
+        if (ContextCompat.checkSelfPermission(
+                host.context(), Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) return false
+
+        if (Prefs.activeProvider()?.ready != true) return false
+        if (Prefs.asrProvider() == null) return false
+
+        if (recorder.isRecording) {
+            holdActive = true
+            return true
+        }
+        holdActive = start()
+        return holdActive
+    }
+
+    /** 松手：结束本轮录音，走和麦克风一样的收尾流程 */
+    fun endHold() {
+        if (!holdActive) return
+        holdActive = false
+        if (recorder.isRecording) finish()
+    }
+
+    /** 空格键此刻是否该走「按住说话」而不是拖光标 */
+    fun holdTalkAvailable(): Boolean = Prefs.spaceHoldTalk
 
     /**
      * 麦克风「按住说话」：按住 180ms 进入对讲模式，松手即结束；
@@ -376,7 +425,10 @@ class VoiceController(private val host: Host) {
             }
             val text = result.getOrNull()
             if (!text.isNullOrBlank()) {
-                val cleaned = VoiceText.stripFillers(VoiceText.stripEmoji(text))
+                // 「原话」档连「嗯、啊」都不动：用户要的就是逐字稿
+                val base = VoiceText.stripEmoji(text).trim()
+                val cleaned = if (Prefs.voiceLevel == Prefs.VOICE_LEVEL_RAW) base
+                else VoiceText.stripFillers(base)
                 withContext(Dispatchers.Main) {
                     // 先判整句指令（「换行」这类），再做标点词替换
                     if (!tryVoiceCommand(cleaned)) {
@@ -541,44 +593,115 @@ class VoiceController(private val host: Host) {
             }
             // 标点/翻译是锦上添花，放到状态复位之后再做，且限时，
             // 不能因为它慢就把键盘锁在「正在识别」。
-            withTimeoutOrNull(10_000) {
-                if (Prefs.voiceTranslateEnabled) translateVoicePass() else proposeVoiceFix()
+            val scene = currentScene()
+            val autoSend = Prefs.voiceAutoSend && !host.editingInPanel() &&
+                (ScreenContextStore.current?.isChat == true ||
+                    ScenePolicy.allowsAutoSend(scene))
+            withTimeoutOrNull(12_000) {
+                if (Prefs.voiceTranslateEnabled) {
+                    translateVoicePass()
+                } else {
+                    // 说了算：整理后直接替换原文，再交给下面的自动发送；
+                    // 没开自动发送就把整理版挂成候选，用户自己决定要不要换
+                    polishPass(autoApply = autoSend)
+                    if (!autoSend) offerAlternatives(scene)
+                }
+            }
+            if (autoSend && voiceChars > 0) {
+                Diag.d("voice auto send")
+                host.sendEnter()
             }
         }
     }
 
+    /** 当前界面属于哪类场景：读屏的包名 + 应用名，读不到就算通用。 */
+    private fun currentScene(): AppScene {
+        val ctx = ScreenContextStore.current
+        return ScenePolicy.of(ctx?.packageName, ctx?.appLabel)
+    }
+
     /**
-     * 语音纠错候选（对标微信输入法）：识别完不自动改写，而是算出修正版放进候选栏，
-     * 用户点一下才替换，避免模型自作主张改坏原文。
+     * 语音整理：按「原话 / 标准 / 精简」整理本段语音。
+     *
+     * 不自动改写是默认行为（对标微信输入法的纠错候选）：AI 偶尔会自作主张，
+     * 让用户点一下才替换，最坏情况只是没点。开了「说完直接发送」才就地替换——
+     * 那条路径上用户已经表达过「说完就发」，中间停下来问一次反而打断。
      */
-    private suspend fun proposeVoiceFix() {
-        if (!Prefs.voiceFixSuggest) return
+    private suspend fun polishPass(autoApply: Boolean) {
+        if (Prefs.voiceLevel == Prefs.VOICE_LEVEL_RAW) return
+        // 用户把「语音纠错候选」关掉 = 不想让模型碰识别结果；自动发送那条路例外，
+        // 因为那里已经没有「点一下才替换」的机会，整理是发送前的必要一步
+        if (!autoApply && !Prefs.voiceFixSuggest) return
         val raw = voiceCommitted.toString()
         if (raw.length < 4) return
         val provider = Prefs.activeProvider() ?: return
         if (!provider.ready) return
 
         val fixed = withContext(Dispatchers.IO) {
-            runCatching {
-                AiClient.chat(
-                    provider = provider,
-                    system = VOICE_FIX_PROMPT,
-                    user = raw,
-                    maxTokens = (raw.length * 2 + 64).coerceAtMost(2000),
-                    temperature = 0.05
-                ).trim()
-            }.getOrNull()
+            runCatching { ReplyEngine.polish(provider, raw, Prefs.voiceLevel) }.getOrNull()
         } ?: return
 
         if (fixed.isEmpty() || fixed == raw) return
         // 长度突变说明模型在自由发挥，宁可不用
         if (fixed.length > raw.length * 2 + 20 || fixed.length < raw.length / 3) {
-            Diag.d("voice fix skipped: raw=${raw.length} fixed=${fixed.length}")
+            Diag.d("voice polish skipped: raw=${raw.length} fixed=${fixed.length}")
+            return
+        }
+        if (autoApply) {
+            applyFix(fixed)
             return
         }
         voiceFix = fixed
-        Diag.d("voice fix ready: ${raw.length} -> ${fixed.length}")
+        Diag.d("voice polish ready: ${raw.length} -> ${fixed.length}")
         host.refreshCandidates()
+    }
+
+    /**
+     * 语音成稿备选：用户刚说了一句要发出去的话，给几条更得体的写法。
+     * 只在聊天/社交场景出——在终端里给「更客气一点的说法」纯属添乱。
+     */
+    private suspend fun offerAlternatives(scene: AppScene) {
+        if (!Prefs.voiceReplyAlt) return
+        if (scene != AppScene.CHAT && scene != AppScene.SOCIAL && scene != AppScene.OTHER) return
+        val raw = voiceCommitted.toString()
+        if (raw.length < 4) return
+        val provider = Prefs.activeProvider() ?: return
+        if (!provider.ready) return
+
+        val list = withContext(Dispatchers.IO) {
+            runCatching { ReplyEngine.alternatives(provider, raw, scene, 3) }.getOrNull()
+        } ?: return
+        val cleaned = list
+            .map { it.trim().trim('"', '“', '”') }
+            .filter { it.isNotBlank() && it != raw && it.length <= raw.length * 2 + 20 }
+            .distinct()
+            .take(3)
+        if (cleaned.isEmpty()) return
+        voiceAlts = cleaned
+        // 备选比单一的「整理版」更有用，同一行让位给它
+        voiceFix = null
+        Diag.d("voice alts: ${cleaned.joinToString(" | ").take(120)}")
+        host.refreshCandidates()
+    }
+
+    /** 选用一条备选：整段替换，并把其余备选收起来 */
+    fun applyAlt(text: String) {
+        voiceAlts = emptyList()
+        applyFix(text)
+    }
+
+    /** 用户开始打字：语音建议已经过期，收起来，别在下次上屏后又冒出来 */
+    fun notifyUserTyped() {
+        var dirty = false
+        if (voiceFix != null) {
+            voiceFix = null
+            dirty = true
+        }
+        if (voiceAlts.isNotEmpty()) {
+            voiceAlts = emptyList()
+            dirty = true
+        }
+        if (dirty) host.refreshCandidates()
     }
 
     /** 应用纠错建议：只在原文没被用户改动过时才替换 */

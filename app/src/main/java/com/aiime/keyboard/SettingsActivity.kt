@@ -327,6 +327,25 @@ class SettingsActivity : AppCompatActivity() {
         val c = binding.themeCard
         c.removeAllViews()
 
+        // 键盘高度：手小 / 单手时调低一档，拇指不用再往上够。
+        // 只改字母行高，候选栏和底行不动，输入法窗口下一次弹出时生效。
+        c.addView(
+            FormUi.sliderRow(
+                this,
+                getString(R.string.pref_keyboard_height),
+                Prefs.keyboardHeightPct,
+                min = 80,
+                max = 120,
+                format = { "$it%" }
+            ) { Prefs.keyboardHeightPct = it }
+        )
+        c.addView(
+            FormUi.label(this, getString(R.string.pref_keyboard_height_sub), 11f, R.color.muted).apply {
+                setPadding(FormUi.dp(this@SettingsActivity, 16), 0, FormUi.dp(this@SettingsActivity, 16), FormUi.dp(this@SettingsActivity, 10))
+            }
+        )
+        c.addView(FormUi.divider(this))
+
         val selected = when (SkinManager.mode()) {
             SkinManager.MODE_LIGHT -> 1
             SkinManager.MODE_DARK -> 2
@@ -918,9 +937,66 @@ class SettingsActivity : AppCompatActivity() {
                     .show()
             }
         )
-        c.addView(FormUi.divider(this))
-        // 翻译开启时识别结果会被直接改写，纠错候选就没机会出来，所以这一行置灰
+        // 翻译开启时识别结果会被直接改写，整理 / 备选 / 纠错都没机会出来，相关行统一置灰
         val translateOn = Prefs.voiceTranslateEnabled
+        c.addView(FormUi.divider(this))
+        // 语音整理强度：原话只补标点、标准改错字去口水、精简压成成稿
+        c.addView(
+            FormUi.optionRow(
+                this,
+                getString(R.string.pref_voice_level),
+                listOf(
+                    getString(R.string.voice_level_raw),
+                    getString(R.string.voice_level_standard),
+                    getString(R.string.voice_level_tight)
+                ),
+                Prefs.VOICE_LEVELS.indexOf(Prefs.voiceLevel).coerceAtLeast(0)
+            ) { index ->
+                Prefs.voiceLevel = Prefs.VOICE_LEVELS[index]
+                renderVoice()
+            }
+        )
+        c.addView(
+            FormUi.label(this, getString(R.string.pref_voice_level_sub), 11f, R.color.muted).apply {
+                setPadding(
+                    FormUi.dp(this@SettingsActivity, 16), 0,
+                    FormUi.dp(this@SettingsActivity, 16), FormUi.dp(this@SettingsActivity, 10)
+                )
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_space_hold),
+                getString(R.string.pref_space_hold_sub),
+                Prefs.spaceHoldTalk
+            ) { Prefs.spaceHoldTalk = it }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_voice_autosend),
+                getString(R.string.pref_voice_autosend_sub),
+                Prefs.voiceAutoSend,
+                enabled = !translateOn
+            ) {
+                Prefs.voiceAutoSend = it
+                renderVoice()
+            }
+        )
+        c.addView(FormUi.divider(this))
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_voice_alt),
+                getString(R.string.pref_voice_alt_sub),
+                Prefs.voiceReplyAlt,
+                enabled = !translateOn && !Prefs.voiceAutoSend
+            ) { Prefs.voiceReplyAlt = it }
+        )
+        // 翻译开启时识别结果会被直接改写，纠错候选就没机会出来，所以这一行置灰
         c.addView(
             FormUi.switchRow(
                 this,
@@ -1062,6 +1138,16 @@ class SettingsActivity : AppCompatActivity() {
                 Prefs.tone = Prefs.TONES[index]
                 renderAi()
             }
+        )
+        c.addView(FormUi.divider(this))
+        // 读屏已经有包名，语气跟着应用走：邮件里别再「哈哈」，终端里别润色
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_scene_tone),
+                getString(R.string.pref_scene_tone_sub),
+                Prefs.sceneTone
+            ) { Prefs.sceneTone = it }
         )
     }
 
@@ -1328,6 +1414,24 @@ class SettingsActivity : AppCompatActivity() {
     private fun renderSystem() {
         val c = binding.sysCard
         c.removeAllViews()
+        // 剪贴板历史：默认只存内存，开了才加密落盘。放在系统组里，
+        // 和「备份/隐私」这类影响数据的开关待在一起。
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_clip_persist),
+                getString(
+                    if (Prefs.clipPersist) R.string.clip_persist_on
+                    else R.string.pref_clip_persist_sub
+                ),
+                Prefs.clipPersist
+            ) { on ->
+                Prefs.clipPersist = on
+                if (on) com.aiime.keyboard.data.ClipHistory.attach(this) else Prefs.clipHistoryRaw = ""
+                renderSystem()
+            }
+        )
+        c.addView(FormUi.divider(this))
         c.addView(
             FormUi.linkRow(
                 this,

@@ -533,4 +533,27 @@
     <string name="onboard_step4_body">到系统设置里给轻语开启无障碍权限，AI 才看得懂聊天内容；不开也能正常打字</string>
     <string name="onboard_step_done">已启用</string>
     <string name="onboard_step_todo">待完成</string>
+
+    <!-- v1.3 语音整理 / 空格说话 / 场景语气 / 键盘高度 / 剪贴板落盘 -->
+    <string name="voice_alts_hint">更得体的说法 · 点一条替换</string>
+    <string name="pref_voice_level">语音整理强度</string>
+    <string name="pref_voice_level_sub">说完怎么整理：原话只补标点，精简会压成成稿</string>
+    <string name="voice_level_raw">原话</string>
+    <string name="voice_level_standard">标准</string>
+    <string name="voice_level_tight">精简</string>
+    <string name="pref_space_hold">空格按住说话</string>
+    <string name="pref_space_hold_sub">按住空格录音、松手上屏；关掉则空格只拖光标</string>
+    <string name="pref_voice_autosend">说完直接发送</string>
+    <string name="pref_voice_autosend_sub">聊天里语音上屏后自动发送（先按整理强度整理再发）</string>
+    <string name="pref_voice_alt">说完给几条更得体的说法</string>
+    <string name="pref_voice_alt_sub">聊天/社交场景生成 3 条改写版，点一条替换刚说的那句</string>
+    <string name="pref_scene_tone">按应用自动切语气</string>
+    <string name="pref_scene_tone_sub">微信/QQ 走口语短句，邮件/文档走正式完整句，终端不润色</string>
+    <string name="pref_keyboard_height">键盘高度</string>
+    <string name="pref_keyboard_height_sub">调字母键行高，手小或单手时调低一档更好按</string>
+    <string name="pref_clip_persist">剪贴板历史保留到下次</string>
+    <string name="pref_clip_persist_sub">默认只存内存、退出即清；开启后加密落盘，重启还能接着用</string>
+    <string name="clip_persist_on">已开启：重启后保留最近 20 条（加密存储）</string>
+    <string name="candidate_forgotten">已不再推荐「%1$s」</string>
+    <string name="candidate_long_press_hint">长按候选可不再推荐</string>
 </resources>

@@ -12,7 +12,9 @@ import android.widget.TextView
 import com.aiime.keyboard.Diag
 import com.aiime.keyboard.R
 import com.aiime.keyboard.ai.AiException
+import com.aiime.keyboard.ai.AppScene
 import com.aiime.keyboard.ai.ReplyEngine
+import com.aiime.keyboard.ai.ScenePolicy
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.theme.SkinDrawables
@@ -116,8 +118,13 @@ class SuggestionController(
         placeholder(host.string(R.string.kb_generating))
 
         scope.launch {
+            val scene = ScenePolicy.of(ctx?.packageName, ctx?.appLabel)
             val result = runCatching {
-                ReplyEngine.suggest(provider, ctx, draft, Prefs.suggestCount, Prefs.tone)
+                ReplyEngine.suggest(
+                    provider, ctx, draft, Prefs.suggestCount,
+                    Prefs.tone,
+                    if (Prefs.sceneTone) scene else AppScene.OTHER
+                )
             }
             generating = false
             host.progress()?.visibility = View.GONE

@@ -55,8 +55,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // 发版只改这两个数字：versionCode 必须递增，否则老版本收不到更新提示
-        versionCode = 17
-        versionName = "1.2.14"
+        versionCode = 19
+        versionName = "1.3.1"
         resourceConfigurations += listOf("zh", "en")
 
         // 只保留真机用得到的 ARM 两个 ABI。

@@ -25,7 +25,8 @@ object ReplyEngine {
         context: ScreenContext?,
         draft: String,
         count: Int,
-        tone: String
+        tone: String,
+        scene: AppScene = AppScene.OTHER
     ): List<String> = withContext(Dispatchers.IO) {
         if (context == null && draft.isBlank()) {
             throw AiException("还没有读到聊天内容，请先打开聊天界面")
@@ -50,8 +51,9 @@ object ReplyEngine {
             }
             appendLine()
             appendLine("要求：")
-            appendLine("1. 输出 $count 条回复，每条不超过 30 个字，口语化，像真人打字。")
-            appendLine("2. 语气：$tone。")
+            appendLine("1. 输出 $count 条回复，每条不超过 ${ScenePolicy.maxChars(scene)} 个字，像真人打字。")
+            appendLine("2. 语气：${ScenePolicy.toneFor(scene, tone)}。")
+            appendLine("3. 场景：现在是「${scene.label}」；按这个场景的写法来，不要串味。")
             appendLine("3. 各条角度要有区别：直接回应 / 补充信息或推进话题 / 关心或幽默。")
             appendLine("4. 不要复述对方的话，不要出现“建议”“回复”等字样，不要加引号。")
             appendLine("5. 不要编造具体的时间、金额、地址等事实。")
@@ -104,6 +106,74 @@ object ReplyEngine {
                 temperature = 0.2
             ).trim().trim('"', '“', '”')
         }
+
+    /**
+     * 语音整理：把一段口语按档位整理成可上屏的文字。
+     *
+     * - raw：一个字都不动，只补标点（严格到连口水词都保留）；
+     * - standard：补标点 + 改同音错字 + 删「嗯、那个、就是说」这类口水词，不换同义词、不改结构；
+     * - tight：在 standard 基础上合并重复、压缩冗余，重组成一句干净的成稿，但不新增信息。
+     */
+    suspend fun polish(provider: Provider, text: String, level: String): String =
+        withContext(Dispatchers.IO) {
+            val rule = when (level) {
+                "raw" ->
+                    "只补标点和断句，一个字都不要改：不删口水词、不改错字、不换同义词、不合并句子。"
+                "tight" ->
+                    "补标点、改同音错字、删掉「嗯、啊、那个、就是说、然后然后」这类口水词和重复，" +
+                        "再把整段重组成一句简洁的成稿。可以合并句子、删冗余，但绝不新增原文没有的信息。"
+                else ->
+                    "补标点、改同音错字、删掉「嗯、啊、那个、就是说、然后然后」这类口水词。" +
+                        "不要换同义词、不要调整句子顺序、不要合并句子，长度要和原文接近。"
+            }
+            val prompt = buildString {
+                appendLine("语音原文：")
+                appendLine(text)
+                appendLine()
+                appendLine("整理规则：$rule")
+                appendLine("只输出整理后的文字本身：不要解释、不要引号、不要额外换行。")
+            }
+            AiClient.chat(
+                provider,
+                "你是中文语音输入的整理器，只做规则允许的改动。",
+                prompt,
+                maxTokens = (text.length * 2 + 120).coerceAtMost(1600),
+                temperature = 0.05
+            ).trim().trim('"', '“', '”')
+        }
+
+    /**
+     * 语音成稿备选：用户刚说了一句准备发出去的话，给几条更得体的写法。
+     *
+     * 与 [rewrite] 的区别：这里一次出多条、各条角度不同，用户扫一眼挑一条替换，
+     * 适合「说完才发现太冲/太啰嗦」的聊天场景。
+     */
+    suspend fun alternatives(
+        provider: Provider,
+        text: String,
+        scene: AppScene,
+        count: Int
+    ): List<String> = withContext(Dispatchers.IO) {
+        val prompt = buildString {
+            appendLine("用户刚说出一句话，准备发在「${scene.label}」场景里：")
+            appendLine(text)
+            appendLine()
+            appendLine("请给出 $count 条更得体的说法，要求：")
+            appendLine("1. 每条不超过 ${ScenePolicy.maxChars(scene)} 个字，语气：${ScenePolicy.toneFor(scene, "自然")}")
+            appendLine("2. 各条角度要有区别：更简洁 / 更客气 / 更明确")
+            appendLine("3. 保持原意，不要新增时间、金额、承诺等原文没有的信息")
+            appendLine("4. 不要解释、不要编号、不要引号")
+            append("只输出 JSON 字符串数组，例如 [\"好的\",\"我看看\",\"稍等我确认下\"]")
+        }
+        val raw = AiClient.chat(
+            provider,
+            "你是中文表达助手。只输出 JSON 数组。",
+            prompt,
+            maxTokens = 400,
+            temperature = 0.8
+        )
+        parse(raw, count)
+    }
 
     /**
      * 裁剪屏幕上下文：只保留最近一段，防止长聊天把 prompt 撑爆。

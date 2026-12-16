@@ -35,6 +35,7 @@ object CandidateMemory {
             context, "aiime_candidate_memory_enc", "aiime_candidate_memory"
         )
         load()
+        loadBlocked()
     }
 
     private fun keyOf(schema: String, code: String): String = "$schema|$code"
@@ -112,5 +113,64 @@ object CandidateMemory {
             .sortedByDescending { it.value }
             .take(limit)
             .map { it.key }
+    }
+
+    // region 候选屏蔽（长按候选「不再推荐」）
+
+    /** schema|code -> 被屏蔽的词。和选择记忆分开存，用户清空学习记录时不至于连屏蔽一起忘了。 */
+    private val blocked = HashMap<String, MutableSet<String>>()
+
+    private fun loadBlocked() {
+        blocked.clear()
+        if (!::sp.isInitialized) return
+        runCatching {
+            val obj = JSONObject(sp.getString("blocked", "{}") ?: "{}")
+            obj.keys().forEach { key ->
+                val arr = obj.optJSONArray(key) ?: return@forEach
+                val set = LinkedHashSet<String>()
+                for (i in 0 until arr.length()) set.add(arr.optString(i))
+                if (set.isNotEmpty()) blocked[key] = set
+            }
+        }
+    }
+
+    private fun saveBlocked() {
+        if (!::sp.isInitialized) return
+        val snapshot = blocked.mapValues { LinkedHashSet(it.value) }
+        SAVER.execute {
+            runCatching {
+                val obj = JSONObject()
+                snapshot.forEach { (key, set) ->
+                    val arr = org.json.JSONArray()
+                    set.forEach { arr.put(it) }
+                    obj.put(key, arr)
+                }
+                sp.edit().putString("blocked", obj.toString()).apply()
+            }
+        }
+    }
+
+    /** 这个词在这个编码下被用户长按删掉过：候选里不再出现。 */
+    fun isBlocked(schema: String, code: String, word: String): Boolean {
+        if (code.isBlank() || word.isBlank()) return false
+        return blocked[keyOf(schema, code)]?.contains(word) == true
+    }
+
+    /**
+     * 长按候选「不再推荐」：把这个词从该编码下屏蔽掉，同时清掉它的选择次数，
+     * 否则下次排序又会把它顶到第一。
+     */
+    fun block(schema: String, code: String, word: String) {
+        if (code.isBlank() || word.isBlank()) return
+        blocked.getOrPut(keyOf(schema, code)) { LinkedHashSet() }.add(word)
+        cache[keyOf(schema, code)]?.remove(word)
+        saveBlocked()
+        save()
+    }
+
+    /** 恢复所有屏蔽词（设置里「恢复候选」用）。 */
+    fun clearBlocked() {
+        blocked.clear()
+        saveBlocked()
     }
 }

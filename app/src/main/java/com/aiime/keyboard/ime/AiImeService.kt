@@ -288,8 +288,16 @@ class AiImeService : InputMethodService() {
     private var toolsHintTries = 0
 
 
-    /** 键盘行高，集中在这里调，改大小只动这两处 */
-    private val keyRowHeightDp = 42
+    /**
+     * 键盘行高，集中在这里调，改大小只动这两处。
+     * 设置里的「键盘高度」是百分比（80~120），乘在 42dp 的基准上——
+     * 手小/单手时调低一档能少伸一截拇指，这是输入法最常被抱怨的地方。
+     */
+    private val keyRowHeightDp: Int
+        get() = (42 * Prefs.keyboardHeightPct / 100f).toInt()
+
+    /** 上次渲染用的高度百分比；设置改了要在下次弹键盘时整块重建 */
+    private var builtHeightPct = 100
 
     /**
      * 底行下面给系统手势横线（导航栏）让出的高度。
@@ -752,10 +760,14 @@ class AiImeService : InputMethodService() {
         override fun shift() = this@AiImeService.shift
         override fun shiftLock() = this@AiImeService.shiftLock
         override fun semiSlotActive() = semiSlotActive
+        override fun spaceTalkEnabled() = voice.holdTalkAvailable()
+        override fun startVoiceHold() = voice.startHold()
+        override fun endVoiceHold() = voice.endHold()
     }
 
     private fun renderKeyboard() {
         val b = binding ?: run { Diag.e("renderKeyboard: binding=null"); return }
+        builtHeightPct = Prefs.keyboardHeightPct
         kb.render(b, kbHost.rows(), kbHost.rowHeightPx())
         Diag.d("renderKeyboard done $page")
     }
@@ -905,9 +917,10 @@ class AiImeService : InputMethodService() {
     /** 设置页改了布局/方案后，下一次刷新立刻跟上，不用等重新弹键盘。 */
     private fun syncLayoutIfNeeded() {
         val want = Prefs.keyboardLayout
-        if (want == layout) return
-        Diag.d("layout changed $layout -> $want")
+        val wantHeight = Prefs.keyboardHeightPct
+        if (want == layout && wantHeight == builtHeightPct) return
         layout = want
+        Diag.d("layout changed $layout -> $want, height $builtHeightPct -> $wantHeight")
         applyLayoutSchema()
         renderKeyboard()
     }
@@ -1292,6 +1305,9 @@ class AiImeService : InputMethodService() {
     }
 
     private fun commit(text: String) {
+        // 手动打字了：上一段语音的「整理版 / 改写版」已经过期，收起来，
+        // 否则下次组合结束又会顶到候选栏最前面
+        if (text.isNotBlank()) voice.notifyUserTyped()
         // 光标在面板输入框里就写面板，否则写宿主——不能只看面板开没开
         if (editingInPanel()) {
             insertIntoAskInput(text)
@@ -1839,6 +1855,8 @@ class AiImeService : InputMethodService() {
         override fun clearHintPending() = clearHintPending
         override fun voiceStatus() = voice.status
         override fun voiceFix() = voice.fix
+        override fun voiceAlts() = voice.alts
+        override fun applyVoiceAlt(text: String) = voice.applyAlt(text)
         override fun applyVoiceFix(fix: String) = voice.applyFix(fix)
         override fun dropVoiceFix() = voice.dropFix()
         override fun predictList() = predictList
@@ -1965,7 +1983,24 @@ class AiImeService : InputMethodService() {
 
     /** 候选格池：复用逻辑与样式在 [ChipPool]，这里只接上屏行为 */
     private val chips by lazy {
-        ChipPool(this, { pal }, { dp(it) }) { spec, v -> onChipClick(spec, v) }
+        ChipPool(
+            this, { pal }, { dp(it) },
+            { spec, v -> onChipClick(spec, v) },
+            { spec, _ -> onChipLongClick(spec) }
+        )
+    }
+
+    /**
+     * 长按候选：只对拼音候选生效——「这个词我永远不打」，屏蔽掉。
+     * 联想 / 短语 / 续写不走这条，免得误删自己配的短语。
+     */
+    private fun onChipLongClick(spec: ChipSpec): Boolean {
+        if (spec.kind != ChipKind.CANDIDATE) return false
+        if (spec.code.isBlank() || spec.text.isBlank()) return false
+        CandidateMemory.block(RimeEngine.currentSchema(), spec.code, spec.text)
+        toast(getString(R.string.candidate_forgotten, spec.text))
+        refreshCandidates()
+        return true
     }
 
     private fun onChipClick(spec: ChipSpec, v: View) {

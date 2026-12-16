@@ -47,7 +47,9 @@ class ChipPool(
     private val context: Context,
     private val palette: () -> SkinPalette,
     private val dp: (Int) -> Int,
-    private val onSpecClick: (ChipSpec, View) -> Unit
+    private val onSpecClick: (ChipSpec, View) -> Unit,
+    /** 长按候选：目前只有「不再推荐」这一个动作，返回 true 表示已处理 */
+    private val onSpecLongClick: ((ChipSpec, View) -> Boolean)? = null
 ) {
 
     private val views = ArrayList<TextView>()
@@ -150,6 +152,10 @@ class ChipPool(
         setOnClickListener { v ->
             val spec = v.tag as? ChipSpec ?: return@setOnClickListener
             onSpecClick(spec, v)
+        }
+        setOnLongClickListener { v ->
+            val spec = v.tag as? ChipSpec ?: return@setOnLongClickListener false
+            onSpecLongClick?.invoke(spec, v) ?: false
         }
     }
 
