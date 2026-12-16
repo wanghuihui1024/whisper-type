@@ -4,10 +4,10 @@
 读屏理解上下文 → 大模型生成多条回复 → 点选直接上屏</p>
 
 <p align="center">
-  <a href="https://gitee.com/junjie2048/whisper-type/releases"><img src="https://img.shields.io/badge/下载-APK%20v1.2.14-2b6cff" alt="下载"></a>
+  <a href="https://gitee.com/junjie2048/whisper-type/releases"><img src="https://img.shields.io/badge/Download-APK%20v1.2.14-2b6cff" alt="下载 APK"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3ddc84" alt="Android 8.0+">
   <img src="https://img.shields.io/badge/Kotlin-2.x-7f52ff" alt="Kotlin">
-  <img src="https://img.shields.io/badge/Rime-内置拼写引擎-1a73e8" alt="Rime">
+  <img src="https://img.shields.io/badge/Rime-engine-1a73e8" alt="Rime 拼写引擎">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="GPL-3.0"></a>
 </p>
 
