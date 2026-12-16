@@ -1,7 +1,29 @@
-# 轻语输入法（AiIme）
+<h1 align="center">轻语输入法 · Ailme</h1>
+
+<p align="center">读懂当前对话的 Android AI 输入法<br/>
+读屏理解上下文 → 大模型生成多条回复 → 点选直接上屏</p>
+
+<p align="center">
+  <a href="https://gitee.com/junjie2048/whisper-type/releases"><img src="https://img.shields.io/badge/下载-APK%20v1.2.14-2b6cff" alt="下载"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3ddc84" alt="Android 8.0+">
+  <img src="https://img.shields.io/badge/Kotlin-2.x-7f52ff" alt="Kotlin">
+  <img src="https://img.shields.io/badge/Rime-内置拼写引擎-1a73e8" alt="Rime">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="GPL-3.0"></a>
+</p>
+
+<p align="center">
+  <img src="preview/kb_letters_zh.png" width="230" alt="键盘与候选栏">
+  <img src="preview/main_now.png" width="230" alt="首页：启用状态与多模型账号">
+  <img src="preview/kb_emoji.png" width="230" alt="表情面板">
+</p>
+
+> An Android IME that reads the conversation on screen, asks your own LLM for several replies, and types the one you tap. Also a full Chinese keyboard (Rime: pinyin / double pinyin / Wubi), voice input with clean-up, and six skins.
 
 Android AI 输入法：读屏理解当前对话 → 大模型生成多条回复 → 点选直接上屏。
 默认显示全键盘，点顶部操作行的「生成回复」展开竖排回复卡片；卡片模式下点「切回键盘」返回打字。
+
+**下载**：最新安装包见 [Releases](https://gitee.com/junjie2048/whisper-type/releases)；源码同步托管在
+[GitHub](https://github.com/wanghuihui1024/whisper-type) 与 [Gitee](https://gitee.com/junjie2048/whisper-type)。
 
 许可证：[GPL-3.0](LICENSE)。本项目内置的 `liblibrime_jni.so` 由 Trime 构建、含 GPL-3.0 代码，
 第三方组件与词库的许可情况见 [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md)。
