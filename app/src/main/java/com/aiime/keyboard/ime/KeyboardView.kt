@@ -141,6 +141,15 @@ internal class KeyboardView(private val host: Host) {
      */
     private var pane: LinearLayout? = null
 
+    /**
+     * 可以跟着横滑走的行：只有键位行。
+     * 底部那排分类图标要钉在原地不动，所以把它单独拎出来，永远不参与位移和淡出。
+     */
+    private var keyRows = ArrayList<View>()
+
+    /** 底部分类栏本身；点分类切页时跟键位一起淡一下，但绝不位移 */
+    private var tabRow: View? = null
+
     /** 最近一次画出来的删除键；键盘重建后引用会换新的 */
     fun deleteKeyView(): TextView? = deleteKey
 
@@ -150,6 +159,8 @@ internal class KeyboardView(private val host: Host) {
         b.keyboardPane.removeAllViews()
         deleteKey = null
         semiSlot = null
+        keyRows = ArrayList()
+        tabRow = null
         val ctx = b.keyboardPane.context
         rows.forEach { spec ->
             val row = LinearLayout(ctx).apply {
@@ -169,6 +180,9 @@ internal class KeyboardView(private val host: Host) {
                 }
             }
             b.keyboardPane.addView(row)
+            // 分类栏钉住不动，其它行才跟着横滑走
+            if (spec.keys.any { it.action is KeyAction.SymbolTab }) tabRow = row
+            else keyRows.add(row)
         }
         updateSemiSlot()
     }
@@ -301,7 +315,7 @@ internal class KeyboardView(private val host: Host) {
                     if (swiping) {
                         // 往左滑 = 往后翻（内容跟着手指走），往右滑回上一类
                         val w = pane?.width ?: 0
-                        val moved = pane?.translationX ?: 0f
+                        val moved = keyRows.firstOrNull()?.translationX ?: 0f
                         if (w > 0 && Math.abs(moved) < w * SWAP_MIN) {
                             // 只是手抖蹭了一下，回弹就好，不翻页
                             settlePane()
@@ -329,85 +343,105 @@ internal class KeyboardView(private val host: Host) {
         }
     }
 
-    /** 跟手位移：带阻尼，拉到头就不再动，松手前的每一帧都跟手指对得上 */
+    /**
+     * 跟手位移：只挪键位行，底部分类栏永远待在原地。
+     * 拉得越远键面越淡，退出感更明确，也给下一步滑入留出层次。
+     */
     private fun dragPane(dx: Float) {
-        val p = pane ?: return
-        val w = p.width
+        val w = pane?.width ?: 0
         if (w <= 0) return
-        p.animate().cancel()
         val limit = w * DRAG_LIMIT
         val t = (dx * DRAG_RATIO).coerceIn(-limit, limit)
-        p.translationX = t
-        // 拉得越远越淡，退出感更明确，也给下一步滑入留出层次
-        p.alpha = 1f - 0.22f * (Math.abs(t) / limit)
+        val a = 1f - 0.25f * (Math.abs(t) / limit)
+        keyRows.forEach {
+            it.animate().cancel()
+            it.translationX = t
+            it.alpha = a
+        }
+    }
+
+    /** 把若干行一起挪到目标位置；结束回调只挂在最后一行上，避免重复触发 */
+    private fun animateRows(
+        toX: Float,
+        toAlpha: Float,
+        duration: Long,
+        onEnd: (() -> Unit)? = null
+    ) {
+        val rows = keyRows
+        if (rows.isEmpty()) {
+            onEnd?.invoke()
+            return
+        }
+        rows.forEachIndexed { i, row ->
+            row.animate().cancel()
+            val a = row.animate()
+                .translationX(toX)
+                .alpha(toAlpha)
+                .setDuration(duration)
+                .setInterpolator(DecelerateInterpolator())
+            if (i == rows.size - 1 && onEnd != null) a.withEndAction(onEnd)
+            a.start()
+        }
     }
 
     /**
-     * 松手换类：旧的一屏顺着手指方向滑出并淡出，新的一屏从反方向滑进来。
-     * 两段动画首尾相接，所以看到的是「一页翻过去」，而不是内容突然闪成另一组。
+     * 松手换类：键位行顺着手指方向滑出并淡出，新的一屏从反方向滑进来。
+     * 分类栏不动，所以视线里是「键面翻页、图标常驻」。
      */
     private fun settleSwipe(delta: Int) {
-        val p = pane
-        val w = p?.width ?: 0
-        if (p == null || w <= 0) {
+        val w = pane?.width ?: 0
+        if (pane == null || w <= 0) {
             host.swipeSymbolGroup(delta)
             return
         }
         val exit = if (delta > 0) -1f else 1f
-        p.animate().cancel()
-        p.animate()
-            .translationX(exit * w * SWAP_OFFSET)
-            .alpha(0.25f)
-            .setDuration(SWAP_OUT_MS)
-            .setInterpolator(DecelerateInterpolator())
-            .withEndAction {
-                host.swipeSymbolGroup(delta)
-                p.translationX = -exit * w * SWAP_OFFSET
-                p.alpha = 0.25f
-                p.animate()
-                    .translationX(0f)
-                    .alpha(1f)
-                    .setDuration(SWAP_IN_MS)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
+        val outX = exit * w * SWAP_OFFSET
+        animateRows(outX, 0.25f, SWAP_OUT_MS) {
+            host.swipeSymbolGroup(delta)
+            // render() 已经换了一批行，新的一屏先摆到反侧再滑回来
+            keyRows.forEach {
+                it.animate().cancel()
+                it.translationX = -outX
+                it.alpha = 0.25f
             }
-            .start()
+            animateRows(0f, 1f, SWAP_IN_MS)
+        }
     }
 
-    /** 点分类图标切页：没有方向可循，就轻轻淡出再淡入，比硬切柔和 */
+    /** 点分类图标切页：没有方向可循，就轻轻淡出再淡入，比硬切柔和；位置全程不动 */
     private fun crossFade(run: () -> Unit) {
-        val p = pane
-        if (p == null || p.width <= 0) {
+        if (pane == null || (pane?.width ?: 0) <= 0) {
             run()
             return
         }
-        p.animate().cancel()
-        p.animate()
-            .alpha(0.2f)
-            .setDuration(FADE_OUT_MS)
-            .setInterpolator(DecelerateInterpolator())
-            .withEndAction {
-                run()
-                p.animate()
-                    .alpha(1f)
-                    .setDuration(FADE_IN_MS)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
+        val fadeTo = 0.2f
+        tabRow?.animate()?.cancel()
+        tabRow?.animate()?.alpha(fadeTo)?.setDuration(FADE_OUT_MS)?.start()
+        animateRows(0f, fadeTo, FADE_OUT_MS) {
+            run()
+            keyRows.forEach {
+                it.animate().cancel()
+                it.translationX = 0f
+                it.alpha = fadeTo
             }
-            .start()
+            animateRows(0f, 1f, FADE_IN_MS)
+            // 分类栏是重建出来的新行，接着淡回来，高亮换过去时不至于硬跳
+            tabRow?.let { row ->
+                row.animate().cancel()
+                row.alpha = fadeTo
+                row.animate().alpha(1f).setDuration(FADE_IN_MS).start()
+            }
+        }
     }
 
-    /** 把键区滑回原位（点按抬起、手势取消、以及上一次动画没走完时都要复位） */
+    /** 把键位行滑回原位（点按抬起、手势取消、以及上一次动画没走完时都要复位） */
     private fun settlePane() {
-        val p = pane ?: return
-        if (p.translationX == 0f && p.alpha == 1f) return
-        p.animate().cancel()
-        p.animate()
-            .translationX(0f)
-            .alpha(1f)
-            .setDuration(80)
-            .setInterpolator(DecelerateInterpolator())
-            .start()
+        val rows = keyRows
+        val needReset = rows.any { it.translationX != 0f || it.alpha != 1f } ||
+            rows.isEmpty()
+        if (!needReset) return
+        animateRows(0f, 1f, 80)
+
     }
 
     /**
