@@ -766,9 +766,18 @@ class AiImeService : InputMethodService() {
         override fun symbolSwipeEnabled() = page == Page.SYMBOLS
         override fun swipeSymbolGroup(delta: Int) {
             if (page != Page.SYMBOLS) return
-            // 「表情」那一格是整页切换，不在滑动循环里，滑到头不会突然变成表情页
+            // 「表情」不是字符网格，单独占一整页，所以不参与取模循环；
+            // 但用户会顺着图标顺序往后滑，所以停在最后一个分类（箭头）再往后滑就进表情页，
+            // 回来靠表情页底部的「‹ 返回」。
             val groups = SymbolGroup.values().filter { it != SymbolGroup.EMOJI }
             val from = groups.indexOf(symbolGroup)
+            if (delta > 0 && from == groups.size - 1) {
+                emojiSearching = false
+                emojiQuery = ""
+                page = Page.EMOJI
+                renderKeyboard()
+                return
+            }
             val to = groups[((from + delta) % groups.size + groups.size) % groups.size]
             if (to == symbolGroup) return
             symbolGroup = to
