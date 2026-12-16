@@ -1,8 +1,8 @@
 {
-  "versionCode": 17,
-  "versionName": "1.2.14",
-  "apkUrl": "https://gitee.com/junjie2048/whisper-type/releases/download/v1.2.14/qingyu_type_v1.2.14.apk",
-  "changelog": "1. 修掉魅族键盘底下那条黑灰色带（系统给透明导航栏自动铺的对比度底衬）\n2. 键盘底行两角的「123/符」和回车键恢复显示\n3. 底行下方只留导航栏那一条高度，手势横线落在按键外，不再压住空格键\n4. 中文状态的逗号句号按字形居中，不再偏左偏下",
-  "sha256": "0ed49dfb6c30c83f442a7a39c9c17c7408b3622c6772ed5fe3ac3238712a4ca1",
-  "size": 96277032
+  "versionCode": 19,
+  "versionName": "1.3.1",
+  "apkUrl": "https://github.com/wanghuihui1024/whisper-type/releases/download/v1.3.1/qingyu_type_v1.3.1.apk",
+  "changelog": "1. 语音输入新增整理强度与自动发送，按应用自动切换语气\n2. 空格键按住即说话，松手直接上屏\n3. 候选词支持左右滑动翻页，长按可不再推荐\n4. 剪贴板历史本地加密保存，主动打开面板可粘贴短信验证码\n5. 数字与符号页的分类标签支持左右滑动切换",
+  "sha256": "9cc56cbc2fa452e3734311c03d8c20819219cbcd46456e2ff450b19bc5b71a16",
+  "size": 96295408
 }
