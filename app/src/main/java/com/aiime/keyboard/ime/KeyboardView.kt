@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
@@ -90,6 +91,21 @@ internal class KeyboardView(private val host: Host) {
          */
         private const val PUNCT_DX_EM = 0.235f
         private const val PUNCT_DY_EM = -0.155f
+
+        /** 横滑跟手比例：跟手太实会把键区甩出边界，太小又像没动 */
+        private const val DRAG_RATIO = 0.55f
+        /** 跟手最多能拉到键区宽度的多少 */
+        private const val DRAG_LIMIT = 0.30f
+        /** 位移不到这个比例就当没滑，直接回弹，避免轻轻一蹭就翻页 */
+        private const val SWAP_MIN = 0.07f
+        /** 换类时旧内容退出、新内容进入的横向位移（相对键区宽度） */
+        private const val SWAP_OFFSET = 0.32f
+        /** 退出 / 进入的时长，加起来接近主流输入法一次翻页的观感 */
+        private const val SWAP_OUT_MS = 70L
+        private const val SWAP_IN_MS = 190L
+        /** 点分类图标切页时的淡出 / 淡入 */
+        private const val FADE_OUT_MS = 55L
+        private const val FADE_IN_MS = 130L
     }
 
     /**
@@ -119,11 +135,18 @@ internal class KeyboardView(private val host: Host) {
     /** 左下角那一格：在 ⇧ 和「;」之间切换，也是大小写状态的唯一可视化 */
     private var semiSlot: TextView? = null
 
+    /**
+     * 键区容器（字符网格 + 分类栏都在里面）。
+     * 符号页横滑换分类时整块跟着手指走，换页时也是它在滑动，所以要在装配时抓住引用。
+     */
+    private var pane: LinearLayout? = null
+
     /** 最近一次画出来的删除键；键盘重建后引用会换新的 */
     fun deleteKeyView(): TextView? = deleteKey
 
     /** 整块键盘重绘；键帽引用一并失效，交给本次装配重新填 */
     fun render(b: ViewKeyboardBinding, rows: List<RowSpec>, rowHeightPx: Int) {
+        pane = b.keyboardPane
         b.keyboardPane.removeAllViews()
         deleteKey = null
         semiSlot = null
@@ -243,6 +266,8 @@ internal class KeyboardView(private val host: Host) {
                     downX = e.rawX
                     downY = e.rawY
                     swiping = false
+                    // 上一次换页的滑动动画可能还没收尾，先把键区按回原位再接手
+                    settlePane()
                     v.isPressed = true
                     v.scaleX = PRESS_SCALE
                     v.scaleY = PRESS_SCALE
@@ -259,35 +284,130 @@ internal class KeyboardView(private val host: Host) {
                             v.isPressed = false
                             v.animate().scaleX(1f).scaleY(1f)
                                 .setDuration(70)
-                                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                                .setInterpolator(DecelerateInterpolator())
                                 .start()
                         }
                     }
+                    // 整块键区跟手走（带阻尼），手指在动的时候画面就在动
+                    if (swiping) dragPane(e.rawX - downX)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     v.isPressed = false
                     v.animate().scaleX(1f).scaleY(1f)
                         .setDuration(90)
-                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .setInterpolator(DecelerateInterpolator())
                         .start()
                     if (swiping) {
                         // 往左滑 = 往后翻（内容跟着手指走），往右滑回上一类
-                        v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        host.swipeSymbolGroup(if (e.rawX < downX) 1 else -1)
+                        val w = pane?.width ?: 0
+                        val moved = pane?.translationX ?: 0f
+                        if (w > 0 && Math.abs(moved) < w * SWAP_MIN) {
+                            // 只是手抖蹭了一下，回弹就好，不翻页
+                            settlePane()
+                        } else {
+                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            settleSwipe(if (e.rawX < downX) 1 else -1)
+                        }
                     } else {
-                        host.onKey(tapActionOf(spec))
+                        settlePane()
+                        val action = tapActionOf(spec)
+                        // 点分类图标没有明确方向，用一次轻微淡入淡出代替硬跳
+                        if (action is KeyAction.SymbolTab) crossFade { host.onKey(action) }
+                        else host.onKey(action)
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
                     v.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
+                    settlePane()
                     true
                 }
                 else -> true
             }
         }
+    }
+
+    /** 跟手位移：带阻尼，拉到头就不再动，松手前的每一帧都跟手指对得上 */
+    private fun dragPane(dx: Float) {
+        val p = pane ?: return
+        val w = p.width
+        if (w <= 0) return
+        p.animate().cancel()
+        val limit = w * DRAG_LIMIT
+        val t = (dx * DRAG_RATIO).coerceIn(-limit, limit)
+        p.translationX = t
+        // 拉得越远越淡，退出感更明确，也给下一步滑入留出层次
+        p.alpha = 1f - 0.22f * (Math.abs(t) / limit)
+    }
+
+    /**
+     * 松手换类：旧的一屏顺着手指方向滑出并淡出，新的一屏从反方向滑进来。
+     * 两段动画首尾相接，所以看到的是「一页翻过去」，而不是内容突然闪成另一组。
+     */
+    private fun settleSwipe(delta: Int) {
+        val p = pane
+        val w = p?.width ?: 0
+        if (p == null || w <= 0) {
+            host.swipeSymbolGroup(delta)
+            return
+        }
+        val exit = if (delta > 0) -1f else 1f
+        p.animate().cancel()
+        p.animate()
+            .translationX(exit * w * SWAP_OFFSET)
+            .alpha(0.25f)
+            .setDuration(SWAP_OUT_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                host.swipeSymbolGroup(delta)
+                p.translationX = -exit * w * SWAP_OFFSET
+                p.alpha = 0.25f
+                p.animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(SWAP_IN_MS)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            .start()
+    }
+
+    /** 点分类图标切页：没有方向可循，就轻轻淡出再淡入，比硬切柔和 */
+    private fun crossFade(run: () -> Unit) {
+        val p = pane
+        if (p == null || p.width <= 0) {
+            run()
+            return
+        }
+        p.animate().cancel()
+        p.animate()
+            .alpha(0.2f)
+            .setDuration(FADE_OUT_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                run()
+                p.animate()
+                    .alpha(1f)
+                    .setDuration(FADE_IN_MS)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            .start()
+    }
+
+    /** 把键区滑回原位（点按抬起、手势取消、以及上一次动画没走完时都要复位） */
+    private fun settlePane() {
+        val p = pane ?: return
+        if (p.translationX == 0f && p.alpha == 1f) return
+        p.animate().cancel()
+        p.animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(80)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
     }
 
     /**
