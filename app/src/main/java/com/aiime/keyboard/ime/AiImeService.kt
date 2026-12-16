@@ -763,9 +763,13 @@ class AiImeService : InputMethodService() {
         // 表情页也吃横滑：从箭头滑出去以后总得能滑回来，
         // 否则那一下滑到表情就"卡"在这儿，只能点图标退
         override fun symbolSwipeEnabled() = page == Page.SYMBOLS || page == Page.EMOJI
+        /**
+         * 分类排成一条线，不绕圈：最左是「最近」、最右是「表情」，
+         * 到头了再滑就回弹 —— 从左端滑一下绕到最右端，手指会当场失去方向感。
+         */
         override fun canSwipeSymbol(delta: Int) = when (page) {
-            // 符号页分类是循环的，两头都能翻
-            Page.SYMBOLS -> true
+            // 往后：每一类后面都有下一格（箭头后面是表情）
+            Page.SYMBOLS -> if (delta > 0) true else groupsForSwipe().indexOf(symbolGroup) > 0
             // 表情是最后一页，只有往右滑（回箭头）有去处
             Page.EMOJI -> delta < 0
             else -> false
@@ -782,22 +786,28 @@ class AiImeService : InputMethodService() {
                 return
             }
             if (page != Page.SYMBOLS) return
-            // 「表情」不是字符网格，单独占一整页，所以不参与取模循环；
-            // 但用户会顺着图标顺序往后滑，所以停在最后一个分类（箭头）再往后滑就进表情页，
-            // 回来靠表情页底部的「‹ 返回」。
-            val groups = SymbolGroup.values().filter { it != SymbolGroup.EMOJI }
+            // 「表情」不是字符网格，单独占一整页，不在这条线里；
+            // 顺着图标顺序往后滑，到箭头再往后就进表情页。
+            // 往反方向滑不绕圈：最近已经是最左，再滑回来就是回弹。
+            val groups = groupsForSwipe()
             val from = groups.indexOf(symbolGroup)
-            if (delta > 0 && from == groups.size - 1) {
+            if (from < 0) return
+            val next = from + delta
+            if (next < 0) return
+            if (next >= groups.size) {
                 page = Page.EMOJI
                 renderKeyboard()
                 return
             }
-            val to = groups[((from + delta) % groups.size + groups.size) % groups.size]
+            val to = groups[next]
             if (to == symbolGroup) return
             symbolGroup = to
             Prefs.symbolGroup = to.name
             renderKeyboard()
         }
+
+        /** 参与横滑的分类顺序（表情不在里面，它是单独一页） */
+        private fun groupsForSwipe() = SymbolGroup.values().filter { it != SymbolGroup.EMOJI }
     }
 
     private fun renderKeyboard() {
