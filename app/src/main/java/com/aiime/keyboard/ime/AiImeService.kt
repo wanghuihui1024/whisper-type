@@ -68,7 +68,6 @@ import com.aiime.keyboard.data.Provider
 import com.aiime.keyboard.data.ProviderType
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.Updater
-import com.aiime.keyboard.data.EmojiSearch
 import com.aiime.keyboard.databinding.ViewKeyboardBinding
 import com.aiime.keyboard.theme.GlassStyle
 import com.aiime.keyboard.theme.SkinDrawables
@@ -172,8 +171,6 @@ class AiImeService : InputMethodService() {
      * 之后沿用上次停留的分类。
      */
     private var symbolGroup: SymbolGroup = SymbolGroup.fromId(Prefs.symbolGroup)
-    private var emojiSearching = false
-    private var emojiQuery = ""
     private var layout: String = Prefs.LAYOUT_QWERTY
     private var shift = false
     /** 大写锁定：连点两下 ⇧ 或长按 ⇧ 进入，再点一下退出。 */
@@ -772,8 +769,6 @@ class AiImeService : InputMethodService() {
             val groups = SymbolGroup.values().filter { it != SymbolGroup.EMOJI }
             val from = groups.indexOf(symbolGroup)
             if (delta > 0 && from == groups.size - 1) {
-                emojiSearching = false
-                emojiQuery = ""
                 page = Page.EMOJI
                 renderKeyboard()
                 return
@@ -801,11 +796,7 @@ class AiImeService : InputMethodService() {
             KeyboardLayouts.t9Rows(chinese, enterLabel())
         }
         Page.SYMBOLS -> KeyboardLayouts.symbolRows(symbolGroup, Prefs.recentSymbols)
-        Page.EMOJI -> if (emojiSearching) {
-            KeyboardLayouts.emojiSearchRows(emojiQuery, emojiSearchResults(), chinese, enterLabel())
-        } else {
-            KeyboardLayouts.emojiRows(chinese, enterLabel())
-        }
+        Page.EMOJI -> KeyboardLayouts.emojiRows(chinese, enterLabel())
     }
 
     /** 键帽装配与触摸在 KeyboardView；组合态换分号位时由它直接改那一格 */
@@ -1029,56 +1020,6 @@ class AiImeService : InputMethodService() {
     private fun onKey(action: KeyAction) {
         // 一开始打字就把引导气泡收走：它压在键位上，别挡着敲字
         binding?.let { hideToolsHint(it) }
-        if (emojiSearching && page == Page.EMOJI) {
-            when (action) {
-                is KeyAction.Text -> { onEmojiSearchText(action.value); return }
-                is KeyAction.EmojiPick -> {
-                    // 选中就上屏，然后退回表情网格：搜索只为了找这一个
-                    onText(action.value)
-                    emojiSearching = false
-                    emojiQuery = ""
-                    renderKeyboard()
-                    return
-                }
-                KeyAction.Delete -> { onEmojiSearchDelete(); return }
-                KeyAction.EmojiSearch -> return
-                KeyAction.EmojiSearchClear -> {
-                    emojiSearching = false
-                    emojiQuery = ""
-                    renderKeyboard()
-                    return
-                }
-                KeyAction.Space -> {
-                    emojiSearching = false
-                    emojiQuery = ""
-                    renderKeyboard()
-                    onSpace()
-                    return
-                }
-                KeyAction.Enter -> {
-                    emojiSearching = false
-                    emojiQuery = ""
-                    renderKeyboard()
-                }
-                KeyAction.ToLetters -> {
-                    emojiSearching = false
-                    emojiQuery = ""
-                    page = Page.LETTERS
-                    renderKeyboard()
-                    return
-                }
-                is KeyAction.ToSymbols -> {
-                    emojiSearching = false
-                    emojiQuery = ""
-                    page = Page.SYMBOLS
-                    action.group?.let { symbolGroup = it }
-                    renderKeyboard()
-                    return
-                }
-                KeyAction.Noop -> return
-                else -> Unit
-            }
-        }
         when (action) {
             is KeyAction.EmojiPick -> onText(action.value)
             is KeyAction.Text -> {
@@ -1140,8 +1081,6 @@ class AiImeService : InputMethodService() {
                 // 「表情」不是字符网格，点了直接整页切到表情页；
                 // 其余分类照旧改当前分类并重画符号页
                 if (action.group == SymbolGroup.EMOJI) {
-                    emojiSearching = false
-                    emojiQuery = ""
                     page = Page.EMOJI
                     renderKeyboard()
                 } else {
@@ -1167,32 +1106,9 @@ class AiImeService : InputMethodService() {
                 refreshCandidates()
             }
             KeyAction.Spacer -> Unit
-            KeyAction.EmojiSearch -> {
-                emojiSearching = true
-                emojiQuery = ""
-                renderKeyboard()
-            }
-            KeyAction.EmojiSearchClear -> Unit
             KeyAction.Noop -> Unit
         }
     }
-
-    /** 表情搜索：只接受字母/数字（拼音/英文关键词），追加后重渲染。 */
-    private fun onEmojiSearchText(text: String) {
-        val next = EmojiQuery.append(emojiQuery, text)
-        if (next == emojiQuery) return
-        emojiQuery = next
-        renderKeyboard()
-    }
-
-    private fun onEmojiSearchDelete() {
-        val next = EmojiQuery.dropLast(emojiQuery)
-        if (next == emojiQuery) return
-        emojiQuery = next
-        renderKeyboard()
-    }
-
-    private fun emojiSearchResults(): List<String> = EmojiSearch.search(emojiQuery, limit = 30)
 
     /**
      * 记一个「最近使用」符号：插到最前、去重、最多 30 个。

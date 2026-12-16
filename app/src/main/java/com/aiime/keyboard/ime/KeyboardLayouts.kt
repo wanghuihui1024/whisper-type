@@ -1,7 +1,5 @@
 package com.aiime.keyboard.ime
 
-import com.aiime.keyboard.data.EmojiSearch
-
 /** 键盘页面：字母 / 符号 / 表情 */
 internal enum class Page { LETTERS, SYMBOLS, EMOJI }
 
@@ -58,15 +56,11 @@ internal sealed interface KeyAction {
     data object ToggleChinese : KeyAction
     /** 占位：把整行往右推，模拟电脑键盘的阶梯错位 */
     data object Spacer : KeyAction
-    /** 表情页：进入搜索模式 */
-    data object EmojiSearch : KeyAction
-    /** 表情页：退出搜索模式（回到普通表情页） */
-    data object EmojiSearchClear : KeyAction
     /**
      * 选中一个表情直接上屏。
      *
-     * 不能复用 [Text]：搜索态下所有 Text 都被当成关键词吃掉，
-     * 结果行点一下只会往搜索框里塞一个 emoji 字符（还会被过滤掉），表情反而选不了。
+     * 单独一个动作而不是复用 [Text]：表情页的键不参与任何文本编辑逻辑，
+     * 也不该被大小写、符号记忆这些规则顺手改掉。
      */
     data class EmojiPick(val value: String) : KeyAction
     /** 占位：无副作用（搜索框文本、无结果提示等） */
@@ -194,98 +188,22 @@ internal object KeyboardLayouts {
         else -> "。"
     }
 
-    /** 表情页：常用 emoji，点一下直接上屏；第一行是搜索入口。 */
+    /**
+     * 表情页：常用 emoji，点一下直接上屏。
+     *
+     * 和三行符号 + 底部栏一样是 4 行，从符号页滑过来、点「表情」进来，
+     * 键盘高度都不跳。
+     */
     fun emojiRows(chinese: Boolean, enterLabel: String): List<RowSpec> {
         val faces = listOf("😀", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😅", "😭")
         val hands = listOf("👍", "👎", "👏", "🙏", "💪", "🤝", "✌️", "👌", "🫶", "🤞")
         val misc = listOf("❤️", "💔", "🔥", "⭐", "🎉", "🎁", "☕", "🌙", "☀️", "🍀")
         return listOf(
-            RowSpec(listOf(KeySpec("🔍 搜表情", 10f, KeyAction.EmojiSearch, textSize = 16f))),
             RowSpec(faces.map { KeySpec(it, 1f, KeyAction.EmojiPick(it), textSize = KEY_LABEL_SIZE) }),
             RowSpec(hands.map { KeySpec(it, 1f, KeyAction.EmojiPick(it), textSize = KEY_LABEL_SIZE) }),
             RowSpec(misc.map { KeySpec(it, 1f, KeyAction.EmojiPick(it), textSize = KEY_LABEL_SIZE) }),
             emojiBottomRow(chinese, enterLabel)
         )
-    }
-
-    /**
-     * 表情搜索模式：搜索词行 + 字母三行 + 一行结果 + 底部行。
-     *
-     * 之前这里只有搜索词行和结果网格，键盘上根本没有字母键，关键词打不进去
-     * （搜索框点了是 Noop，ABC 直接退出搜索），等于搜索功能没法用。
-     * 现在把字母区嵌进来，打字就落进搜索词；结果只留一行 10 个，
-     * 靠继续输入收窄，避免键盘比表情页高出一大截。
-     */
-    fun emojiSearchRows(
-        query: String,
-        results: List<String>,
-        chinese: Boolean,
-        enterLabel: String
-    ): List<RowSpec> {
-        val out = mutableListOf<RowSpec>()
-        out.add(
-            RowSpec(
-                listOf(
-                    KeySpec("‹", 1.1f, KeyAction.EmojiSearchClear, textSize = 17f),
-                    KeySpec("🔍", 1.1f, KeyAction.Noop, textSize = 17f),
-                    KeySpec(
-                        if (query.isEmpty()) "输关键词：笑 / 赞 / 爱心 / heart" else query,
-                        6f,
-                        KeyAction.Noop,
-                        textSize = 15f
-                    ),
-                    KeySpec("⌫", 1.4f, KeyAction.Delete, textSize = 19f)
-                )
-            )
-        )
-        // 字母键三行照搬字母页：搜索态下按下的字母由服务侧截流进搜索词
-        out.addAll(
-            letterRows(false, chinese, enterLabel).take(3).map { row ->
-                RowSpec(
-                    row.keys.map { key ->
-                        // 搜索不区分大小写，⇧ 在这里既没用又显得坏掉，换成错位占位
-                        if (key.action == KeyAction.Shift) {
-                            KeySpec("", key.weight, KeyAction.Spacer)
-                        } else {
-                            key
-                        }
-                    },
-                    row.paddingDp
-                )
-            }
-        )
-        if (results.isEmpty()) {
-            out.add(
-                RowSpec(
-                    listOf(
-                        KeySpec(
-                            if (query.isEmpty()) "输入关键词找表情" else "没有匹配的表情，换个词试试",
-                            10f,
-                            KeyAction.Noop,
-                            textSize = 14f
-                        )
-                    )
-                )
-            )
-        } else {
-            out.add(
-                RowSpec(
-                    results.take(10).map {
-                        KeySpec(it, 1f, KeyAction.EmojiPick(it), textSize = KEY_LABEL_SIZE)
-                    }
-                )
-            )
-        }
-        out.add(
-            RowSpec(
-                listOf(
-                    KeySpec("ABC", 1.6f, KeyAction.ToLetters, textSize = 15f),
-                    KeySpec("表情", 5.2f, KeyAction.EmojiSearchClear, textSize = 15f),
-                    KeySpec(enterLabel, 3.2f, KeyAction.Enter, accent = true, textSize = 15f)
-                )
-            )
-        )
-        return out
     }
 
     /**
