@@ -185,6 +185,8 @@ internal class KeyboardView(private val host: Host) {
             else keyRows.add(row)
         }
         updateSemiSlot()
+        // 空白格 / 行间空隙也能横滑换类（最近使用页没几个符号时全靠它）
+        bindBlankSwipe()
     }
 
     private fun buildKey(spec: KeySpec): TextView {
@@ -249,8 +251,9 @@ internal class KeyboardView(private val host: Host) {
                 host.showSchemaPanel()
                 true
             }
-            // 符号页的字符键与分类键：整页横滑换分类，所以改成「抬起才出字」
-            is KeyAction.Text, is KeyAction.SymbolTab ->
+            // 符号页的字符键、分类键、以及「用过的符号会出现在这里」这类说明键：
+            // 整页横滑换分类，所以改成「抬起才出字」
+            is KeyAction.Text, is KeyAction.SymbolTab, is KeyAction.Noop ->
                 if (host.symbolSwipeEnabled()) bindSwipeToType(key, spec)
                 else bindPressToType(key, spec)
             else -> bindPressToType(key, spec)
@@ -268,8 +271,7 @@ internal class KeyboardView(private val host: Host) {
      *
      * 位移判据：超过 2 倍 touchSlop 且横向明显大于纵向才算滑，避免点按时的轻微抖动。
      */
-    private fun bindSwipeToType(key: TextView, spec: KeySpec) {
-        val slop = (ViewConfiguration.get(host.context()).scaledTouchSlop * 2).toFloat()
+    private fun bindSwipeToType(key: TextView, spec: KeySpec) {        val slop = (ViewConfiguration.get(host.context()).scaledTouchSlop * 2).toFloat()
         var downX = 0f
         var downY = 0f
         var swiping = false
@@ -335,6 +337,63 @@ internal class KeyboardView(private val host: Host) {
                 MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
                     v.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
+                    settlePane()
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    /**
+     * 空白处的横滑：最近使用页没几个符号时，格子里全是占位 View，
+     * 手指落在这些空位上原来什么都不会发生，滑到旁边的分类就滑不动。
+     * 这里把整块键区容器也当手势区，只处理「滑」，点空白仍然什么都不做。
+     *
+     * 键帽自己会先吃掉 DOWN，所以这套逻辑只在没按到键的地方生效，两者不会打架。
+     */
+    private fun bindBlankSwipe() {
+        val p = pane ?: return
+        val slop = (ViewConfiguration.get(host.context()).scaledTouchSlop * 2).toFloat()
+        var downX = 0f
+        var downY = 0f
+        var swiping = false
+        p.setOnTouchListener { _, e ->
+            // 只有符号页支持横滑换类，别的页别抢手势
+            if (!host.symbolSwipeEnabled()) return@setOnTouchListener false
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    swiping = false
+                    settlePane()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!swiping) {
+                        val dx = Math.abs(e.rawX - downX)
+                        val dy = Math.abs(e.rawY - downY)
+                        if (dx > slop && dx > dy * 1.3f) swiping = true
+                    }
+                    if (swiping) dragPane(e.rawX - downX)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (swiping) {
+                        val w = pane?.width ?: 0
+                        val moved = keyRows.firstOrNull()?.translationX ?: 0f
+                        if (w > 0 && Math.abs(moved) < w * SWAP_MIN) {
+                            settlePane()
+                        } else {
+                            settleSwipe(if (e.rawX < downX) 1 else -1)
+                        }
+                    } else {
+                        // 点在空白处：不翻页，也不留位移
+                        settlePane()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
                     settlePane()
                     true
                 }
