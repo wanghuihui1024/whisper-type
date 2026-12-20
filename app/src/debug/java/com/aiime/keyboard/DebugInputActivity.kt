@@ -101,6 +101,37 @@ class DebugInputActivity : AppCompatActivity() {
                 }.start()
             }
         }
+        // 离线语音探针：--es offlineFile /data/local/tmp/test0.wav（16kHz/mono/16bit）
+        // 用来在真机上验证 native so 加载 + Whisper 模型解码，不走云端。
+        intent?.getStringExtra("offlineFile")?.let { f ->
+            Thread {
+                runCatching {
+                    val wav = java.io.File(f).readBytes()
+                    val pcm = if (wav.size > 44 &&
+                        wav.copyOfRange(0, 4).toString(Charsets.US_ASCII) == "RIFF"
+                    ) wav.copyOfRange(44, wav.size) else wav
+                    val text = com.aiime.keyboard.ai.OfflineAsr.transcribe(this, pcm)
+                    com.aiime.keyboard.Diag.d("offlineprobe OK: [$text] len=${text.length}")
+                }.onFailure {
+                    com.aiime.keyboard.Diag.e("offlineprobe FAIL: ${it.message}", it)
+                }
+            }.start()
+        }
+        // 热词纠错探针：--es textFix "我明天把充电报带给你" [--es hotWords "充电宝,项目部"]
+        // 不传 hotWords 就用打字记忆里的热词，用来验证同音替换有没有过头
+        intent?.getStringExtra("textFix")?.let { raw ->
+            Thread {
+                runCatching {
+                    val hw = intent.getStringExtra("hotWords")
+                        ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+                        ?: com.aiime.keyboard.data.PredictMemory.hotWords(30, minCount = 2)
+                    val fixed = com.aiime.keyboard.ai.VoiceHotWords.correct(this, raw, hw)
+                    com.aiime.keyboard.Diag.d("textfix: [$raw] -> [$fixed] hot=$hw")
+                }.onFailure {
+                    com.aiime.keyboard.Diag.e("textfix FAIL: ${it.message}", it)
+                }
+            }.start()
+        }
         // 引擎级探针：--es probe "ybvi"，把并发到 logcat，用来验证候选与翻页
         // 传逗号分隔可一次跑多组：--es probe "n,ni,nh,nih"
         intent?.getStringExtra("probe")?.let { keys ->

@@ -108,8 +108,12 @@ object PredictMemory {
     /**
      * 用户最常用的词（跨所有前文统计），给语音识别当热词用。
      * 自己常打的词就是最该被准确识别的词，比通用词表更有针对性。
+     *
+     * [minCount] 用来过滤只打过一次的偶发词：热词纠错会改字，
+     * 只出现一次的词拿来改反而容易改错，默认只要 1 次（给在线 ASR 当提示词用），
+     * 本地纠错那边会传 2。
      */
-    fun hotWords(limit: Int = 30): List<String> {
+    fun hotWords(limit: Int = 30, minCount: Int = 1): List<String> {
         if (cache.isEmpty()) return emptyList()
         val counter = HashMap<String, Int>()
         cache.values.forEach { m ->
@@ -120,6 +124,7 @@ object PredictMemory {
             }
         }
         return counter.entries
+            .filter { it.value >= minCount }
             .sortedByDescending { it.value }
             .take(limit)
             .map { it.key }

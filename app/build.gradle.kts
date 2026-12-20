@@ -1,3 +1,7 @@
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -44,6 +48,52 @@ if (wantsRelease && !hasReleaseKey) {
     )
 }
 
+/**
+ * 离线语音转文字：sherpa-onnx 官方只在 GitHub Release 发 AAR（不进 Maven Central），
+ * 37MB 也不适合入库。首次构建自动下载到 app/libs 并校验 SHA-256，之后离线可用；
+ * 用 static-link-onnxruntime 版本，避免再拖一个 39MB 的 onnxruntime 依赖。
+ */
+val offlineAsrVersion = "2.0.1"
+val offlineAsrAarName = "sherpa-onnx-static-link-onnxruntime-$offlineAsrVersion.aar"
+val offlineAsrAar = rootProject.file("app/libs/$offlineAsrAarName")
+val offlineAsrSha256 = "07e042d97f3a6bd5b7fe74d4eef0513dc01a714b16c15a903250095aba43a575"
+fun sha256Of(file: File): String =
+    MessageDigest.getInstance("SHA-256").let { md ->
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        md.digest().joinToString("") { "%02x".format(it) }
+    }
+if (!offlineAsrAar.exists() || !sha256Of(offlineAsrAar).equals(offlineAsrSha256, ignoreCase = true)) {
+    offlineAsrAar.parentFile.mkdirs()
+    val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$offlineAsrVersion/$offlineAsrAarName"
+    val tmp = File(offlineAsrAar.parentFile, offlineAsrAarName + ".tmp")
+    try {
+        println("下载离线语音库 $url ...")
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 20_000
+        conn.readTimeout = 120_000
+        conn.inputStream.use { input ->
+            tmp.outputStream().use { input.copyTo(it) }
+        }
+        if (!sha256Of(tmp).equals(offlineAsrSha256, ignoreCase = true)) {
+            throw GradleException("离线语音库下载校验失败，请删除 ${tmp.path} 后重试")
+        }
+        if (!tmp.renameTo(offlineAsrAar)) {
+            tmp.copyTo(offlineAsrAar, overwrite = true)
+            tmp.delete()
+        }
+    } catch (e: Exception) {
+        tmp.delete()
+        throw GradleException("下载离线语音库失败：$url\n${e.message}", e)
+    }
+}
+
 android {
     namespace = "com.aiime.keyboard"
     compileSdk = 35
@@ -55,15 +105,16 @@ android {
         minSdk = 26
         targetSdk = 35
         // 发版只改这两个数字：versionCode 必须递增，否则老版本收不到更新提示
-        versionCode = 19
-        versionName = "1.3.1"
+        versionCode = 20
+        versionName = "1.3.2"
         resourceConfigurations += listOf("zh", "en")
 
-        // 只保留真机用得到的 ARM 两个 ABI。
-        // x86 / x86_64 只在模拟器上用到，但 ML Kit 的 OCR native so 四个 ABI 都要带上，
-        // 白占约 27MB，导致 APK 超过 Gitee 发行版附件的 100MB 上限、附件传不上去。
+        // 只保留 arm64：离线语音的 sherpa-onnx so（23MB）+ ML Kit OCR so（10MB）
+        // 都是按 ABI 平铺的，带上 armeabi-v7a 会让 APK 冲到 142MB，
+        // 远超 Gitee 发行版附件的 100MB 上限。现在主流设备都是 arm64。
+        // x86 / x86_64 只在模拟器上用到，本来就不带。
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += listOf("arm64-v8a")
         }
 
         // 默认 AI 通道：建议指向自建转发代理（Key 存代理侧），而不是把厂商 Key 打进 APK
@@ -126,9 +177,21 @@ android {
         viewBinding = true
         buildConfig = true
     }
+
+    packaging {
+        jniLibs {
+            // Rime / OCR / sherpa 的 so 默认不压缩（为运行期 mmap 对齐）。
+            // 压进 APK 再省约 18MB，Gitee 100MB 附件上限才装得下；
+            // 代价是安装时多一次解压，对输入法体积与首启影响可忽略。
+            useLegacyPackaging = true
+        }
+    }
 }
 
 dependencies {
+    // 离线语音转文字（Whisper / SenseVoice 等端侧模型推理）
+    implementation(files(offlineAsrAar))
+
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")

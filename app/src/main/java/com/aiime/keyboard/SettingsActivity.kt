@@ -19,6 +19,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import com.aiime.keyboard.ai.AiClient
+import com.aiime.keyboard.ai.OfflineAsr
 import com.aiime.keyboard.context.ScreenReaderService
 import com.aiime.keyboard.data.Prefs
 import com.aiime.keyboard.data.PhraseStore
@@ -114,6 +115,10 @@ class SettingsActivity : AppCompatActivity() {
     /** 音色列表默认收起，避免把「按键反馈」卡片撑得太长 */
     private var soundExpanded = false
 
+    /** 离线模型下载进度显示在模型行的副标题上，不必每次重绘整张卡片 */
+    private var offlineModelSubtitle: TextView? = null
+    private var offlineProgress = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
@@ -143,6 +148,7 @@ class SettingsActivity : AppCompatActivity() {
         renderFeedback()
         renderHandwriting()
         renderVoice()
+        installOfflineAsrCallbacks()
         renderAsk()
         renderAi()
         renderPredict()
@@ -187,9 +193,37 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        OfflineAsr.onProgress = null
+        OfflineAsr.onFinished = null
         scope.cancel()
         super.onDestroy()
     }
+
+    /** 模型下载可能发生在离开设置页之后，回调挂在 Application 上，回到页面时重绘即可 */
+    private fun installOfflineAsrCallbacks() {
+        OfflineAsr.onProgress = { percent, name ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                offlineProgress = percent
+                offlineModelSubtitle?.text = getString(R.string.voice_model_downloading, percent.coerceAtLeast(0))
+            }
+        }
+        OfflineAsr.onFinished = { ok, message ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                renderVoice()
+                if (ok) {
+                    Toast.makeText(this, R.string.voice_offline_download_done, Toast.LENGTH_SHORT).show()
+                } else if (message.isNotBlank()) {
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    /** 从 linkRow 里取出副标题 TextView，用于原地刷新下载百分比 */
+    private fun subtitleIn(row: View): TextView? =
+        (((row as? LinearLayout)?.getChildAt(0) as? LinearLayout)?.getChildAt(1) as? TextView)
 
     // region 模型选择
 
@@ -874,9 +908,74 @@ class SettingsActivity : AppCompatActivity() {
         val c = binding.voiceCard
         c.removeAllViews()
         val asrProv = Prefs.asrProvider() ?: Prefs.activeProvider()
-        bindWarn(binding.voiceWarn, asrProv?.asrModelName.isNullOrBlank()) {
+        val offline = Prefs.asrEngine == Prefs.ASR_ENGINE_OFFLINE
+        // 离线引擎不看账号，别再显示「当前账号没配语音模型」那条红色提示
+        bindWarn(binding.voiceWarn, !offline && asrProv?.asrModelName.isNullOrBlank()) {
             showVoiceModelSetup(asrProv)
         }
+
+        // 引擎选择：离线 = handy 那种本机 Whisper，不需要任何账号
+        c.addView(
+            FormUi.optionRow(
+                this,
+                getString(R.string.pref_voice_engine),
+                listOf(getString(R.string.voice_engine_online), getString(R.string.voice_engine_offline)),
+                if (offline) 1 else 0
+            ) { index ->
+                Prefs.asrEngine = if (index == 1) Prefs.ASR_ENGINE_OFFLINE else Prefs.ASR_ENGINE_ONLINE
+                renderVoice()
+            }
+        )
+        c.addView(
+            FormUi.label(
+                this,
+                getString(if (offline) R.string.voice_engine_offline_sub else R.string.voice_engine_online_sub),
+                11f, R.color.muted
+            ).apply {
+                setPadding(
+                    FormUi.dp(this@SettingsActivity, 16), 0,
+                    FormUi.dp(this@SettingsActivity, 16), FormUi.dp(this@SettingsActivity, 10)
+                )
+            }
+        )
+        c.addView(FormUi.divider(this))
+
+        // 离线模型：下载到私有目录，支持断点续传；已就绪时可删除腾空间
+        val hasPartial = OfflineAsr.modelDir(this).listFiles()?.any { it.length() > 0 } == true
+        val modelSub = when {
+            OfflineAsr.isDownloading() -> getString(R.string.voice_model_downloading, offlineProgress)
+            OfflineAsr.isReady(this) -> getString(R.string.voice_model_ready)
+            hasPartial -> getString(R.string.voice_model_bad)
+            else -> getString(R.string.voice_model_not_downloaded)
+        }
+        val modelRow = FormUi.linkRow(this, getString(R.string.pref_voice_offline_model), modelSub) {
+            when {
+                OfflineAsr.isDownloading() -> {
+                    OfflineAsr.cancelDownload()
+                    Toast.makeText(this, R.string.voice_offline_download_cancel, Toast.LENGTH_SHORT).show()
+                    renderVoice()
+                }
+                OfflineAsr.isReady(this) -> {
+                    MaterialAlertDialogBuilder(this)
+                        .setMessage(R.string.voice_offline_delete_confirm)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                            OfflineAsr.delete(this)
+                            renderVoice()
+                        }
+                        .show()
+                }
+                else -> {
+                    offlineProgress = 0
+                    OfflineAsr.download(this)
+                    renderVoice()
+                }
+            }
+        }
+        offlineModelSubtitle = subtitleIn(modelRow)
+        c.addView(modelRow)
+        c.addView(FormUi.divider(this))
+
         c.addView(
             FormUi.switchRow(
                 this,
@@ -1009,43 +1108,60 @@ class SettingsActivity : AppCompatActivity() {
                 enabled = !translateOn
             ) { Prefs.voiceFixSuggest = it }
         )
-        // 语音识别模型快捷切换：不同模型准确率差别明显，方便当场对比
-        val ap = asrProv
-        val curAsr = ap?.asrModelName.orEmpty()
+        // 热词纠错只作用于离线识别：在线识别本来就把热词带在请求里了
         c.addView(FormUi.divider(this))
-        if (curAsr.isNotBlank()) {
-            c.addView(
-                FormUi.linkRow(this, getString(R.string.pref_voice_model), curAsr) {
-                    // 只列官方价格页标「免费」且在 /audio/transcriptions 上架的模型；
-                    // TeleAI/TeleSpeechASR 已从模型列表下架，不再推荐
-                    val opts = when (ap?.type) {
-                        ProviderType.SILICON -> listOf(
-                            "XingChenAGI/XingChenASR-V3.2",
-                            "FunAudioLLM/SenseVoiceSmall"
-                        )
-                        ProviderType.ZHIPU -> listOf("glm-asr-2512")
-                        else -> listOf(curAsr)
-                    }
-                    val checked = opts.indexOf(curAsr).coerceAtLeast(0)
-                    MaterialAlertDialogBuilder(this)
-                        .setTitle(R.string.pref_voice_model)
-                        .setSingleChoiceItems(opts.toTypedArray(), checked) { d, which ->
-                            ap?.let { Prefs.upsertProvider(it.copy(asrModel = opts[which])) }
-                            renderVoice()
-                            d.dismiss()
+        c.addView(
+            FormUi.switchRow(
+                this,
+                getString(R.string.pref_voice_hotword),
+                getString(
+                    if (offline) R.string.pref_voice_hotword_sub
+                    else R.string.pref_voice_hotword_offline_only
+                ),
+                Prefs.voiceHotWordFix,
+                enabled = offline && !translateOn
+            ) { Prefs.voiceHotWordFix = it }
+        )
+        // 在线引擎才需要服务商的语音模型名；离线引擎只看本地模型是否就绪
+        if (!offline) {
+            // 语音识别模型快捷切换：不同模型准确率差别明显，方便当场对比
+            val ap = asrProv
+            val curAsr = ap?.asrModelName.orEmpty()
+            c.addView(FormUi.divider(this))
+            if (curAsr.isNotBlank()) {
+                c.addView(
+                    FormUi.linkRow(this, getString(R.string.pref_voice_model), curAsr) {
+                        // 只列官方价格页标「免费」且在 /audio/transcriptions 上架的模型；
+                        // TeleAI/TeleSpeechASR 已从模型列表下架，不再推荐
+                        val opts = when (ap?.type) {
+                            ProviderType.SILICON -> listOf(
+                                "XingChenAGI/XingChenASR-V3.2",
+                                "FunAudioLLM/SenseVoiceSmall"
+                            )
+                            ProviderType.ZHIPU -> listOf("glm-asr-2512")
+                            else -> listOf(curAsr)
                         }
-                        .show()
-                }
-            )
-        } else {
-            // 没配语音模型时留一条能点的行：否则用户不知道该去哪儿配，语音键只会一直报错
-            c.addView(
-                FormUi.linkRow(
-                    this,
-                    getString(R.string.pref_voice_model),
-                    getString(R.string.voice_model_unset)
-                ) { showVoiceModelSetup(ap) }
-            )
+                        val checked = opts.indexOf(curAsr).coerceAtLeast(0)
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle(R.string.pref_voice_model)
+                            .setSingleChoiceItems(opts.toTypedArray(), checked) { d, which ->
+                                ap?.let { Prefs.upsertProvider(it.copy(asrModel = opts[which])) }
+                                renderVoice()
+                                d.dismiss()
+                            }
+                            .show()
+                    }
+                )
+            } else {
+                // 没配语音模型时留一条能点的行：否则用户不知道该去哪儿配，语音键只会一直报错
+                c.addView(
+                    FormUi.linkRow(
+                        this,
+                        getString(R.string.pref_voice_model),
+                        getString(R.string.voice_model_unset)
+                    ) { showVoiceModelSetup(ap) }
+                )
+            }
         }
     }
 

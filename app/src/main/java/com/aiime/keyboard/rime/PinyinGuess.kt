@@ -53,6 +53,15 @@ object PinyinGuess {
     }
 
     /**
+     * 单字读音表（字 → 拼音列表）。热词纠错按读音比对时也用这份表，
+     * 所以单独暴露出来，避免再解析一遍 assets。
+     */
+    fun readings(context: Context): Map<Char, List<String>> {
+        ensureLoaded(context)
+        return charReadings ?: emptyMap()
+    }
+
+    /**
      * 纯逻辑部分：读音表由调用方给，不依赖 Context / assets，便于 JVM 单测。
      */
     internal fun guessWithReadings(

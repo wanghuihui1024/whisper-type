@@ -17,9 +17,11 @@ import com.aiime.keyboard.SETTINGS_ANCHOR_VOICE
 import com.aiime.keyboard.ai.AiClient
 import com.aiime.keyboard.ai.AppScene
 import com.aiime.keyboard.ai.AsrClient
+import com.aiime.keyboard.ai.OfflineAsr
 import com.aiime.keyboard.ai.ReplyEngine
 import com.aiime.keyboard.ai.ScenePolicy
 import com.aiime.keyboard.ai.VoiceRecorder
+import com.aiime.keyboard.ai.VoiceHotWords
 import com.aiime.keyboard.context.ScreenContextStore
 import com.aiime.keyboard.data.PredictMemory
 import com.aiime.keyboard.data.Prefs
@@ -95,6 +97,18 @@ class VoiceController(private val host: Host) {
 
         /** 低于这个值算停顿 */
         private const val VOICE_QUIET_LEVEL = 3e-4f
+
+        /** 分段最短时长：太碎的段模型缺上下文，容易吞字 */
+        private const val VOICE_CHUNK_MIN_MS = 1_200L
+
+        /** 连续静音超过这么久才算「这句说完了」，比按瞬时音量判定可靠 */
+        private const val VOICE_CHUNK_PAUSE_MS = 600L
+
+        /**
+         * 一直不停顿时的硬切上限。SenseVoice 是非自回归解码，10 秒一段也就几百毫秒，
+         * 拉长上限能明显减少「切在词中间」造成的错字。
+         */
+        private const val VOICE_CHUNK_MAX_MS = 10_000L
 
         /** 音量柱状图字符，从静音到最大 */
         private const val VOICE_BARS = "▁▂▃▄▅▆▇█"
@@ -269,19 +283,28 @@ class VoiceController(private val host: Host) {
             openAppSettings()
             return false
         }
-        if (Prefs.activeProvider()?.ready != true) {
-            host.toast(host.string(R.string.voice_need_provider))
-            // 账号都不可用：去「模型服务」区块补账号，语音区块里没有添加入口
-            host.openSettings(SETTINGS_ANCHOR_MODEL)
-            return false
-        }
-        // 账号能聊天 ≠ 能转写：DeepSeek / Kimi 这类只有文本模型，得先把语音模型配上
-        if (Prefs.asrProvider() == null) {
-            val who = Prefs.activeProvider()?.name.orEmpty()
-            host.toast(host.string(R.string.voice_need_asr_model, who))
-            // 缺的是语音模型：落到「语音输入」区块，那有语音模型行 + 缺配提示
-            host.openSettings(SETTINGS_ANCHOR_VOICE)
-            return false
+        if (Prefs.asrEngine == Prefs.ASR_ENGINE_OFFLINE) {
+            // 离线这条路不需要任何账号/Key：只需要模型已经下载好
+            if (!OfflineAsr.isReady(host.context())) {
+                host.toast(host.string(R.string.voice_offline_need_model))
+                host.openSettings(SETTINGS_ANCHOR_VOICE)
+                return false
+            }
+        } else {
+            if (Prefs.activeProvider()?.ready != true) {
+                host.toast(host.string(R.string.voice_need_provider))
+                // 账号都不可用：去「模型服务」区块补账号，语音区块里没有添加入口
+                host.openSettings(SETTINGS_ANCHOR_MODEL)
+                return false
+            }
+            // 账号能聊天 ≠ 能转写：DeepSeek / Kimi 这类只有文本模型，得先把语音模型配上
+            if (Prefs.asrProvider() == null) {
+                val who = Prefs.activeProvider()?.name.orEmpty()
+                host.toast(host.string(R.string.voice_need_asr_model, who))
+                // 缺的是语音模型：落到「语音输入」区块，那有语音模型行 + 缺配提示
+                host.openSettings(SETTINGS_ANCHOR_VOICE)
+                return false
+            }
         }
         if (!recorder.start()) {
             host.toast(host.string(R.string.voice_record_failed))
@@ -322,8 +345,12 @@ class VoiceController(private val host: Host) {
             ) != PackageManager.PERMISSION_GRANTED
         ) return false
 
-        if (Prefs.activeProvider()?.ready != true) return false
-        if (Prefs.asrProvider() == null) return false
+        if (Prefs.asrEngine == Prefs.ASR_ENGINE_OFFLINE) {
+            if (!OfflineAsr.isReady(host.context())) return false
+        } else {
+            if (Prefs.activeProvider()?.ready != true) return false
+            if (Prefs.asrProvider() == null) return false
+        }
 
         if (recorder.isRecording) {
             holdActive = true
@@ -382,22 +409,32 @@ class VoiceController(private val host: Host) {
     }
 
     /**
-     * 录音期间的分段循环：攒够一小段（且在停顿处）就送去识别，
+     * 录音期间的分段循环：攒够一小段（且确实说完了一句）就送去识别，
      * 结果直接追加到输入框，实现「边说边出字」。
+     *
+     * 切段规则改动过一版：以前是「满 1.8 秒后碰到一次瞬时静音就切」，
+     * 说话中的换气、辅音间隙都会误判成停顿，段被切在词中间，识别就错字。
+     * 现在改成「连续静音 0.6 秒才算说完 + 每段至少 1.2 秒 + 10 秒硬切」。
      */
     private fun startChunkLoop() {
         voiceJob?.cancel()
         voiceJob = host.scope.launch(Dispatchers.IO) {
             var lastCutAt = System.currentTimeMillis()
+            var lastLoudAt = lastCutAt
             while (recorder.isRecording) {
-                delay(150)
-                val waited = System.currentTimeMillis() - lastCutAt
-                val quiet = recorder.level < VOICE_QUIET_LEVEL
-                // 有停顿就切（抄近自然断句）；一直不停顿则 4.5 秒硬切
-                val shouldCut = (waited >= 1800 && quiet) || waited >= 4500
-                if (shouldCut) {
-                    lastCutAt = System.currentTimeMillis()
-                    recorder.takeChunk()?.let { transcribeChunk(it) }
+                delay(120)
+                val now = System.currentTimeMillis()
+                if (recorder.level >= VOICE_QUIET_LEVEL) lastLoudAt = now
+                val chunkMs = now - lastCutAt
+                val pauseMs = now - lastLoudAt
+                val saidOneSentence = chunkMs >= VOICE_CHUNK_MIN_MS && pauseMs >= VOICE_CHUNK_PAUSE_MS
+                if (saidOneSentence || chunkMs >= VOICE_CHUNK_MAX_MS) {
+                    lastCutAt = now
+                    lastLoudAt = now
+                    recorder.takeChunk()?.let { pcm ->
+                        Diag.d("voice chunk ${pcm.size / 32}ms (${if (saidOneSentence) "停顿" else "超时"})")
+                        transcribeChunk(pcm)
+                    }
                 }
             }
         }
@@ -405,8 +442,9 @@ class VoiceController(private val host: Host) {
 
     /** 识别一小段 PCM 并追加上屏；用 Mutex 保证多段之间顺序不乱 */
     private suspend fun transcribeChunk(pcm: ByteArray) {
-        val provider = Prefs.asrProvider()
-        if (provider == null) {
+        val offline = Prefs.asrEngine == Prefs.ASR_ENGINE_OFFLINE
+        val provider = if (offline) null else Prefs.asrProvider()
+        if (!offline && provider == null) {
             val active = Prefs.activeProvider()
             showVoiceError(
                 if (active?.ready != true) "没有可用的 AI 服务，请到设置里配置"
@@ -416,12 +454,22 @@ class VoiceController(private val host: Host) {
         }
         asrMutex.withLock {
             val result = runCatching {
-                AsrClient.transcribe(
-                    provider,
-                    VoiceRecorder.toWav(pcm),
-                    PredictMemory.hotWords(30),
-                    Prefs.voiceLanguage
-                )
+                if (offline) {
+                    val raw = OfflineAsr.transcribe(host.context(), pcm)
+                    // 热词纠错：同音错字按「自己常打的词」掰回来，只动整词同音的片段
+                    if (Prefs.voiceHotWordFix && raw.isNotBlank()) {
+                        VoiceHotWords.correct(
+                            host.context(), raw, PredictMemory.hotWords(30, minCount = 2)
+                        )
+                    } else raw
+                } else {
+                    AsrClient.transcribe(
+                        provider!!,
+                        VoiceRecorder.toWav(pcm),
+                        PredictMemory.hotWords(30),
+                        Prefs.voiceLanguage
+                    )
+                }
             }
             val text = result.getOrNull()
             if (!text.isNullOrBlank()) {

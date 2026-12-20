@@ -224,6 +224,19 @@ object Prefs {
         get() = sp.getBoolean("clear_hint_shown", false)
         set(v) = sp.edit().putBoolean("clear_hint_shown", v).apply()
 
+    // ── 语音识别引擎：在线（默认）/ 离线（本机 Whisper） ────────────────
+    const val ASR_ENGINE_ONLINE = "online"
+    const val ASR_ENGINE_OFFLINE = "offline"
+
+    /**
+     * 默认走离线识别：新装用户没有 API Key，在线识别点了只会报「没有可用的 AI 服务」，
+     * 离线识别只要下一次模型就能用，也不用账号。老用户已存的值不受影响，
+     * 想用在线识别的在设置 → 语音输入里切回去即可。
+     */
+    var asrEngine: String
+        get() = sp.getString("asr_engine", ASR_ENGINE_OFFLINE) ?: ASR_ENGINE_OFFLINE
+        set(v) = sp.edit().putString("asr_engine", v).apply()
+
     /** 语音翻译：开启后语音识别结果会被翻译成目标语言再上屏 */
     var voiceTranslateEnabled: Boolean
         get() = sp.getBoolean("voice_translate", false)
@@ -243,6 +256,14 @@ object Prefs {
     var voiceFixSuggest: Boolean
         get() = sp.getBoolean("voice_fix_suggest", true)
         set(v) = sp.edit().putBoolean("voice_fix_suggest", v).apply()
+
+    /**
+     * 热词纠错：用打字记忆里最常用的词把同音错字改回来。
+     * 只在离线识别这条路上生效（在线识别本来就会带热词请求）。
+     */
+    var voiceHotWordFix: Boolean
+        get() = sp.getBoolean("voice_hotword_fix", true)
+        set(v) = sp.edit().putBoolean("voice_hotword_fix", v).apply()
 
     // ── 语音整理强度：原话 / 标准 / 精简 ──────────────────────────────
     const val VOICE_LEVEL_RAW = "raw"
